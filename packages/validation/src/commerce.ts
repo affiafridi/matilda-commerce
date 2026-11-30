@@ -328,3 +328,51 @@ export const cartContactSchema = z
     message: 'Nothing to change',
   });
 export type CartContactInput = z.infer<typeof cartContactSchema>;
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9 ()-]{6,30}$/, 'Enter a valid phone number');
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? undefined : v))
+    .optional();
+
+/** Where a gift or order is delivered (a snapshot is stored on the order, D5-06). */
+export const checkoutAddressSchema = z.object({
+  /** A node of the location tree, usually an area; the zone and fee follow from it. */
+  areaId: z.uuid(),
+  line1: z.string().trim().min(1).max(200),
+  line2: optionalText(200),
+  city: optionalText(100),
+  notes: optionalText(300),
+});
+export type CheckoutAddress = z.infer<typeof checkoutAddressSchema>;
+
+/**
+ * Everything the shopper tells checkout (Phase 5 step 5.7, D5-14, D5-15). The server validates the
+ * delivery date and slot against availability, holds the stock and the slot, and quotes the cart.
+ * Prices, fees and the branch are never taken from the client.
+ */
+export const checkoutStartSchema = z.object({
+  contact: z.object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().toLowerCase().email().max(254),
+    phone: phoneSchema,
+  }),
+  recipient: z.object({ name: z.string().trim().min(1).max(120), phone: phoneSchema }),
+  address: checkoutAddressSchema,
+  billingAddress: checkoutAddressSchema.optional(),
+  delivery: z.object({
+    /** Market-local delivery day, `YYYY-MM-DD`. */
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD'),
+    slotId: z.uuid(),
+  }),
+  giftMessage: optionalText(500),
+  anonymousGift: z.boolean().default(false),
+  instructions: optionalText(500),
+});
+export type CheckoutStartInput = z.infer<typeof checkoutStartSchema>;

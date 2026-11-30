@@ -144,12 +144,14 @@ export class QuoteService {
     }
 
     const goodsMinor = priced.subtotalMinor - discountMinor;
-    const delivery = await this.deliveryFor(tx, ctx, goodsMinor, promotions.freeDelivery);
-    const feeMinor = delivery?.feeMinor ?? 0;
     const market = await tx.market.findUnique({
       where: { id: ctx.marketId },
-      select: { taxRateBps: true, taxInclusive: true },
+      select: { countryId: true, taxRateBps: true, taxInclusive: true },
     });
+    const delivery = market
+      ? await this.deliveryFor(tx, ctx, market.countryId, goodsMinor, promotions.freeDelivery)
+      : null;
+    const feeMinor = delivery?.feeMinor ?? 0;
     // A market the scope cannot see prices nothing anyway, so the fallback is never shown.
     const tax = { rateBps: market?.taxRateBps ?? 0, inclusive: market?.taxInclusive ?? true };
     const breakdown = computeTax(
@@ -188,16 +190,32 @@ export class QuoteService {
   private async deliveryFor(
     tx: Tx,
     ctx: QuoteContext,
+    countryId: string,
     goodsMinor: number,
     freeDelivery: boolean,
   ): Promise<DeliveryQuote | null> {
     const areaId = ctx.delivery?.areaId;
     const methodId = ctx.delivery?.methodId;
     if (!areaId || !methodId) return null;
-    const link = await tx.deliveryZoneArea.findFirst({
-      where: { marketId: ctx.marketId, areaId, zone: { status: 'ACTIVE' } },
-      select: { zoneId: true },
-    });
+    // The zone that covers the area: the most specific location in its chain of parents wins,
+    // exactly as the availability service resolves it.
+    const chain: string[] = [];
+    for (let id: string | null = areaId; id && chain.length < 4;) {
+      const area: { id: string; parentId: string | null } | null = await tx.deliveryArea.findFirst({
+        where: { id, countryId, status: 'ACTIVE' },
+        select: { id: true, parentId: true },
+      });
+      if (!area) break;
+      chain.push(area.id);
+      id = area.parentId;
+    }
+    const links = chain.length
+      ? await tx.deliveryZoneArea.findMany({
+          where: { marketId: ctx.marketId, areaId: { in: chain }, zone: { status: 'ACTIVE' } },
+          select: { zoneId: true, areaId: true },
+        })
+      : [];
+    const link = chain.map((id) => links.find((l) => l.areaId === id)).find(Boolean) ?? null;
     const charge = link
       ? await tx.zoneCharge.findFirst({
           where: {

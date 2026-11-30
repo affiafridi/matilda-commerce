@@ -2,6 +2,12 @@
 
 Records important project changes. Newest first.
 
+## 2026-11-28 — Phase 5 step 5.7: checkout
+
+- New `POST /api/v1/checkout/start`, `POST /api/v1/checkout/extend` and `DELETE /api/v1/checkout`: validate the delivery date and slot against availability, quote the delivery fee, hold stock and the slot at the slot's branch through the reservation service. New validation schema `checkoutStartSchema`.
+- `AvailabilityService.stockNeeds` exposes the stock a cart needs (bundles expanded). The cart service gains `checkoutSnapshot` and `saveCheckoutHints`.
+- Fix: the quote's delivery fee now resolves the zone through the area's parents, as availability does.
+
 ## 2026-11-28 — Phase 5 step 5.6: delivery fee, tax and signed quote
 
 - Migration `market_tax`: `market.tax_rate_bps` and `market.tax_inclusive`; the market create and update API accepts `taxRateBps` and `taxInclusive`.

@@ -158,6 +158,55 @@ export class CartService {
     return withScope(this.prisma.client, { brandIds: [brandId] }, fn);
   }
 
+  /** What checkout needs from the visitor's cart; it must hold items and belong to the host's market. */
+  async checkoutSnapshot(tenant: ResolvedTenant, identity: CartIdentity) {
+    return this.scoped(tenant.brand.id, async (tx) => {
+      const found = await this.find(tx, tenant.brand.id, identity);
+      if (!found || found.lines.length === 0) {
+        throw new ApiException(409, 'CART_EMPTY', 'Your cart is empty');
+      }
+      const market = await this.resolveMarket(tx, tenant, undefined, found.marketId);
+      if (found.marketId !== market.id) throw this.marketMismatch();
+      return {
+        cartId: found.id,
+        marketId: found.marketId,
+        currency: found.currencyCode,
+        customerId: found.customerId,
+        couponCode: found.couponCode,
+        lines: found.lines.map((l) => ({ ...toInput(l), id: l.id })),
+      };
+    });
+  }
+
+  /** Remembers what checkout validated, so the cart view quotes the same delivery. */
+  async saveCheckoutHints(
+    brandId: string,
+    cartId: string,
+    hints: {
+      areaId: string;
+      date: string;
+      methodId: string;
+      slotId: string;
+      email: string;
+      phone: string;
+    },
+  ): Promise<void> {
+    await this.scoped(brandId, (tx) =>
+      tx.cart.update({
+        where: { id: cartId },
+        data: {
+          deliveryAreaId: hints.areaId,
+          deliveryDate: new Date(`${hints.date}T00:00:00.000Z`),
+          deliveryMethodId: hints.methodId,
+          slotId: hints.slotId,
+          contactEmail: hints.email,
+          contactPhone: hints.phone,
+          lastActivityAt: new Date(),
+        },
+      }),
+    );
+  }
+
   /** The current cart, or null when the visitor has none yet (reading never creates one). */
   async get(
     tenant: ResolvedTenant,

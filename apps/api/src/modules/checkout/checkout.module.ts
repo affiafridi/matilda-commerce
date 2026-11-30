@@ -1,9 +1,20 @@
 import { Module } from '@nestjs/common';
+import { AvailabilityModule } from '../availability/availability.module';
+import { CartAccessGuard } from '../carts/cart-access.guard';
+import { CartsModule } from '../carts/carts.module';
+import { CustomerSessionService } from '../customer-auth/customer-session.service';
+import { InventoryModule } from '../inventory/inventory.module';
+import { PricingModule } from '../pricing/pricing.module';
+import { CheckoutController } from './checkout.controller';
+import { CheckoutService } from './checkout.service';
 
 /**
- * Checkout (5.7) (Phase 5, docs/PHASE-5-PLAN.md). Skeleton from step 5.1: no controllers or providers yet,
- * so nothing is exposed until the step that builds it. Authoritative pricing, stock and payment
- * logic will live here in the backend only.
+ * Checkout (Phase 5 step 5.7, docs/PHASE-5-PLAN.md): validates delivery against availability and
+ * holds stock and the slot with the reservation service. Order creation joins in step 5.8.
  */
-@Module({})
+@Module({
+  imports: [CartsModule, PricingModule, AvailabilityModule, InventoryModule],
+  controllers: [CheckoutController],
+  providers: [CheckoutService, CartAccessGuard, CustomerSessionService],
+})
 export class CheckoutModule {}

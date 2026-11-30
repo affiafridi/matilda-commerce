@@ -68,7 +68,7 @@ export interface AvailabilityResult {
 
 export type StockStatus = 'AVAILABLE' | 'LOW' | 'UNAVAILABLE';
 
-interface Need {
+export interface Need {
   productId: string;
   variationId: string | null;
   quantity: number;
@@ -511,6 +511,19 @@ export class AvailabilityService {
         dates: out,
       };
     });
+  }
+
+  /** Stock each line needs (bundles expanded to their components), for holding it at a branch. */
+  async stockNeeds(
+    brandId: string,
+    marketId: string,
+    lines: ReadonlyArray<z.infer<typeof lineSchema>>,
+    now = new Date(),
+  ): Promise<Need[]> {
+    return this.access.runPublic(
+      brandId,
+      async (tx) => (await this.needs(tx, marketId, lines, now)).needs,
+    );
   }
 
   /**

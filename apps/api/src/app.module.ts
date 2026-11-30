@@ -20,8 +20,8 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { CartsModule } from './modules/carts/carts.module';
-import { PricingModule } from './modules/pricing/pricing.module';
 import { CheckoutModule } from './modules/checkout/checkout.module';
+import { PricingModule } from './modules/pricing/pricing.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
@@ -48,8 +48,8 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
     AvailabilityModule,
     PricingModule,
     CartsModule,
-    PromotionsModule,
     CheckoutModule,
+    PromotionsModule,
     OrdersModule,
     PaymentsModule,
   ],
