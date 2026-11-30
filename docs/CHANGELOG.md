@@ -2,6 +2,14 @@
 
 Records important project changes. Newest first.
 
+## 2026-11-30 — Phase 6 step 6.1: foundations
+
+- Eight new permission keys and role template updates; shared order-management contracts in `packages/validation/src/orders.ts`; empty production, refunds, documents, notifications and staff-customers modules; test fixtures.
+
+## 2026-11-30 — Phase 6 plan
+
+- New `docs/PHASE-6-PLAN.md` (order and production management); Phase 5 recorded as approved in the roadmap and `CLAUDE.md`.
+
 ## 2026-11-30 — Phase 5 step 5.13: hardening
 
 - New tests for double payment, receipt and callback races, HTTP isolation of the checkout payment route and staff routes, and secret-free audit rows. Dependency audit clean. No production code changes were needed.

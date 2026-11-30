@@ -125,3 +125,62 @@ describe('role templates', () => {
     expect(approvers.sort()).toEqual(['finance_manager', SUPER_ADMIN_SYSTEM_KEY].sort());
   });
 });
+
+describe('order management permissions (Phase 6)', () => {
+  const byKey = new Map(ROLE_TEMPLATES.map((t) => [t.systemKey, t]));
+  const holders = (key: string) =>
+    ROLE_TEMPLATES.filter((t) => (t.permissions as readonly string[]).includes(key)).map(
+      (t) => t.systemKey,
+    );
+
+  it('defines the new keys, with price overrides sensitive', () => {
+    for (const k of [
+      'orders.assign',
+      'orders.override_price',
+      'orders.export',
+      'production.assign',
+      'documents.view',
+      'documents.issue',
+      'notifications.view',
+      'customers.notes',
+    ]) {
+      expect(isCatalogPermission(k)).toBe(true);
+    }
+    expect(isSensitivePermission('orders.override_price')).toBe(true);
+    expect(isSensitivePermission('documents.issue')).toBe(false);
+  });
+
+  it('keeps price overrides with the Super Admin until the owner names a role', () => {
+    expect(holders('orders.override_price')).toEqual([SUPER_ADMIN_SYSTEM_KEY]);
+  });
+
+  it('lets only management and finance issue documents', () => {
+    expect(holders('documents.issue').sort()).toEqual(
+      ['finance_manager', 'operations_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+  });
+
+  it('keeps production staff and riders away from documents, notes and assignment', () => {
+    for (const key of ['delivery_rider', 'production_staff']) {
+      const perms = byKey.get(key)!.permissions as readonly string[];
+      for (const p of [
+        'documents.view',
+        'customers.notes',
+        'orders.assign',
+        'production.assign',
+        'orders.export',
+      ]) {
+        expect(perms).not.toContain(p);
+      }
+    }
+  });
+
+  it('lets coordinators and branch managers assign work, and only management export orders', () => {
+    expect(holders('orders.assign')).toEqual(
+      expect.arrayContaining(['order_coordinator', 'branch_manager', 'operations_manager']),
+    );
+    expect(holders('orders.export').sort()).toEqual(
+      ['operations_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+  });
+});

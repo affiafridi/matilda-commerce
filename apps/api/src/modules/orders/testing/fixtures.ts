@@ -36,3 +36,20 @@ export const CAKE_CART: FixtureCart = {
 };
 
 export const FIXTURE_CARTS: readonly FixtureCart[] = [FLOWER_CART, CAKE_CART];
+
+/**
+ * Modelled Phase 6 requests, also used ONLY by tests: a staff reason, a refund request and a
+ * production plan for the custom cake (one task per line that needs preparation, D6-05).
+ */
+export const FIXTURE_REASON = 'Customer asked to change the delivery day';
+
+export const FIXTURE_REFUND_REQUEST = {
+  amountMinor: 5000,
+  reason: 'Item arrived damaged',
+  idempotencyKey: 'fixture-refund-0123456789',
+} as const;
+
+export const CAKE_PRODUCTION_PLAN = {
+  orderCart: 'fx-cake-custom',
+  tasks: [{ linePosition: 0, status: 'QUEUED', note: 'Message text: Happy birthday' }],
+} as const;

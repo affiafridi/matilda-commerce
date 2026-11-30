@@ -25,6 +25,11 @@ import { PricingModule } from './modules/pricing/pricing.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
+import { ProductionModule } from './modules/production/production.module';
+import { RefundsModule } from './modules/refunds/refunds.module';
+import { DocumentsModule } from './modules/documents/documents.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { StaffCustomersModule } from './modules/customers/customers.module';
 
 @Module({
   imports: [
@@ -52,6 +57,11 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
     PromotionsModule,
     OrdersModule,
     PaymentsModule,
+    ProductionModule,
+    RefundsModule,
+    DocumentsModule,
+    NotificationsModule,
+    StaffCustomersModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

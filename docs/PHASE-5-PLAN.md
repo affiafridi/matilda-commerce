@@ -1,6 +1,6 @@
 # Phase 5 Plan: E-commerce and Checkout
 
-**Status: APPROVED by the owner on 2026-11-27 ("Approve, start 5.1"); steps 5.1 to 5.9 and 5.11 to 5.13 are done (the 5.12 screens and the 5.13 hardening await your approval before Phase 6); step 5.10 (CCAvenue) is deferred until you provide test credentials.** Phase 4 was approved by the owner on 2026-11-27 ("Approve Phase 4, start Phase 5"). Because this phase handles money, work starts at step 5.1 only after you approve this plan and its decisions (D5-01 to D5-18), and step 5.2 stops for your review of the schema.
+**Status: APPROVED by the owner on 2026-11-27 ("Approve, start 5.1"); steps 5.1 to 5.9 and 5.11 to 5.13 are done (the 5.12 screens and the 5.13 hardening were approved by the owner on 2026-11-30 ("Approve Phase 5, start Phase 6")); step 5.10 (CCAvenue) is deferred until you provide test credentials.** Phase 4 was approved by the owner on 2026-11-27 ("Approve Phase 4, start Phase 5"). Because this phase handles money, work starts at step 5.1 only after you approve this plan and its decisions (D5-01 to D5-18), and step 5.2 stops for your review of the schema.
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 

@@ -11,6 +11,7 @@ export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
 export * from './catalog.ts';
 export * from './commerce.ts';
+export * from './orders.ts';
 export * from './delivery.ts';
 export * from './inventory.ts';
 export { z };

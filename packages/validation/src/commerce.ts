@@ -10,7 +10,7 @@ import { currencyCodeSchema, minorUnitsSchema, signedMinorUnitsSchema } from './
 
 // ---------------------------------------------------------------- state machines (D5-05)
 
-const machine = <S extends string>(next: Record<S, readonly S[]>) => ({
+export const machine = <S extends string>(next: Record<S, readonly S[]>) => ({
   next,
   can: (from: S, to: S): boolean => next[from].includes(to),
   isFinal: (state: S): boolean => next[state].length === 0,

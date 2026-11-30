@@ -2,7 +2,14 @@
 
 Last updated: 2026-11-25
 
-## Phase 5 status (2026-11-27): IN PROGRESS, plan approved, steps 5.1 to 5.9 and 5.11 to 5.13 done (5.12 screens and 5.13 hardening await the owner's review), step 5.10 (CCAvenue) is deferred until the owner supplies test credentials
+
+## Phase 6 status (2026-11-30): IN PROGRESS, plan approved, step 6.1 done, step 6.2 stops for the schema review
+
+The owner approved the plan on 2026-11-30 ("Approve, start 6.1"; [PHASE-6-PLAN.md](PHASE-6-PLAN.md)).
+
+**Step 6.1 (foundations) is done.** (1) Eight new permission keys: `orders.assign`, `orders.override_price` (sensitive), `orders.export`, `production.assign`, `documents.view`, `documents.issue`, `notifications.view`, `customers.notes`; role templates updated for the Operations Manager, Branch Manager, Order Coordinator, Finance Manager and Customer Support (production staff and riders get none of them; only the Super Admin holds `orders.override_price`, and only management and finance issue documents). (2) New shared contracts in `packages/validation/src/orders.ts`: order sources, the production machine (queued, assigned, in preparation, quality check, ready, rework, cancelled), delivery assignment, refund and notification-job machines, document kinds, notification channels and events, and request shapes for staff reasons, notes, cancellation and refund requests; `machine` is now exported from `commerce.ts`. (3) Empty modules for production, refunds, documents, notifications and staff customers, registered in the app (no routes yet). (4) Modelled Phase 6 requests in the orders test fixtures. Tests: 6 new validation tests, 5 new permission tests, 1 new fixture test. No schema or migration yet: step 6.2 is the schema draft and stops for your review.
+
+## Phase 5 status (2026-11-30): COMPLETE and approved by the owner, steps 5.1 to 5.9 and 5.11 to 5.13 done, step 5.10 (CCAvenue) is deferred until the owner supplies test credentials
 
 **Step 5.1 (foundations) is done.** New permission `payments.view` (read-only payment attempts and masked gateway settings; given to the Finance Manager template; `orders.view`, `promotions.view/manage` and the step-up `settings.manage_payments` already existed). New shared contracts in `packages/validation/src/commerce.ts`: order, payment, fulfillment, payment-attempt and cart state machines (D5-05), payment providers, integer money helpers (sum, line total, basis-point percent, inclusive tax, no floats), cart line input without any price, quote shapes, order number, idempotency key and coupon code schemas. Empty module skeletons for carts, promotions, checkout, orders and payments are registered in the app (no routes yet). Modelled flower and cake carts in `modules/orders/testing/fixtures.ts` (tests only). Checks: `pnpm check` green; integration run recorded below when finished.
 
