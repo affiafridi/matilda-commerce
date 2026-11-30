@@ -1,6 +1,6 @@
 # Phase 6 Plan: Order and Production Management
 
-**Status: APPROVED by the owner on 2026-11-30 ("Approve, start 6.1"); step 6.1 is done; step 6.2 stops for your review of the schema draft.** Phase 5 was approved by the owner on 2026-11-30 ("Approve Phase 5, start Phase 6").
+**Status: APPROVED by the owner on 2026-11-30 ("Approve, start 6.1"); steps 6.1 and 6.2 are done (the schema [PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md) was approved as recommended and migrated).** Phase 5 was approved by the owner on 2026-11-30 ("Approve Phase 5, start Phase 6").
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 
@@ -62,7 +62,7 @@ Orders list (filters, saved views, bulk actions, export) and a full order page (
 | Step | Work | Gate |
 |---|---|---|
 | 6.1 | Foundations: permissions and role templates, shared contracts (production, refund, document, notification states), module skeletons, fixtures | **Done**: 8 new permission keys, role templates updated, `packages/validation/src/orders.ts` (production, delivery assignment, refund and notification machines, sources, documents, request shapes), empty modules for production, refunds, documents, notifications and staff customers, test fixtures |
-| 6.2 | **Schema draft** (order extensions, amendments, production, delivery assignments, refunds, documents, notifications) with the row-level security plan, then migration after approval | **Owner reviews DDL** |
+| 6.2 | **Schema draft** (order extensions, amendments, production, delivery assignments, refunds, documents, notifications) with the row-level security plan, then migration after approval | **Owner reviews DDL**: draft written ([PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md), 13 new tables), awaiting review |
 | 6.3 | Order management API: filters, detail, notes, timeline, assignment, controlled transitions, branch scope | |
 | 6.4 | Manual orders with the shared pricing, availability and holds, source tracking, permissioned overrides | |
 | 6.5 | Order editing, amendments and cancellation rules | |

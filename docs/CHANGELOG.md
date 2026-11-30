@@ -2,6 +2,10 @@
 
 Records important project changes. Newest first.
 
+## 2026-11-30 — Phase 6 step 6.2: order management schema
+
+- Migration `order_management` (approved as recommended): 13 tables with forced row-level security (order revisions, notes, timeline, policy, production tasks, delivery assignments, refunds, documents with gap-free numbering, notification templates and outbox, preferences, customer notes), new `customer_order` columns, line and promotion revisions, the controlled amendment path through the order freeze, state machines enforced by triggers, refund cap and approver rules. 57 new database tests.
+
 ## 2026-11-30 — Phase 6 step 6.1: foundations
 
 - Eight new permission keys and role template updates; shared order-management contracts in `packages/validation/src/orders.ts`; empty production, refunds, documents, notifications and staff-customers modules; test fixtures.

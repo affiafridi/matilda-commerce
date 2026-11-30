@@ -127,6 +127,10 @@ model Market {
   StockReservationMarketRel     StockReservation[]     @relation("stock_reservation_40")
   carts                         Cart[]                 @relation("c5_cart_market")
   orders                        CustomerOrder[]        @relation("c5_order_market")
+  orderPolicies                 OrderPolicy[]          @relation("c6_policy_market")
+  orderDocuments                OrderDocument[]        @relation("c6_document_market")
+  documentCounters              DocumentCounter[]      @relation("c6_counter_market")
+  notificationTemplates         NotificationTemplate[] @relation("c6_template_market")
   paymentConfigs                PaymentConfig[]        @relation("c5_payment_config_market")
   promotionLinks                PromotionMarket[]      @relation("c5_promotion_market_market")
 
@@ -478,29 +482,32 @@ enum CustomerTokenType {
 }
 
 model Customer {
-  id                     String            @id @default(uuid(7)) @db.Uuid
-  brandId                String            @map("brand_id") @db.Uuid
+  id                     String                           @id @default(uuid(7)) @db.Uuid
+  brandId                String                           @map("brand_id") @db.Uuid
   /// Always lowercase (check constraint); unique per brand.
   email                  String
-  emailVerifiedAt        DateTime?         @map("email_verified_at") @db.Timestamptz()
+  emailVerifiedAt        DateTime?                        @map("email_verified_at") @db.Timestamptz()
   phone                  String?
-  passwordHash           String            @map("password_hash")
-  fullName               String            @map("full_name")
-  preferredLanguage      String?           @map("preferred_language")
-  status                 CustomerStatus    @default(ACTIVE)
-  marketingConsent       Boolean           @default(false) @map("marketing_consent")
-  marketingConsentAt     DateTime?         @map("marketing_consent_at") @db.Timestamptz()
-  marketingConsentSource String?           @map("marketing_consent_source")
-  deletionRequestedAt    DateTime?         @map("deletion_requested_at") @db.Timestamptz()
-  lastLoginAt            DateTime?         @map("last_login_at") @db.Timestamptz()
-  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
-  brand                  Brand             @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  passwordHash           String                           @map("password_hash")
+  fullName               String                           @map("full_name")
+  preferredLanguage      String?                          @map("preferred_language")
+  status                 CustomerStatus                   @default(ACTIVE)
+  marketingConsent       Boolean                          @default(false) @map("marketing_consent")
+  marketingConsentAt     DateTime?                        @map("marketing_consent_at") @db.Timestamptz()
+  marketingConsentSource String?                          @map("marketing_consent_source")
+  deletionRequestedAt    DateTime?                        @map("deletion_requested_at") @db.Timestamptz()
+  lastLoginAt            DateTime?                        @map("last_login_at") @db.Timestamptz()
+  createdAt              DateTime                         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt              DateTime                         @updatedAt @map("updated_at") @db.Timestamptz()
+  brand                  Brand                            @relation(fields: [brandId], references: [id], onDelete: Restrict)
   sessions               CustomerSession[]
   tokens                 CustomerToken[]
-  carts                  Cart[]            @relation("c5_cart_customer")
-  orders                 CustomerOrder[]   @relation("c5_order_customer")
-  addresses              CustomerAddress[] @relation("c5_address_customer")
+  carts                  Cart[]                           @relation("c5_cart_customer")
+  orders                 CustomerOrder[]                  @relation("c5_order_customer")
+  notes                  CustomerNote[]                   @relation("c6_note_customer")
+  notificationPrefs      CustomerNotificationPreference[] @relation("c6_pref_customer")
+  notificationJobs       NotificationJob[]                @relation("c6_job_customer")
+  addresses              CustomerAddress[]                @relation("c5_address_customer")
 
   @@unique([brandId, email])
   @@unique([id, brandId])
@@ -1313,6 +1320,8 @@ model MediaAsset {
   translations               MediaAssetTranslation[] @relation("media_asset_translation_0")
   variants                   MediaVariant[]          @relation("media_variant_0")
 
+  deliveryProofs DeliveryAssignment[] @relation("c6_assignment_proof")
+
   @@unique([id, brandId])
   @@unique([brandId, sha256])
   @@unique([storageKey])
@@ -2103,6 +2112,13 @@ model CustomerOrder {
   paymentConfigVersion Int?                 @map("payment_config_version")
   paymentProvider      PaymentProvider?     @map("payment_provider")
   paymentMethod        String?              @map("payment_method")
+  source               OrderSource          @default(WEBSITE)
+  createdByStaffId     String?              @map("created_by_staff_id") @db.Uuid
+  currentRevision      Int                  @default(1) @map("current_revision")
+  productionStartedAt  DateTime?            @map("production_started_at") @db.Timestamptz()
+  productionReadyAt    DateTime?            @map("production_ready_at") @db.Timestamptz()
+  cancelReason         String?              @map("cancel_reason")
+  cancelledByStaffId   String?              @map("cancelled_by_staff_id") @db.Uuid
   idempotencyKey       String               @map("idempotency_key")
   couponCode           String?              @map("coupon_code")
   placedAt             DateTime             @default(now()) @map("placed_at") @db.Timestamptz()
@@ -2118,6 +2134,14 @@ model CustomerOrder {
   history              OrderStatusHistory[] @relation("c5_order_history_order")
   payment              Payment?             @relation("c5_payment_order")
   usages               PromotionUsage[]     @relation("c5_usage_order")
+  revisions            OrderRevision[]      @relation("c6_revision_order")
+  orderNotes           OrderNote[]          @relation("c6_note_order")
+  activity             OrderActivity[]      @relation("c6_activity_order")
+  productionTasks      ProductionTask[]     @relation("c6_task_order")
+  deliveryAssignments  DeliveryAssignment[] @relation("c6_assignment_order")
+  refunds              Refund[]             @relation("c6_refund_order")
+  documents            OrderDocument[]      @relation("c6_document_order")
+  notificationJobs     NotificationJob[]    @relation("c6_job_order")
 
   @@unique([id, brandId])
   @@unique([brandId, number])
@@ -2127,31 +2151,35 @@ model CustomerOrder {
   @@index([customerId, brandId, createdAt])
   @@index([brandId, status, createdAt])
   @@index([branchId, deliveryDate])
+  @@index([brandId, source, createdAt])
   @@map("customer_order")
 }
 
 model OrderLine {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  brandId       String        @map("brand_id") @db.Uuid
-  orderId       String        @map("order_id") @db.Uuid
+  id            String           @id @default(uuid(7)) @db.Uuid
+  brandId       String           @map("brand_id") @db.Uuid
+  orderId       String           @map("order_id") @db.Uuid
+  revision      Int              @default(1)
   position      Int
   kind          OrderLineKind
   /// Kept for reports only; deliberately no foreign key, so catalog deletes never touch history.
-  productId     String?       @map("product_id") @db.Uuid
-  variationId   String?       @map("variation_id") @db.Uuid
+  productId     String?          @map("product_id") @db.Uuid
+  variationId   String?          @map("variation_id") @db.Uuid
   name          Json
   sku           String?
-  options       Json          @default("[]")
-  addOns        Json          @default("[]") @map("add_ons")
-  bundleItems   Json          @default("[]") @map("bundle_items")
+  options       Json             @default("[]")
+  addOns        Json             @default("[]") @map("add_ons")
+  bundleItems   Json             @default("[]") @map("bundle_items")
   quantity      Int
-  unitMinor     Int           @map("unit_minor")
-  discountMinor Int           @map("discount_minor")
-  taxMinor      Int           @map("tax_minor")
-  totalMinor    Int           @map("total_minor")
-  order         CustomerOrder @relation("c5_order_line_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  unitMinor     Int              @map("unit_minor")
+  discountMinor Int              @map("discount_minor")
+  taxMinor      Int              @map("tax_minor")
+  totalMinor    Int              @map("total_minor")
+  order         CustomerOrder    @relation("c5_order_line_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  tasks         ProductionTask[] @relation("c6_task_line")
 
-  @@unique([orderId, position])
+  @@unique([id, brandId])
+  @@unique([orderId, revision, position])
   @@index([orderId, brandId])
   @@map("order_line")
 }
@@ -2160,6 +2188,7 @@ model OrderPromotion {
   id          String        @id @default(uuid(7)) @db.Uuid
   brandId     String        @map("brand_id") @db.Uuid
   orderId     String        @map("order_id") @db.Uuid
+  revision    Int           @default(1)
   promotionId String?       @map("promotion_id") @db.Uuid
   couponCode  String?       @map("coupon_code")
   name        Json
@@ -2243,6 +2272,7 @@ model Payment {
   config        PaymentConfig    @relation("c5_payment_config", fields: [configId, brandId], references: [id, brandId], onDelete: Restrict)
   attempts      PaymentAttempt[] @relation("c5_attempt_payment")
   events        PaymentEvent[]   @relation("c5_event_payment")
+  refunds       Refund[]         @relation("c6_refund_payment")
 
   @@unique([id, brandId])
   @@unique([orderId, brandId])
@@ -2443,4 +2473,351 @@ model CustomerAddress {
   @@index([customerId, brandId])
   @@index([areaId])
   @@map("customer_address")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 6: order and production management (docs/PHASE-6-SCHEMA-DRAFT.md)
+// ---------------------------------------------------------------------------------------------
+
+enum OrderSource {
+  WEBSITE
+  WHATSAPP
+  PHONE
+  WALK_IN
+  MANUAL
+  EXTERNAL
+}
+
+enum ProductionStatus {
+  QUEUED
+  ASSIGNED
+  IN_PREPARATION
+  QUALITY_CHECK
+  READY
+  REWORK
+  CANCELLED
+}
+
+enum DeliveryAssignmentStatus {
+  ASSIGNED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum DocumentKind {
+  INVOICE
+  RECEIPT
+  CREDIT_NOTE
+}
+
+enum NotificationChannel {
+  EMAIL
+  IN_APP
+  WHATSAPP
+  SMS
+}
+
+enum NotificationJobStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  DEAD
+}
+
+model OrderRevision {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  brandId          String        @map("brand_id") @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  revision         Int
+  staffId          String        @map("staff_id") @db.Uuid
+  reason           String
+  beforeTotals     Json          @map("before_totals")
+  afterTotals      Json          @map("after_totals")
+  priceEffectMinor Int           @map("price_effect_minor")
+  overrides        Json          @default("[]")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  order            CustomerOrder @relation("c6_revision_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([orderId, revision])
+  @@index([orderId, brandId])
+  @@map("order_revision")
+}
+
+model OrderNote {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  brandId   String        @map("brand_id") @db.Uuid
+  orderId   String        @map("order_id") @db.Uuid
+  staffId   String        @map("staff_id") @db.Uuid
+  body      String
+  internal  Boolean       @default(true)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  order     CustomerOrder @relation("c6_note_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([orderId, brandId])
+  @@map("order_note")
+}
+
+model OrderActivity {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  brandId         String        @map("brand_id") @db.Uuid
+  orderId         String        @map("order_id") @db.Uuid
+  /// NOTE, REVISION, ASSIGNMENT, PRODUCTION_STATUS, DELIVERY_STATUS, REFUND_STATUS, DOCUMENT or NOTIFICATION.
+  kind            String
+  refType         String?       @map("ref_type")
+  refId           String?       @map("ref_id") @db.Uuid
+  fromStatus      String?       @map("from_status")
+  toStatus        String?       @map("to_status")
+  actorStaffId    String?       @map("actor_staff_id") @db.Uuid
+  actorCustomerId String?       @map("actor_customer_id") @db.Uuid
+  /// Short, allow-listed summary; never secrets or card data.
+  detail          Json          @default("{}")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  order           CustomerOrder @relation("c6_activity_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([orderId, brandId])
+  @@map("order_activity")
+}
+
+model OrderPolicy {
+  id                        String       @id @default(uuid(7)) @db.Uuid
+  brandId                   String       @map("brand_id") @db.Uuid
+  /// Null is the brand default; a market row overrides it.
+  marketId                  String?      @map("market_id") @db.Uuid
+  productionMinPaidBps      Int          @default(0) @map("production_min_paid_bps")
+  refundSecondApprovalMinor Int?         @map("refund_second_approval_minor")
+  /// ORDER_CONFIRMED or PRODUCTION_STARTED.
+  cancelFreeUntil           String       @default("PRODUCTION_STARTED") @map("cancel_free_until")
+  status                    ActiveStatus @default(ACTIVE)
+  createdAt                 DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                 DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+  market                    Market?      @relation("c6_policy_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, marketId])
+  @@index([marketId, brandId])
+  @@map("order_policy")
+}
+
+model ProductionTask {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  brandId         String           @map("brand_id") @db.Uuid
+  orderId         String           @map("order_id") @db.Uuid
+  orderLineId     String           @map("order_line_id") @db.Uuid
+  branchId        String           @map("branch_id") @db.Uuid
+  status          ProductionStatus @default(QUEUED)
+  assigneeStaffId String?          @map("assignee_staff_id") @db.Uuid
+  dueAt           DateTime         @map("due_at") @db.Timestamptz()
+  /// Copied from the line snapshot (message text, options, notes). Never prices.
+  instructions    String?
+  startedAt       DateTime?        @map("started_at") @db.Timestamptz()
+  readyAt         DateTime?        @map("ready_at") @db.Timestamptz()
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+  order           CustomerOrder    @relation("c6_task_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  line            OrderLine        @relation("c6_task_line", fields: [orderLineId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([id, brandId])
+  @@index([orderId, brandId])
+  @@index([orderLineId, brandId])
+  @@index([branchId, status, dueAt])
+  @@index([assigneeStaffId, status])
+  @@map("production_task")
+}
+
+model DeliveryAssignment {
+  id                String                   @id @default(uuid(7)) @db.Uuid
+  brandId           String                   @map("brand_id") @db.Uuid
+  orderId           String                   @map("order_id") @db.Uuid
+  branchId          String                   @map("branch_id") @db.Uuid
+  attempt           Int
+  riderStaffId      String                   @map("rider_staff_id") @db.Uuid
+  assignedByStaffId String                   @map("assigned_by_staff_id") @db.Uuid
+  status            DeliveryAssignmentStatus @default(ASSIGNED)
+  assignedAt        DateTime                 @default(now()) @map("assigned_at") @db.Timestamptz()
+  outForDeliveryAt  DateTime?                @map("out_for_delivery_at") @db.Timestamptz()
+  finishedAt        DateTime?                @map("finished_at") @db.Timestamptz()
+  failureReason     String?                  @map("failure_reason")
+  proofNote         String?                  @map("proof_note")
+  proofMediaId      String?                  @map("proof_media_id") @db.Uuid
+  order             CustomerOrder            @relation("c6_assignment_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  proofMedia        MediaAsset?              @relation("c6_assignment_proof", fields: [proofMediaId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([orderId, attempt])
+  @@index([orderId, brandId])
+  @@index([riderStaffId, status])
+  @@index([branchId, status])
+  @@map("delivery_assignment")
+}
+
+model Refund {
+  id                      String          @id @default(uuid(7)) @db.Uuid
+  brandId                 String          @map("brand_id") @db.Uuid
+  orderId                 String          @map("order_id") @db.Uuid
+  paymentId               String          @map("payment_id") @db.Uuid
+  currencyCode            String          @map("currency_code") @db.Char(3)
+  amountMinor             Int             @map("amount_minor")
+  status                  RefundStatus    @default(REQUESTED)
+  reason                  String
+  idempotencyKey          String          @map("idempotency_key")
+  requestedByStaffId      String          @map("requested_by_staff_id") @db.Uuid
+  requestedAt             DateTime        @default(now()) @map("requested_at") @db.Timestamptz()
+  approvedByStaffId       String?         @map("approved_by_staff_id") @db.Uuid
+  secondApprovedByStaffId String?         @map("second_approved_by_staff_id") @db.Uuid
+  decidedAt               DateTime?       @map("decided_at") @db.Timestamptz()
+  rejectionReason         String?         @map("rejection_reason")
+  /// Copied from the original payment: refunds use its configuration, never the current one.
+  paymentConfigVersion    Int             @map("payment_config_version")
+  providerReference       String?         @map("provider_reference")
+  failureReason           String?         @map("failure_reason")
+  completedAt             DateTime?       @map("completed_at") @db.Timestamptz()
+  order                   CustomerOrder   @relation("c6_refund_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  payment                 Payment         @relation("c6_refund_payment", fields: [paymentId, brandId], references: [id, brandId], onDelete: Restrict)
+  documents               OrderDocument[] @relation("c6_document_refund")
+
+  @@unique([id, brandId])
+  @@unique([brandId, idempotencyKey])
+  @@index([orderId, brandId])
+  @@index([paymentId, brandId])
+  @@index([brandId, status, requestedAt])
+  @@map("refund")
+}
+
+model OrderDocument {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  brandId         String        @map("brand_id") @db.Uuid
+  marketId        String        @map("market_id") @db.Uuid
+  orderId         String        @map("order_id") @db.Uuid
+  refundId        String?       @map("refund_id") @db.Uuid
+  kind            DocumentKind
+  number          String
+  year            Int
+  language        String
+  currencyCode    String        @map("currency_code") @db.Char(3)
+  totals          Json
+  lines           Json
+  seller          Json
+  buyer           Json
+  contentHash     String        @map("content_hash")
+  /// The stored PDF once generated (D6-11).
+  fileKey         String?       @map("file_key")
+  issuedByStaffId String?       @map("issued_by_staff_id") @db.Uuid
+  issuedAt        DateTime      @default(now()) @map("issued_at") @db.Timestamptz()
+  market          Market        @relation("c6_document_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  order           CustomerOrder @relation("c6_document_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  refund          Refund?       @relation("c6_document_refund", fields: [refundId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, kind, number])
+  @@index([orderId, brandId])
+  @@index([marketId, brandId])
+  @@map("order_document")
+}
+
+model DocumentCounter {
+  brandId  String       @map("brand_id") @db.Uuid
+  marketId String       @map("market_id") @db.Uuid
+  kind     DocumentKind
+  year     Int
+  next     Int          @default(1)
+  market   Market       @relation("c6_counter_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@id([brandId, marketId, kind, year])
+  @@map("document_counter")
+}
+
+model NotificationTemplate {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  brandId          String              @map("brand_id") @db.Uuid
+  marketId         String?             @map("market_id") @db.Uuid
+  event            String
+  channel          NotificationChannel
+  language         String
+  version          Int
+  subject          String?
+  body             String
+  status           ActiveStatus        @default(ACTIVE)
+  createdByStaffId String?             @map("created_by_staff_id") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  market           Market?             @relation("c6_template_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  jobs             NotificationJob[]   @relation("c6_job_template")
+
+  @@unique([id, brandId])
+  @@unique([brandId, marketId, event, channel, language, version])
+  @@index([marketId, brandId])
+  @@map("notification_template")
+}
+
+model NotificationJob {
+  id                String                @id @default(uuid(7)) @db.Uuid
+  brandId           String                @map("brand_id") @db.Uuid
+  event             String
+  channel           NotificationChannel
+  orderId           String?               @map("order_id") @db.Uuid
+  customerId        String?               @map("customer_id") @db.Uuid
+  recipientStaffId  String?               @map("recipient_staff_id") @db.Uuid
+  /// Email address or phone number as used; null for in-app. Cleared by the retention job.
+  recipient         String?
+  templateId        String?               @map("template_id") @db.Uuid
+  templateVersion   Int?                  @map("template_version")
+  language          String?
+  /// Allow-listed values only, never secrets or card data. Cleared by the retention job.
+  variables         Json                  @default("{}")
+  status            NotificationJobStatus @default(PENDING)
+  attempts          Int                   @default(0)
+  nextAttemptAt     DateTime              @default(now()) @map("next_attempt_at") @db.Timestamptz()
+  lastError         String?               @map("last_error")
+  providerReference String?               @map("provider_reference")
+  idempotencyKey    String                @map("idempotency_key")
+  readAt            DateTime?             @map("read_at") @db.Timestamptz()
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  sentAt            DateTime?             @map("sent_at") @db.Timestamptz()
+  order             CustomerOrder?        @relation("c6_job_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  customer          Customer?             @relation("c6_job_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
+  template          NotificationTemplate? @relation("c6_job_template", fields: [templateId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, idempotencyKey])
+  @@index([status, nextAttemptAt])
+  @@index([customerId, brandId, createdAt])
+  @@index([orderId, brandId])
+  @@index([recipientStaffId, readAt])
+  @@map("notification_job")
+}
+
+model CustomerNotificationPreference {
+  brandId    String              @map("brand_id") @db.Uuid
+  customerId String              @map("customer_id") @db.Uuid
+  channel    NotificationChannel
+  enabled    Boolean
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz()
+  customer   Customer            @relation("c6_pref_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@id([customerId, channel])
+  @@index([customerId, brandId])
+  @@map("customer_notification_preference")
+}
+
+model CustomerNote {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  brandId    String   @map("brand_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  staffId    String   @map("staff_id") @db.Uuid
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  customer   Customer @relation("c6_note_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([customerId, createdAt])
+  @@index([customerId, brandId])
+  @@map("customer_note")
 }

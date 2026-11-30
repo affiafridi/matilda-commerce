@@ -97,3 +97,7 @@ Jest (unit/integration), Playwright (E2E), Swagger/OpenAPI contract checks, acce
 ## Definition of done
 
 Code + tests + docs updated + `PROGRESS.md`/`CHANGELOG.md` + security and isolation review for anything touching tenant data + accessibility/RTL check for UI.
+
+## Order management schema tests (Phase 6 step 6.2)
+
+`apps/api/src/modules/orders/order-management-schema.int-spec.ts` (57 tests): machine parity with `@matilda/validation`, enum parity, row-level security matrix over all 13 new tables, append-only and no-delete rules, the amendment path through the order freeze, production and delivery rules, refund cap and approvals, gap-free document numbering (rollback and concurrency), and notification outbox idempotency and immutability. Run alone, never in parallel with other database tests.
