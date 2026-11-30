@@ -1,6 +1,6 @@
 # Phase 5 Plan: E-commerce and Checkout
 
-**Status: APPROVED by the owner on 2026-11-27 ("Approve, start 5.1"); steps 5.1 to 5.7 are done; step 5.8 (order creation) is next.** Phase 4 was approved by the owner on 2026-11-27 ("Approve Phase 4, start Phase 5"). Because this phase handles money, work starts at step 5.1 only after you approve this plan and its decisions (D5-01 to D5-18), and step 5.2 stops for your review of the schema.
+**Status: APPROVED by the owner on 2026-11-27 ("Approve, start 5.1"); steps 5.1 to 5.9 and 5.11 to 5.13 are done (the 5.12 screens and the 5.13 hardening await your approval before Phase 6); step 5.10 (CCAvenue) is deferred until you provide test credentials.** Phase 4 was approved by the owner on 2026-11-27 ("Approve Phase 4, start Phase 5"). Because this phase handles money, work starts at step 5.1 only after you approve this plan and its decisions (D5-01 to D5-18), and step 5.2 stops for your review of the schema.
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 
@@ -66,12 +66,12 @@ Payment settings per brand and market (provider, enabled methods, masked credent
 | 5.5 | Promotion and coupon engine with admin API | **Done**: pure engine, evaluator, staff API under `/admin/brands/:brandId/promotions`, coupon routes on the cart (19 unit and 37 database tests) |
 | 5.6 | Delivery fee and tax in the quote, signed quote | **Done**: zone charge fee with minimum order and free-over rules, per-market tax (migration `market_tax`), HMAC-signed 15-minute quote on the cart view (12 unit and 8 database tests) |
 | 5.7 | Checkout: contact, addresses, recipient, gift message, delivery date and slot, holds | **Done**: `POST /api/v1/checkout/start` validates the choice against availability, quotes the fee and holds stock and the slot at the slot's branch; `extend` and `DELETE` (7 database tests). Details are validated here and sent again with the order in 5.8 |
-| 5.8 | Order creation: idempotent, snapshots, order number, state machine, assignment | |
-| 5.9 | Payment framework, encrypted per-brand and market config, cash on delivery and manual payments | |
+| 5.8 | Order creation: idempotent, snapshots, order number, state machine, assignment | **Done**: `POST /api/v1/checkout/orders` prices again, checks the hold, claims promotion usage atomically and writes the order as `PENDING_PAYMENT` with frozen snapshots (5 database tests). The hold is kept for payment (5.9) to confirm |
+| 5.9 | Payment framework, encrypted per-brand and market config, cash on delivery and manual payments | **Done**: provider interface and registry, versioned encrypted configuration with masked staff API, cash on delivery per market and zone, manual receipts recorded by staff (6 database tests) |
 | 5.10 | CCAvenue provider (hosted redirect, encrypted request, verified response) in test mode | **Needs your merchant test credentials** |
-| 5.11 | Payment verification and order confirmation, failed-payment recovery, expiry job, abandoned-cart tracking | |
+| 5.11 | Payment verification and order confirmation, failed-payment recovery, expiry job, abandoned-cart tracking | **Done**: online attempts and server-side verified callbacks (tested with a stand-in provider; CCAvenue plugs in at 5.10), retry after failure, a sweep job that closes expired attempts, cancels unpaid orders and marks idle carts abandoned (5 database tests) |
 | 5.12 | Admin screens and Playwright E2E | **Owner reviews screens** |
-| 5.13 | Hardening: isolation matrix, route coverage, double-order, double-payment and coupon-race tests, security review, dependency audit, docs | **Owner approval before Phase 6** |
+| 5.13 | Hardening: isolation matrix, route coverage, double-order, double-payment and coupon-race tests, security review, dependency audit, docs | **Done**, awaiting **owner approval before Phase 6** (see PROGRESS) |
 
 Every step ends green on `pnpm check` and the database suites, updates the docs (`PROGRESS`, `CHANGELOG`, `DECISIONS`, `API`, `DATABASE`, `TESTING`, `ROADMAP`, `CART-AND-CHECKOUT`, `PAYMENTS`) and does not start the next step or phase without your approval, unless you tell me to build several steps before you review.
 

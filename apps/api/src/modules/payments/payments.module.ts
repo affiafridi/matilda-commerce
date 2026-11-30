@@ -1,9 +1,43 @@
 import { Module } from '@nestjs/common';
+import { CartAccessGuard } from '../carts/cart-access.guard';
+import { CartsModule } from '../carts/carts.module';
+import { CustomerSessionService } from '../customer-auth/customer-session.service';
+import { InventoryModule } from '../inventory/inventory.module';
+import { CommerceSweepJob } from './commerce-sweep.job';
+import { OnlinePaymentsService } from './online-payments.service';
+import { PaymentSweepsService } from './payment-sweeps.service';
+import { PaymentConfigsService, PaymentsAccess } from './payment-configs.service';
+import { PaymentProviders } from './payment-provider';
+import {
+  AdminOrderPaymentsController,
+  AdminPaymentConfigsController,
+  CheckoutPaymentController,
+} from './payments.controllers';
+import { PaymentsService } from './payments.service';
 
 /**
- * Payments (5.9 to 5.11) (Phase 5, docs/PHASE-5-PLAN.md). Skeleton from step 5.1: no controllers or providers yet,
- * so nothing is exposed until the step that builds it. Authoritative pricing, stock and payment
- * logic will live here in the backend only.
+ * Payments (Phase 5 step 5.9, docs/PHASE-5-PLAN.md): the provider interface and registry, encrypted
+ * per-brand and per-market configuration, cash on delivery and manual payments. CCAvenue joins in
+ * step 5.10 by registering with `PaymentProviders`.
  */
-@Module({})
+@Module({
+  imports: [CartsModule, InventoryModule],
+  controllers: [
+    AdminPaymentConfigsController,
+    AdminOrderPaymentsController,
+    CheckoutPaymentController,
+  ],
+  providers: [
+    PaymentsAccess,
+    PaymentProviders,
+    PaymentConfigsService,
+    PaymentsService,
+    OnlinePaymentsService,
+    PaymentSweepsService,
+    CommerceSweepJob,
+    CartAccessGuard,
+    CustomerSessionService,
+  ],
+  exports: [PaymentProviders, PaymentConfigsService, PaymentsService, OnlinePaymentsService],
+})
 export class PaymentsModule {}

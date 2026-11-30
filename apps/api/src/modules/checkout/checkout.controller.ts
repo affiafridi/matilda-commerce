@@ -1,7 +1,12 @@
 import { Body, Controller, Delete, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { type CheckoutStartInput, checkoutStartSchema } from '@matilda/validation';
+import {
+  type CheckoutStartInput,
+  type PlaceOrderInput,
+  checkoutStartSchema,
+  placeOrderSchema,
+} from '@matilda/validation';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { CartAccessGuard, type CartRequest } from '../carts/cart-access.guard';
 import { PublicRoute } from '../iam/authorization/decorators';
@@ -41,6 +46,22 @@ export class CheckoutController {
   ) {
     privateHeaders(res);
     return this.checkout.start(requireTenant(req), identityOf(req), body);
+  }
+
+  @Post('orders')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Place the order (idempotent)',
+    description:
+      'Prices everything again, checks the hold made at checkout start and writes the order as pending payment. The same idempotency key returns the same order; a changed total is refused with 409 TOTAL_CHANGED.',
+  })
+  async place(
+    @Req() req: CartRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Body(new ZodValidationPipe(placeOrderSchema)) body: PlaceOrderInput,
+  ) {
+    privateHeaders(res);
+    return this.checkout.placeOrder(requireTenant(req), identityOf(req), body);
   }
 
   @Post('extend')

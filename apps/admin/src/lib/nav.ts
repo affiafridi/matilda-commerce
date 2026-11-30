@@ -25,7 +25,10 @@ export type NavIcon =
   | 'restrictions'
   | 'calendar'
   | 'assignment'
-  | 'setup';
+  | 'setup'
+  | 'orders'
+  | 'promotions'
+  | 'payments';
 
 export interface NavItem {
   id: string;
@@ -230,6 +233,30 @@ export const NAV: readonly NavGroup[] = [
     id: 'commerce',
     label: 'Commerce',
     items: [
+      {
+        id: 'orders',
+        label: 'Orders',
+        href: '/orders',
+        icon: 'orders',
+        permission: 'orders.view',
+        built: true,
+      },
+      {
+        id: 'promotions',
+        label: 'Promotions',
+        href: '/promotions',
+        icon: 'promotions',
+        permission: 'promotions.view',
+        built: true,
+      },
+      {
+        id: 'payment-settings',
+        label: 'Payment settings',
+        href: '/payment-settings',
+        icon: 'payments',
+        permission: 'payments.view',
+        built: true,
+      },
       {
         id: 'customers',
         label: 'Customers',

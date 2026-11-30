@@ -376,3 +376,14 @@ export const checkoutStartSchema = z.object({
   instructions: optionalText(500),
 });
 export type CheckoutStartInput = z.infer<typeof checkoutStartSchema>;
+
+/**
+ * Placing the order (Phase 5 step 5.8): the checkout details again (they are stored on the order,
+ * not on the cart), the client's idempotency key, and the total the shopper was shown. The server
+ * recomputes everything and refuses the order when that total no longer holds.
+ */
+export const placeOrderSchema = checkoutStartSchema.extend({
+  idempotencyKey: idempotencyKeySchema,
+  expectedTotalMinor: minorUnitsSchema,
+});
+export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;

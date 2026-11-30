@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Pool } from 'pg';
+import request from 'supertest';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
 import { seed } from '../../cli/seed';
@@ -13,10 +14,20 @@ import { createPool, resetAuditLog, testAppUrl, testOwnerUrl } from '../../test-
 import { type CartIdentity, CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
 import { TenantResolver, type ResolvedTenant } from '../tenancy/tenant-resolver.service';
+import type { AdminActor } from '../admin/admin-common';
+import {
+  PaymentConfigsService,
+  createPaymentConfigBody,
+} from '../payments/payment-configs.service';
+import { OrdersService, orderListQuery } from '../orders/orders.service';
+import { OnlinePaymentsService } from '../payments/online-payments.service';
+import { PaymentSweepsService } from '../payments/payment-sweeps.service';
+import { type PaymentProviderPort, PaymentProviders } from '../payments/payment-provider';
+import { PaymentsService } from '../payments/payments.service';
 import { CheckoutService } from './checkout.service';
 
 /**
- * Checkout start (Phase 5 step 5.7) against a real database: the cart is priced, the delivery slot
+ * Checkout start, order placement and payments (Phase 5 steps 5.7 to 5.12) against a real database: the cart is priced, the delivery slot
  * is validated by the availability service, and stock and the slot are held at the slot's branch.
  * Time is fixed: Tuesday 2026-12-01 10:00 in Dubai.
  */
@@ -33,6 +44,12 @@ describe('checkout start (database)', () => {
   let carts: CartService;
   let checkout: CheckoutService;
   let reservations: ReservationsService;
+  let paymentConfigs: PaymentConfigsService;
+  let payments: PaymentsService;
+  let onlinePayments: OnlinePaymentsService;
+  let sweeps: PaymentSweepsService;
+  let providers: PaymentProviders;
+  let ordersService: OrdersService;
   let brandId = '';
   let marketId = '';
   let zoneId = '';
@@ -107,6 +124,12 @@ describe('checkout start (database)', () => {
     carts = app.get(CartService);
     checkout = app.get(CheckoutService);
     reservations = app.get(ReservationsService);
+    paymentConfigs = app.get(PaymentConfigsService);
+    payments = app.get(PaymentsService);
+    onlinePayments = app.get(OnlinePaymentsService);
+    sweeps = app.get(PaymentSweepsService);
+    providers = app.get(PaymentProviders);
+    ordersService = app.get(OrdersService);
   });
 
   afterAll(async () => {
@@ -347,5 +370,953 @@ describe('checkout start (database)', () => {
     // Safe to repeat.
     await expect(checkout.release(tenant, who)).resolves.toBeDefined();
     expect(started.checkoutRef).toMatch(/^cart:/);
+  });
+
+  // ---------------------------------------------------------------- placing the order (5.8)
+
+  const keyOf = (n: string) => `order-key-${n}-0123456789`;
+  const placeBody = (key: string, total: number, over: Record<string, unknown> = {}) => ({
+    ...body(),
+    idempotencyKey: key,
+    expectedTotalMinor: total,
+    ...over,
+  });
+  const orders = () => scoped((tx) => tx.customerOrder.findMany({ where: { brandId } }));
+
+  it('places the order from a fresh quote, freezes the snapshot and keeps the hold', async () => {
+    const who = await guestWith(2);
+    await checkout.start(tenant, who, body(), NOW);
+    const res = await checkout.placeOrder(tenant, who, placeBody(keyOf('a'), 41500), NOW);
+    expect(res.replayed).toBe(false);
+    expect(res.order).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
+    expect(res.order.number).toBe('CHEC-100000');
+    expect(res.order.totals).toMatchObject({ subtotalMinor: 40000, totalMinor: 41500 });
+
+    const order = await scoped((tx) =>
+      tx.customerOrder.findFirstOrThrow({
+        where: { brandId },
+        include: { lines: true, history: true },
+      }),
+    );
+    expect(order).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      branchId: kitchen,
+      zoneId,
+      deliveryMethodKind: 'NEXT_DAY',
+      recipientName: 'Lina Test',
+      guestEmail: 'sara@example.test',
+      customerId: null,
+      totalMinor: 41500,
+      deliveryFeeMinor: 1500,
+    });
+    expect(order.lines).toHaveLength(1);
+    expect(order.lines[0]).toMatchObject({ quantity: 2, unitMinor: 20000, totalMinor: 40000 });
+    expect(order.history.map((h) => h.toStatus).sort()).toEqual(['DRAFT', 'PENDING_PAYMENT']);
+    // The cart is converted and the hold waits for payment.
+    const cart = await scoped((tx) => tx.cart.findFirstOrThrow({ where: { brandId } }));
+    expect(cart).toMatchObject({ status: 'CONVERTED', convertedOrderId: order.id });
+    expect((await stockRow()).reserved).toBe(2);
+    expect(await booked(slotRoomy)).toBe(1);
+    // Placed orders are frozen by the database.
+    await expect(
+      scoped((tx) => tx.customerOrder.update({ where: { id: order.id }, data: { totalMinor: 1 } })),
+    ).rejects.toBeDefined();
+  });
+
+  it('returns the same order for the same key and refuses the key for someone else', async () => {
+    const who = await guestWith();
+    await checkout.start(tenant, who, body(), NOW);
+    const first = await checkout.placeOrder(tenant, who, placeBody(keyOf('b'), 21500), NOW);
+    const again = await checkout.placeOrder(tenant, who, placeBody(keyOf('b'), 21500), NOW);
+    expect(again.replayed).toBe(true);
+    expect(again.order.id).toBe(first.order.id);
+    expect(await orders()).toHaveLength(1);
+    const other = placeBody(keyOf('b'), 21500, {
+      contact: { name: 'Eve', email: 'eve@example.test', phone: '+971500000009' },
+    });
+    expect(await code(checkout.placeOrder(tenant, {}, other, NOW))).toBe('IDEMPOTENCY_CONFLICT');
+  });
+
+  it('makes one order when requests with one key arrive together', async () => {
+    const who = await guestWith();
+    await checkout.start(tenant, who, body(), NOW);
+    const results = await Promise.allSettled([
+      checkout.placeOrder(tenant, who, placeBody(keyOf('c'), 21500), NOW),
+      checkout.placeOrder(tenant, who, placeBody(keyOf('c'), 21500), NOW),
+    ]);
+    const ids = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value.order.id] : []));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(1);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it('refuses a changed total, a missing or stale checkout, and an expired or changed hold', async () => {
+    const who = await guestWith();
+    // No checkout started.
+    expect(await code(checkout.placeOrder(tenant, who, placeBody(keyOf('d'), 21500), NOW))).toBe(
+      'CHECKOUT_STALE',
+    );
+    await checkout.start(tenant, who, body(), NOW);
+    expect(await code(checkout.placeOrder(tenant, who, placeBody(keyOf('d'), 100), NOW))).toBe(
+      'TOTAL_CHANGED',
+    );
+    // A different slot than the one held.
+    expect(
+      await code(
+        checkout.placeOrder(
+          tenant,
+          who,
+          placeBody(keyOf('d'), 21500, { delivery: { date: WED, slotId: slotTight } }),
+          NOW,
+        ),
+      ),
+    ).toBe('CHECKOUT_STALE');
+    // The hold lapsed.
+    const late = new Date(NOW.getTime() + 20 * 60_000);
+    expect(await code(checkout.placeOrder(tenant, who, placeBody(keyOf('d'), 21500), late))).toBe(
+      'HOLD_EXPIRED',
+    );
+    // The cart changed after checkout start: the hold no longer matches.
+    await carts.addLine(tenant, who, {
+      productId: product,
+      quantity: 1,
+      options: [],
+      addOns: [],
+      bundleChoices: [],
+    });
+    expect(await code(checkout.placeOrder(tenant, who, placeBody(keyOf('d'), 41500), NOW))).toBe(
+      'HOLD_EXPIRED',
+    );
+    expect(await orders()).toHaveLength(0);
+    const cart = await scoped((tx) => tx.cart.findFirstOrThrow({ where: { brandId } }));
+    expect(cart.status).toBe('OPEN');
+  });
+
+  it('claims a coupon use atomically: only one of two orders gets the last use', async () => {
+    const promo = await scoped(async (tx) => {
+      const p = await tx.promotion.create({
+        data: {
+          brandId,
+          code: 'TEN',
+          kind: 'PERCENT_OFF',
+          percentBps: 1000,
+          requiresCoupon: true,
+          usageLimit: 1,
+        },
+      });
+      await tx.promotionMarket.create({ data: { promotionId: p.id, brandId, marketId } });
+      await tx.promotionTranslation.create({
+        data: { promotionId: p.id, brandId, language: 'en', name: 'Ten off' },
+      });
+      await tx.coupon.create({ data: { brandId, promotionId: p.id, code: 'SAVE10' } });
+      return p;
+    });
+    const a = await guestWith();
+    const b = await guestWith();
+    await carts.setCoupon(tenant, a, 'SAVE10');
+    await carts.setCoupon(tenant, b, 'SAVE10');
+    const startA = await checkout.start(tenant, a, body(), NOW);
+    await checkout.start(tenant, b, body({ delivery: { date: WED, slotId: slotTight } }), NOW);
+    const discounted = startA.quote.totals.totalMinor; // 20000 - 2000 + 1500
+    expect(discounted).toBe(19500);
+
+    const results = await Promise.allSettled([
+      checkout.placeOrder(tenant, a, placeBody(keyOf('e1'), discounted), NOW),
+      checkout.placeOrder(
+        tenant,
+        b,
+        placeBody(keyOf('e2'), discounted, { delivery: { date: WED, slotId: slotTight } }),
+        NOW,
+      ),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const row = await scoped((tx) => tx.promotion.findUniqueOrThrow({ where: { id: promo.id } }));
+    expect(row.usedCount).toBe(1);
+    expect(await orders()).toHaveLength(1);
+    const used = await scoped((tx) => tx.promotionUsage.findMany({ where: { brandId } }));
+    expect(used).toHaveLength(1);
+    const saved = await scoped((tx) =>
+      tx.customerOrder.findFirstOrThrow({ where: { brandId }, include: { promotions: true } }),
+    );
+    expect(saved).toMatchObject({ discountMinor: 2000, couponCode: 'SAVE10' });
+    expect(saved.promotions[0]).toMatchObject({ kind: 'PERCENT_OFF', amountMinor: 2000 });
+  });
+
+  // ------------------------------------------------------------------ payments (5.9)
+
+  const staff = (...permissions: string[]): AdminActor => ({
+    staffId: '00000000-0000-7000-8000-000000000001',
+    sessionId: '00000000-0000-7000-8000-000000000002',
+    grants: [
+      { assignmentId: 'a', roleId: 'r', permissions: new Set(permissions), scope: { brandId } },
+    ],
+  });
+  const finance = () =>
+    staff('payments.view', 'settings.manage_payments', 'orders.edit', 'orders.view');
+  const saveConfig = (over: Record<string, unknown> = {}) =>
+    paymentConfigs.create(
+      finance(),
+      brandId,
+      createPaymentConfigBody.parse({
+        marketId,
+        provider: 'COD',
+        displayName: { en: 'Cash on delivery' },
+        codZoneIds: [zoneId],
+        ...over,
+      }),
+    );
+  let seq = 0;
+  /** A guest who has checked out and placed an order of `quantity` roses. */
+  const placed = async (quantity = 1) => {
+    const who = await guestWith(quantity);
+    const started = await checkout.start(tenant, who, body(), NOW);
+    const total = started.quote.totals.totalMinor;
+    const res = await checkout.placeOrder(
+      tenant,
+      who,
+      placeBody(keyOf(`p${(seq += 1)}`), total),
+      NOW,
+    );
+    return { who, orderId: res.order.id, total };
+  };
+  const orderRow = (id: string) =>
+    scoped((tx) =>
+      tx.customerOrder.findUniqueOrThrow({ where: { id }, include: { payment: true } }),
+    );
+
+  it('saves payment settings as versions with the credentials encrypted and masked', async () => {
+    const v1 = await saveConfig({
+      provider: 'CCAVENUE',
+      codZoneIds: [],
+      credentials: { merchantId: 'M1', accessCode: 'AC1', workingKey: 'secret-working-key-9876' },
+    });
+    expect(v1).toMatchObject({
+      version: 1,
+      status: 'ACTIVE',
+      hasCredentials: true,
+      credentialsLast4: '9876',
+    });
+    expect(JSON.stringify(v1)).not.toContain('secret-working-key');
+    const v2 = await saveConfig({
+      provider: 'CCAVENUE',
+      codZoneIds: [],
+      credentials: { merchantId: 'M1', accessCode: 'AC1', workingKey: 'another-working-key-4321' },
+    });
+    expect(v2).toMatchObject({ version: 2, status: 'ACTIVE' });
+    const rows = await scoped((tx) =>
+      tx.paymentConfig.findMany({ where: { brandId }, orderBy: { version: 'asc' } }),
+    );
+    expect(rows.map((r) => r.status)).toEqual(['INACTIVE', 'ACTIVE']);
+    expect(rows[0]?.credentialsEncrypted).not.toContain('secret-working-key');
+    // Decrypted only on the server, bound to its own version.
+    expect(paymentConfigs.open(rows[0] as NonNullable<(typeof rows)[0]>).credentials).toMatchObject(
+      {
+        workingKey: 'secret-working-key-9876',
+      },
+    );
+    expect(JSON.stringify(await paymentConfigs.list(finance(), brandId))).not.toContain(
+      'working-key',
+    );
+    // The audit trail records who changed the settings, never the secrets.
+    const audited = await scoped((tx) =>
+      tx.auditLog.findMany({ where: { action: { startsWith: 'payment_config.' } } }),
+    );
+    expect(audited.length).toBeGreaterThanOrEqual(2);
+    expect(
+      JSON.stringify(audited, (_k, v) => (typeof v === 'bigint' ? String(v) : v)),
+    ).not.toContain('working-key');
+  });
+
+  it('rejects settings of the wrong shape and staff without the permission', async () => {
+    expect(await code(saveConfig({ provider: 'CCAVENUE', codZoneIds: [] }))).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(
+      await code(
+        saveConfig({ credentials: { merchantId: 'M', accessCode: 'A', workingKey: 'abcdefgh' } }),
+      ),
+    ).toBe('VALIDATION_FAILED');
+    expect(await code(saveConfig({ provider: 'MANUAL', codZoneIds: [zoneId] }))).toBe(
+      'VALIDATION_FAILED',
+    );
+    expect(await code(saveConfig({ codZoneIds: [methodNext] }))).toBe('VALIDATION_FAILED');
+    const viewer = staff('payments.view');
+    expect(
+      await code(
+        paymentConfigs.create(
+          viewer,
+          brandId,
+          createPaymentConfigBody.parse({
+            marketId,
+            provider: 'MANUAL',
+            displayName: { en: 'Manual' },
+          }),
+        ),
+      ),
+    ).toBe('FORBIDDEN');
+    expect(await code(paymentConfigs.list(staff('orders.view'), brandId))).toBe('FORBIDDEN');
+  });
+
+  it('confirms an order paid on delivery and turns the hold into a sale', async () => {
+    await saveConfig();
+    const { who, orderId, total } = await placed(2);
+    const res = await payments.payByCod(tenant, who, orderId, NOW);
+    expect(res.order).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'COD_PENDING' });
+    expect(res.payment).toMatchObject({
+      provider: 'COD',
+      status: 'COD_PENDING',
+      amountMinor: total,
+    });
+    const row = await orderRow(orderId);
+    expect(row).toMatchObject({ paymentProvider: 'COD', paymentConfigVersion: 1 });
+    expect(row.confirmedAt).not.toBeNull();
+    const stock = await stockRow();
+    expect(stock).toMatchObject({ onHand: 3, reserved: 0 });
+    expect(await booked(slotRoomy)).toBe(1);
+    // Repeating the choice changes nothing; another visitor cannot touch the order.
+    expect((await payments.payByCod(tenant, who, orderId, NOW)).payment.status).toBe('COD_PENDING');
+    expect(await scoped((tx) => tx.payment.count({ where: { brandId } }))).toBe(1);
+    expect(
+      await code(payments.payByCod(tenant, { guestToken: 'someone-else' }, orderId, NOW)),
+    ).toBe('ORDER_NOT_FOUND');
+  });
+
+  it('refuses cash on delivery that is not set up, out of zone or over the ceiling', async () => {
+    const { who, orderId } = await placed();
+    expect(await code(payments.payByCod(tenant, who, orderId, NOW))).toBe('COD_NOT_AVAILABLE');
+    await saveConfig({ codZoneIds: [] });
+    expect(await code(payments.payByCod(tenant, who, orderId, NOW))).toBe('COD_NOT_AVAILABLE');
+    await saveConfig({ codMaxOrderMinor: 1000 });
+    expect(await code(payments.payByCod(tenant, who, orderId, NOW))).toBe('COD_NOT_AVAILABLE');
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'UNPAID',
+    });
+    expect((await stockRow()).reserved).toBe(1);
+  });
+
+  it('records manual payments in parts, once per key, and confirms the order when paid', async () => {
+    await saveConfig({ provider: 'MANUAL', codZoneIds: [] });
+    const { orderId, total } = await placed();
+    expect(total).toBe(21500);
+    const receipt = (key: string, amountMinor: number) => ({
+      amountMinor,
+      method: 'BANK_TRANSFER' as const,
+      reference: `TRX-${key}`,
+      idempotencyKey: keyOf(key),
+    });
+
+    const part = await payments.recordManual(
+      finance(),
+      brandId,
+      orderId,
+      receipt('m1', 10000),
+      NOW,
+    );
+    expect(part.replayed).toBe(false);
+    expect(part.order).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'PARTIALLY_PAID',
+    });
+    expect(part.payment).toMatchObject({
+      provider: 'MANUAL',
+      status: 'PARTIALLY_PAID',
+      paidMinor: 10000,
+    });
+
+    const again = await payments.recordManual(
+      finance(),
+      brandId,
+      orderId,
+      receipt('m1', 10000),
+      NOW,
+    );
+    expect(again.replayed).toBe(true);
+    expect(again.payment?.paidMinor).toBe(10000);
+    expect(
+      await code(payments.recordManual(finance(), brandId, orderId, receipt('m2', 20000), NOW)),
+    ).toBe('OVERPAYMENT');
+
+    const done = await payments.recordManual(
+      finance(),
+      brandId,
+      orderId,
+      receipt('m3', 11500),
+      NOW,
+    );
+    expect(done.order).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+    expect(done.payment).toMatchObject({ status: 'PAID', paidMinor: 21500 });
+    expect(done.payment?.attempts).toHaveLength(2);
+    expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+    const history = await scoped((tx) =>
+      tx.orderStatusHistory.findMany({
+        where: { orderId, dimension: 'PAYMENT' },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+    expect(history.map((h) => h.toStatus)).toEqual(['PENDING', 'PARTIALLY_PAID', 'PAID']);
+    // Nothing is left to pay.
+    expect(
+      await code(payments.recordManual(finance(), brandId, orderId, receipt('m4', 1), NOW)),
+    ).toBe('ORDER_NOT_PAYABLE');
+  });
+
+  it('needs manual payments set up and the right permission', async () => {
+    const { orderId } = await placed();
+    const receipt = {
+      amountMinor: 100,
+      method: 'CASH' as const,
+      reference: 'R1',
+      idempotencyKey: keyOf('n1'),
+    };
+    expect(await code(payments.recordManual(finance(), brandId, orderId, receipt, NOW))).toBe(
+      'PAYMENT_METHOD_DISABLED',
+    );
+    expect(
+      await code(payments.recordManual(staff('payments.view'), brandId, orderId, receipt, NOW)),
+    ).toBe('FORBIDDEN');
+    expect(await code(payments.history(finance(), brandId, methodNext))).toBe('ORDER_NOT_FOUND');
+  });
+
+  // ------------------------------------------------- online payment, recovery, sweeps (5.11)
+
+  /** A stand-in provider: the "payload" names the attempt and the result, like a signed callback. */
+  const fakeCard: PaymentProviderPort = {
+    code: 'CCAVENUE',
+    reference: (p) => p.ref ?? null,
+    initiate: (input) =>
+      Promise.resolve({
+        kind: 'REDIRECT',
+        url: `https://pay.example.test/${input.reference}`,
+        method: 'GET',
+        fields: {},
+      }),
+    verify: (p) => {
+      if (p.sig !== 'ok') return Promise.reject(new Error('bad signature'));
+      return Promise.resolve({
+        reference: p.ref ?? '',
+        providerReference: p.tid ?? null,
+        status: p.status === 'paid' ? 'SUCCEEDED' : p.status === 'failed' ? 'FAILED' : 'PENDING',
+        amountMinor: Number(p.amount),
+        currency: 'AED',
+        summary: { method: 'card' },
+      });
+    },
+    refund: () => Promise.resolve({ providerReference: null }),
+    status: () => Promise.reject(new Error('not used')),
+  };
+  const cardConfig = () =>
+    saveConfig({
+      provider: 'CCAVENUE',
+      codZoneIds: [],
+      credentials: { merchantId: 'M1', accessCode: 'AC1', workingKey: 'working-key-for-tests' },
+    });
+  const callback = (
+    reference: string,
+    status: 'paid' | 'failed' | 'pending',
+    amount: number,
+    tid = `T-${status}`,
+    sig = 'ok',
+  ) => ({ ref: reference, status, amount: String(amount), tid, sig });
+  const attemptRows = (orderId: string) =>
+    scoped((tx) =>
+      tx.paymentAttempt.findMany({
+        where: { payment: { orderId } },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+
+  it('confirms an order only after the provider result is verified, once per callback', async () => {
+    providers.register(fakeCard);
+    await cardConfig();
+    const { who, orderId, total } = await placed(2);
+    const started = await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('o1') },
+      'https://checkout.test/return',
+      NOW,
+    );
+    expect(started.redirect).toMatchObject({ kind: 'REDIRECT' });
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'PENDING',
+    });
+    const ref = started.reference;
+
+    // The browser return alone, a bad signature, or the wrong amount confirms nothing.
+    expect(
+      await code(
+        onlinePayments.complete(
+          brandId,
+          'CCAVENUE',
+          callback(ref, 'paid', total, 'T1', 'bad'),
+          NOW,
+        ),
+      ),
+    ).toBe('ERROR');
+    const wrong = await onlinePayments.complete(
+      brandId,
+      'CCAVENUE',
+      callback(ref, 'paid', 100, 'T1'),
+      NOW,
+    );
+    expect(wrong).toMatchObject({ outcome: 'NEEDS_REVIEW', reason: 'AMOUNT_MISMATCH' });
+    expect(
+      await code(
+        onlinePayments.complete(brandId, 'CCAVENUE', callback('PAY-NOPE', 'paid', total), NOW),
+      ),
+    ).toBe('INVALID_CALLBACK');
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'PENDING',
+    });
+
+    const paid = await onlinePayments.complete(
+      brandId,
+      'CCAVENUE',
+      callback(ref, 'paid', total),
+      NOW,
+    );
+    expect(paid.outcome).toBe('PAID');
+    const row = await orderRow(orderId);
+    expect(row).toMatchObject({
+      status: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      paymentProvider: 'CCAVENUE',
+      paymentMethod: 'card',
+    });
+    expect(row.payment).toMatchObject({ status: 'PAID', paidMinor: total });
+    expect(await stockRow()).toMatchObject({ onHand: 3, reserved: 0 });
+    expect((await attemptRows(orderId))[0]).toMatchObject({
+      status: 'SUCCEEDED',
+      providerReference: 'T-paid',
+    });
+
+    // The same callback again changes nothing.
+    expect(
+      (await onlinePayments.complete(brandId, 'CCAVENUE', callback(ref, 'paid', total), NOW))
+        .outcome,
+    ).toBe('DUPLICATE');
+    expect(await scoped((tx) => tx.paymentAttempt.count({ where: { brandId } }))).toBe(1);
+    expect((await stockRow()).onHand).toBe(3);
+  });
+
+  it('lets the shopper try again after a failed payment, one attempt at a time', async () => {
+    providers.register(fakeCard);
+    await cardConfig();
+    const { who, orderId, total } = await placed();
+    const first = await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('r1') },
+      'https://checkout.test/r',
+      NOW,
+    );
+    // A second attempt while one is open is refused; the same key just reports the first.
+    expect(
+      await code(
+        onlinePayments.start(
+          tenant,
+          who,
+          orderId,
+          { idempotencyKey: keyOf('r2') },
+          'https://checkout.test/r',
+          NOW,
+        ),
+      ),
+    ).toBe('PAYMENT_IN_PROGRESS');
+    expect(
+      (
+        await onlinePayments.start(
+          tenant,
+          who,
+          orderId,
+          { idempotencyKey: keyOf('r1') },
+          'https://checkout.test/r',
+          NOW,
+        )
+      ).replayed,
+    ).toBe(true);
+
+    expect(
+      (
+        await onlinePayments.complete(
+          brandId,
+          'CCAVENUE',
+          callback(first.reference, 'failed', total),
+          NOW,
+        )
+      ).outcome,
+    ).toBe('FAILED');
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'FAILED',
+    });
+    expect((await stockRow()).reserved).toBe(1);
+
+    const second = await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('r2') },
+      'https://checkout.test/r',
+      NOW,
+    );
+    expect(second.reference).not.toBe(first.reference);
+    expect(
+      (
+        await onlinePayments.complete(
+          brandId,
+          'CCAVENUE',
+          callback(second.reference, 'paid', total),
+          NOW,
+        )
+      ).outcome,
+    ).toBe('PAID');
+    expect(await orderRow(orderId)).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+    expect((await attemptRows(orderId)).map((a) => a.status)).toEqual(['FAILED', 'SUCCEEDED']);
+    // A finished order cannot be paid again, and strangers cannot start a payment.
+    expect(
+      await code(
+        onlinePayments.start(
+          tenant,
+          who,
+          orderId,
+          { idempotencyKey: keyOf('r3') },
+          'https://checkout.test/r',
+          NOW,
+        ),
+      ),
+    ).toBe('ORDER_NOT_PAYABLE');
+    expect(
+      await code(
+        onlinePayments.start(
+          tenant,
+          { guestToken: 'nobody' },
+          orderId,
+          { idempotencyKey: keyOf('r4') },
+          'https://checkout.test/r',
+          NOW,
+        ),
+      ),
+    ).toBe('ORDER_NOT_FOUND');
+  });
+
+  it('flags money that arrives after the hold was released instead of confirming the order', async () => {
+    providers.register(fakeCard);
+    await cardConfig();
+    const { who, orderId, total } = await placed();
+    const started = await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('l1') },
+      'https://checkout.test/r',
+      NOW,
+    );
+    await reservations.expireDue(new Date(NOW.getTime() + 40 * 60_000));
+    const res = await onlinePayments.complete(
+      brandId,
+      'CCAVENUE',
+      callback(started.reference, 'paid', total),
+      new Date(NOW.getTime() + 40 * 60_000),
+    );
+    expect(res).toMatchObject({ outcome: 'NEEDS_REVIEW', reason: 'PAID_AFTER_HOLD_EXPIRED' });
+    // The money is on record, the order is not confirmed, and the sweep leaves it alone.
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'PAID',
+    });
+    expect(await sweeps.cancelUnpaid(new Date(NOW.getTime() + 60 * 60_000))).toBe(0);
+    expect((await stockRow()).onHand).toBe(5);
+  });
+
+  it('closes expired attempts and cancels unpaid orders once the hold lapsed, giving back coupon uses', async () => {
+    providers.register(fakeCard);
+    await cardConfig();
+    const promo = await scoped(async (tx) => {
+      const p = await tx.promotion.create({
+        data: {
+          brandId,
+          code: 'TEN',
+          kind: 'PERCENT_OFF',
+          percentBps: 1000,
+          requiresCoupon: true,
+          usageLimit: 5,
+        },
+      });
+      await tx.promotionMarket.create({ data: { promotionId: p.id, brandId, marketId } });
+      await tx.promotionTranslation.create({
+        data: { promotionId: p.id, brandId, language: 'en', name: 'Ten off' },
+      });
+      await tx.coupon.create({ data: { brandId, promotionId: p.id, code: 'SAVE10' } });
+      return p;
+    });
+    const who = await guestWith();
+    await carts.setCoupon(tenant, who, 'SAVE10');
+    const total = (await checkout.start(tenant, who, body(), NOW)).quote.totals.totalMinor;
+    const order = await checkout.placeOrder(tenant, who, placeBody(keyOf('s1'), total), NOW);
+    const orderId = order.order.id;
+    expect(
+      (await scoped((tx) => tx.promotion.findUniqueOrThrow({ where: { id: promo.id } }))).usedCount,
+    ).toBe(1);
+    await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('s2') },
+      'https://checkout.test/r',
+      NOW,
+    );
+
+    // While the hold runs, nothing is cancelled.
+    expect(await sweeps.cancelUnpaid(new Date(NOW.getTime() + 10 * 60_000))).toBe(0);
+    // The attempt runs out first, then the order.
+    const later = new Date(NOW.getTime() + 40 * 60_000);
+    expect(await sweeps.expireAttempts(later)).toBe(1);
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'FAILED',
+    });
+    expect(await sweeps.cancelUnpaid(later)).toBe(1);
+    expect(await orderRow(orderId)).toMatchObject({ status: 'CANCELLED' });
+    expect(await stockRow()).toMatchObject({ onHand: 5, reserved: 0 });
+    expect(await booked(slotRoomy)).toBe(0);
+    expect(
+      (await scoped((tx) => tx.promotion.findUniqueOrThrow({ where: { id: promo.id } }))).usedCount,
+    ).toBe(0);
+    expect(await scoped((tx) => tx.promotionUsage.count({ where: { brandId } }))).toBe(0);
+    // Repeating the sweep finds nothing.
+    expect(await sweeps.sweep(later)).toMatchObject({ attempts: 0, orders: 0 });
+    // Cash on delivery orders and paid orders are never swept: a confirmed order is not pending.
+  });
+
+  it('marks idle carts with items as abandoned and keeps them', async () => {
+    const idle = await guestWith();
+    const fresh = await guestWith();
+    await carts.addLine(
+      tenant,
+      {},
+      { productId: product, quantity: 1, options: [], addOns: [], bundleChoices: [] },
+    );
+    const all = await scoped((tx) =>
+      tx.cart.findMany({ where: { brandId }, orderBy: { createdAt: 'asc' } }),
+    );
+    const old = new Date(NOW.getTime() - 30 * 60 * 60_000);
+    await scoped((tx) =>
+      tx.cart.update({ where: { id: all[0]?.id as string }, data: { lastActivityAt: old } }),
+    );
+    expect(await carts.markAbandoned(new Date(NOW.getTime() - 24 * 60 * 60_000), NOW)).toBe(1);
+    const rows = await scoped((tx) =>
+      tx.cart.findMany({ where: { brandId }, orderBy: { createdAt: 'asc' } }),
+    );
+    expect(rows.map((r) => r.status)).toEqual(['ABANDONED', 'OPEN', 'OPEN']);
+    expect(rows[0]?.abandonedAt).not.toBeNull();
+    // Only state and time are recorded; the cart and its lines stay.
+    expect(
+      await scoped((tx) => tx.cartLine.count({ where: { cartId: all[0]?.id as string } })),
+    ).toBe(1);
+    expect(idle.guestToken).toBeDefined();
+    expect(fresh.guestToken).toBeDefined();
+  });
+
+  // --------------------------------------------------------------- staff order views (5.12)
+
+  it('lists and shows orders read-only, filtered, for staff of the brand only', async () => {
+    const first = await placed();
+    const second = await placed();
+    await saveConfig();
+    await payments.payByCod(tenant, second.who, second.orderId, NOW);
+    const viewer = staff('orders.view');
+
+    const all = await ordersService.list(viewer, brandId, orderListQuery.parse({}));
+    expect(all.total).toBe(2);
+    expect(all.items.map((o) => o.id)).toContain(first.orderId);
+    expect(all.items[0]).not.toHaveProperty('deliveryAddress');
+
+    const confirmed = await ordersService.list(
+      viewer,
+      brandId,
+      orderListQuery.parse({ status: 'CONFIRMED' }),
+    );
+    expect(confirmed.items.map((o) => o.id)).toEqual([second.orderId]);
+    const byEmail = await ordersService.list(
+      viewer,
+      brandId,
+      orderListQuery.parse({ q: 'SARA@example', paymentStatus: 'UNPAID' }),
+    );
+    expect(byEmail.items.map((o) => o.id)).toEqual([first.orderId]);
+
+    const detail = await ordersService.get(viewer, brandId, second.orderId);
+    expect(detail).toMatchObject({
+      status: 'CONFIRMED',
+      paymentStatus: 'COD_PENDING',
+      recipient: { name: 'Lina Test' },
+      delivery: { date: WED, start: '14:00', end: '16:00', methodKind: 'NEXT_DAY' },
+      totals: { totalMinor: second.total },
+      payment: { provider: 'COD', status: 'COD_PENDING' },
+    });
+    expect(detail.lines).toHaveLength(1);
+    expect(detail.history.map((h) => `${h.dimension}:${h.to}`)).toEqual(
+      expect.arrayContaining([
+        'ORDER:DRAFT',
+        'ORDER:PENDING_PAYMENT',
+        'ORDER:CONFIRMED',
+        'PAYMENT:COD_PENDING',
+      ]),
+    );
+
+    // Not without the permission, not for another brand, and an unknown order is not found.
+    expect(
+      await code(ordersService.list(staff('payments.view'), brandId, orderListQuery.parse({}))),
+    ).toBe('FORBIDDEN');
+    const elsewhere = staff('orders.view');
+    elsewhere.grants = [
+      { ...(elsewhere.grants[0] as (typeof elsewhere.grants)[0]), scope: { brandId: methodNext } },
+    ];
+    expect(await code(ordersService.list(elsewhere, brandId, orderListQuery.parse({})))).toBe(
+      'FORBIDDEN',
+    );
+    expect(await code(ordersService.get(viewer, brandId, methodNext))).toBe('ORDER_NOT_FOUND');
+  });
+
+  // ------------------------------------------------------------------ hardening (step 5.13)
+
+  it('takes one payment when the same order is paid on delivery several times at once', async () => {
+    await saveConfig();
+    const { who, orderId } = await placed();
+    const results = await Promise.allSettled(
+      [1, 2, 3, 4].map(() => payments.payByCod(tenant, who, orderId, NOW)),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled').length).toBeGreaterThanOrEqual(1);
+    expect(await scoped((tx) => tx.payment.count({ where: { brandId } }))).toBe(1);
+    expect(await orderRow(orderId)).toMatchObject({
+      status: 'CONFIRMED',
+      paymentStatus: 'COD_PENDING',
+    });
+    expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+    expect(await booked(slotRoomy)).toBe(1);
+  });
+
+  it('records one receipt for one key, and never more than the order owes, under concurrency', async () => {
+    await saveConfig({ provider: 'MANUAL', codZoneIds: [] });
+    const { orderId, total } = await placed();
+    const receipt = (key: string, amountMinor: number) => ({
+      amountMinor,
+      method: 'CASH' as const,
+      reference: `R-${key}`,
+      idempotencyKey: keyOf(key),
+    });
+    // The same key four times at once is one receipt.
+    await Promise.allSettled(
+      [1, 2, 3, 4].map(() =>
+        payments.recordManual(finance(), brandId, orderId, receipt('same', 5000), NOW),
+      ),
+    );
+    expect((await orderRow(orderId)).payment?.paidMinor).toBe(5000);
+    expect(await scoped((tx) => tx.paymentAttempt.count({ where: { brandId } }))).toBe(1);
+
+    // Two different receipts that together exceed what is owed: money received never passes the total.
+    const half = total - 5000;
+    await Promise.allSettled([
+      payments.recordManual(finance(), brandId, orderId, receipt('x1', half), NOW),
+      payments.recordManual(finance(), brandId, orderId, receipt('x2', half), NOW),
+    ]);
+    const row = await orderRow(orderId);
+    expect(row.payment?.paidMinor).toBe(total);
+    expect(row).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+  });
+
+  it('counts a provider callback once when it is delivered several times at once', async () => {
+    providers.register(fakeCard);
+    await cardConfig();
+    const { who, orderId, total } = await placed();
+    const started = await onlinePayments.start(
+      tenant,
+      who,
+      orderId,
+      { idempotencyKey: keyOf('c1') },
+      'https://checkout.test/return',
+      NOW,
+    );
+    const outcomes = await Promise.allSettled(
+      [1, 2, 3].map(() =>
+        onlinePayments.complete(
+          brandId,
+          'CCAVENUE',
+          callback(started.reference, 'paid', total),
+          NOW,
+        ),
+      ),
+    );
+    const done = outcomes.flatMap((o) => (o.status === 'fulfilled' ? [o.value.outcome] : []));
+    expect(done.filter((o) => o === 'PAID')).toHaveLength(1);
+    expect((await orderRow(orderId)).payment?.paidMinor).toBe(total);
+    expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+  });
+
+  describe('over HTTP', () => {
+    const host = 'checkout.test';
+    const call = (
+      method: 'get' | 'post',
+      path: string,
+      opts: { host?: string; origin?: string | null; cookie?: string; body?: object } = {},
+    ) => {
+      const h = opts.host ?? host;
+      let req = request(app.getHttpServer())[method](`/api/v1${path}`).set('Host', h);
+      const origin = opts.origin === undefined ? `http://${h}` : opts.origin;
+      if (origin) req = req.set('Origin', origin);
+      if (opts.cookie) req = req.set('Cookie', `matilda_cart=${opts.cookie}`);
+      return opts.body ? req.send(opts.body) : req;
+    };
+
+    it('lets only the visitor who owns the order choose its payment, on its own brand and origin', async () => {
+      await saveConfig();
+      const { who, orderId } = await placed();
+      const path = `/checkout/orders/${orderId}/payment/cod`;
+      const token = who.guestToken as string;
+
+      expect((await call('post', path, { host: 'nowhere.test' })).status).toBe(404);
+      expect([401, 404]).toContain((await call('post', path)).status);
+      expect((await call('post', path, { cookie: token, origin: null })).status).toBe(403);
+      expect((await call('post', path, { cookie: token, origin: 'http://evil.test' })).status).toBe(
+        403,
+      );
+      const stranger = await call('post', path, { cookie: 'someone-else-entirely' });
+      expect(stranger.status).toBe(404);
+      expect(await orderRow(orderId)).toMatchObject({ paymentStatus: 'UNPAID' });
+
+      // Another brand's host never sees this brand's order, even with the right cookie.
+      await scoped(async (tx) => {
+        const other = await tx.brand.create({ data: { slug: 'other', name: 'Other' } });
+        await tx.brandDomain.create({ data: { brandId: other.id, hostname: 'other.test' } });
+      });
+      app.get(TenantResolver).invalidateAll();
+      const crossed = await call('post', path, { host: 'other.test', cookie: token });
+      expect([401, 404]).toContain(crossed.status);
+      expect(await orderRow(orderId)).toMatchObject({ paymentStatus: 'UNPAID' });
+
+      const ok = await call('post', path, { cookie: token }).expect(200);
+      expect(ok.body.order).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'COD_PENDING' });
+      expect(ok.headers['cache-control']).toContain('no-store');
+    });
+
+    it('answers 401 to the staff routes without a session', async () => {
+      const base = `/admin/brands/${brandId}`;
+      for (const [method, path] of [
+        ['get', `${base}/orders`],
+        ['get', `${base}/orders/${methodNext}`],
+        ['get', `${base}/payment-configs`],
+        ['post', `${base}/payment-configs`],
+        ['post', `${base}/orders/${methodNext}/payments/manual`],
+      ] as const) {
+        const res = await call(method, path, { origin: null });
+        expect([401, 403]).toContain(res.status);
+        expect(JSON.stringify(res.body)).not.toMatch(/credential|workingKey/i);
+      }
+    });
   });
 });

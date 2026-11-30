@@ -7,7 +7,12 @@ NestJS REST API, versioned, documented with Swagger/OpenAPI. Only the API access
 ```text
 /api/v1/storefront/     public catalog, cart, checkout, content (brand-resolved by domain)
 /api/v1/cart            guest and customer cart (Phase 5 step 5.4): GET, POST lines, PATCH/DELETE lines/:id, PATCH contact, PUT/DELETE coupon
-/api/v1/checkout        POST start (validate delivery, quote, hold stock and slot), POST extend, DELETE (Phase 5 step 5.7)
+/api/v1/checkout/orders/:orderId/payment/cod   cash on delivery (Phase 5 step 5.9)
+/api/v1/checkout/orders/:orderId/payment/online   start a card payment attempt (Phase 5 step 5.11)
+/api/v1/admin/brands/:brandId/orders              staff order list and detail, read-only (Phase 5 step 5.12)
+/api/v1/admin/brands/:brandId/payment-configs   GET, POST, PATCH :id (masked, versioned; Phase 5 step 5.9)
+/api/v1/admin/brands/:brandId/orders/:orderId/payments   GET, POST manual (Phase 5 step 5.9)
+/api/v1/checkout        POST start (validate delivery, quote, hold stock and slot), POST orders (place the order, idempotent), POST extend, DELETE (Phase 5 steps 5.7 and 5.8)
 /api/v1/admin/brands/:brandId/promotions   promotions and coupons (Phase 5 step 5.5)
 /api/v1/admin/          staff operations (brand/market/branch scoped)
 /api/v1/customer/       authenticated customer account

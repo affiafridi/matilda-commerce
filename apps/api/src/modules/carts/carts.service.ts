@@ -173,9 +173,49 @@ export class CartService {
         currency: found.currencyCode,
         customerId: found.customerId,
         couponCode: found.couponCode,
+        /** What checkout start validated; order creation checks the request still matches. */
+        hints: {
+          areaId: found.deliveryAreaId,
+          date: found.deliveryDate ? found.deliveryDate.toISOString().slice(0, 10) : null,
+          methodId: found.deliveryMethodId,
+          slotId: found.slotId,
+        },
         lines: found.lines.map((l) => ({ ...toInput(l), id: l.id })),
       };
     });
+  }
+
+  /**
+   * Marks carts with items that saw no activity since `idleBefore` as abandoned (D5-13): only the
+   * state and time are recorded, no message is sent. A visitor who returns reopens the cart.
+   */
+  async markAbandoned(idleBefore: Date, now = new Date()): Promise<number> {
+    const { count } = await withScope(this.prisma.client, { brandIds: [], platform: true }, (tx) =>
+      tx.cart.updateMany({
+        where: { status: 'OPEN', lastActivityAt: { lt: idleBefore }, lines: { some: {} } },
+        data: { status: 'ABANDONED', abandonedAt: now },
+      }),
+    );
+    return count;
+  }
+
+  /** The id of the visitor's cart that became this order, or null: proves the order is theirs. */
+  async convertedCartId(
+    brandId: string,
+    identity: CartIdentity,
+    orderId: string,
+  ): Promise<string | null> {
+    if (!identity.customerId && !identity.guestToken) return null;
+    const owner = identity.customerId
+      ? { customerId: identity.customerId }
+      : { guestTokenHash: hashToken(identity.guestToken ?? '') };
+    const cart = await this.scoped(brandId, (tx) =>
+      tx.cart.findFirst({
+        where: { brandId, status: 'CONVERTED', convertedOrderId: orderId, ...owner },
+        select: { id: true },
+      }),
+    );
+    return cart?.id ?? null;
   }
 
   /** Remembers what checkout validated, so the cart view quotes the same delivery. */

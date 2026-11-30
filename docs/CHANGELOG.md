@@ -2,6 +2,29 @@
 
 Records important project changes. Newest first.
 
+## 2026-11-30 — Phase 5 step 5.13: hardening
+
+- New tests for double payment, receipt and callback races, HTTP isolation of the checkout payment route and staff routes, and secret-free audit rows. Dependency audit clean. No production code changes were needed.
+
+## 2026-11-30 — Phase 5 step 5.12: admin screens
+
+- New read-only staff orders API (`GET /admin/brands/:brandId/orders`, `.../:orderId`) and admin screens for Orders (with recording a payment received outside the gateway), Promotions with coupon codes, and Payment settings. Playwright spec `e2e/commerce.e2e.ts`.
+
+## 2026-11-30 — Phase 5 step 5.11: payment verification, expiry and abandoned carts
+
+- New `POST /checkout/orders/:orderId/payment/online`, `OnlinePaymentsService` (verified, idempotent callbacks that confirm the order; failed-payment retry; late-money flagged for review) and `PaymentSweepsService` with the `commerce-sweep` job (expired attempts, unpaid-order cancellation with usage given back, abandoned carts).
+- `PaymentProviderPort.reference` reads our attempt reference from a callback; `CartService.markAbandoned`.
+
+## 2026-11-30 — Phase 5 step 5.9: payment framework
+
+- New payments module: `PaymentProviderPort` and registry, versioned encrypted payment configuration with a masked staff API (`/admin/brands/:brandId/payment-configs`), cash on delivery (`POST /checkout/orders/:orderId/payment/cod`) and manual payments recorded by staff (`POST /admin/brands/:brandId/orders/:orderId/payments/manual`), with the order's hold confirmed when it becomes a sale.
+- `CartService.convertedCartId` proves an order belongs to the visitor.
+
+## 2026-11-30 — Phase 5 step 5.8: order creation
+
+- New `POST /api/v1/checkout/orders`: idempotent order placement from a fresh quote, hold check, atomic promotion and coupon usage claims, brand order numbers, frozen line and promotion snapshots, cart conversion. New validation schema `placeOrderSchema`.
+- `CartService.checkoutSnapshot` also returns the delivery hints saved at checkout start.
+
 ## 2026-11-28 — Phase 5 step 5.7: checkout
 
 - New `POST /api/v1/checkout/start`, `POST /api/v1/checkout/extend` and `DELETE /api/v1/checkout`: validate the delivery date and slot against availability, quote the delivery fee, hold stock and the slot at the slot's branch through the reservation service. New validation schema `checkoutStartSchema`.

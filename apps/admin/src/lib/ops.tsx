@@ -8,7 +8,9 @@ import { http } from '@/lib/http';
 import type { Branch, Market } from '@/lib/types';
 
 /** Calls bound to one brand's inventory or delivery API; the server authorizes every call. */
-export function useBrandApi(section: 'inventory' | 'delivery') {
+export function useBrandApi(
+  section: 'inventory' | 'delivery' | 'orders' | 'payment-configs' | 'promotions',
+) {
   const { scope, ready } = useScope();
   const brandId = scope.brandId;
   const api = useMemo(() => {

@@ -9,7 +9,7 @@ All application development phases are **pending**. Do not proceed from one phas
 | 2 | Multi-Store and Access Foundation | **Complete and approved by the owner** (2026-11-25); Phase 3 not started and needs explicit approval |
 | 3 | Product and Catalog Engine | **Complete and approved by the owner** (2026-11-26; [PHASE-3-PLAN.md](PHASE-3-PLAN.md), steps 3.1 to 3.12) |
 | 4 | Inventory and Delivery Foundation | **Complete and approved by the owner** (2026-11-27; [PHASE-4-PLAN.md](PHASE-4-PLAN.md), steps 4.1 to 4.13) |
-| 5 | E-commerce and Checkout | **In progress** (plan approved 2026-11-27, [PHASE-5-PLAN.md](PHASE-5-PLAN.md); steps 5.1 to 5.7 done, step 5.8 order creation is next) |
+| 5 | E-commerce and Checkout | **In progress** (plan approved 2026-11-27, [PHASE-5-PLAN.md](PHASE-5-PLAN.md); steps 5.1 to 5.9 and 5.11 to 5.13 done (5.12 screens and 5.13 hardening awaiting owner approval), step 5.10 CCAvenue needs the owner's test credentials) |
 | 6 | Order and Production Management | Pending |
 | 7 | CMS, SEO and Marketing | Pending |
 | 8 | Matilda Flower Storefront | Pending |
