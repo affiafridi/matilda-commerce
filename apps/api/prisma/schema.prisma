@@ -66,29 +66,41 @@ model Country {
 }
 
 model Brand {
-  id                          String                @id @default(uuid(7)) @db.Uuid
-  slug                        String                @unique
+  id                          String                 @id @default(uuid(7)) @db.Uuid
+  slug                        String                 @unique
   name                        String
-  legalEntityName             String?               @map("legal_entity_name")
-  status                      ActiveStatus          @default(ACTIVE)
-  createdAt                   DateTime              @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt                   DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+  legalEntityName             String?                @map("legal_entity_name")
+  status                      ActiveStatus           @default(ACTIVE)
+  createdAt                   DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                   DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
   domains                     BrandDomain[]
   markets                     Market[]
   assignments                 StaffRoleAssignment[]
   customers                   Customer[]
-  ProductBrandRel0            Product[]             @relation("product_0")
-  CategoryBrandRel0           Category[]            @relation("category_0")
-  CollectionBrandRel0         Collection[]          @relation("collection_0")
-  TagBrandRel0                Tag[]                 @relation("tag_0")
-  AttributeBrandRel0          Attribute[]           @relation("attribute_0")
-  MediaAssetBrandRel0         MediaAsset[]          @relation("media_asset_0")
-  CatalogSlugHistoryBrandRel0 CatalogSlugHistory[]  @relation("catalog_slug_history_0")
-  BranchHoursBrandRel         BranchHours[]         @relation("branch_hours_17")
-  DeliveryClosureBrandRel     DeliveryClosure[]     @relation("delivery_closure_19")
-  inventorySetting            InventorySetting?     @relation("inventory_setting_33")
-  StockTransferBrandRel       StockTransfer[]       @relation("stock_transfer_45")
-  orderCounter                OrderCounter?         @relation("c5_order_counter_brand")
+  ProductBrandRel0            Product[]              @relation("product_0")
+  CategoryBrandRel0           Category[]             @relation("category_0")
+  CollectionBrandRel0         Collection[]           @relation("collection_0")
+  TagBrandRel0                Tag[]                  @relation("tag_0")
+  AttributeBrandRel0          Attribute[]            @relation("attribute_0")
+  MediaAssetBrandRel0         MediaAsset[]           @relation("media_asset_0")
+  CatalogSlugHistoryBrandRel0 CatalogSlugHistory[]   @relation("catalog_slug_history_0")
+  BranchHoursBrandRel         BranchHours[]          @relation("branch_hours_17")
+  DeliveryClosureBrandRel     DeliveryClosure[]      @relation("delivery_closure_19")
+  inventorySetting            InventorySetting?      @relation("inventory_setting_33")
+  StockTransferBrandRel       StockTransfer[]        @relation("stock_transfer_45")
+  orderCounter                OrderCounter?          @relation("c5_order_counter_brand")
+  contentPages                ContentPage[]          @relation("c7_content_page_brand")
+  blogCategories              BlogCategory[]         @relation("c7_blog_category_brand")
+  banners                     Banner[]               @relation("c7_banner_brand")
+  menus                       Menu[]                 @relation("c7_menu_brand")
+  seoSettings                 SeoSetting[]           @relation("c7_seo_setting_brand")
+  seoOverrides                SeoOverride[]          @relation("c7_seo_override_brand")
+  redirects                   Redirect[]             @relation("c7_redirect_brand")
+  notFoundHits                NotFoundHit[]          @relation("c7_not_found_hit_brand")
+  trackingConfigs             TrackingConfig[]       @relation("c7_tracking_config_brand")
+  consentRecords              ConsentRecord[]        @relation("c7_consent_record_brand")
+  campaigns                   Campaign[]             @relation("c7_campaign_brand")
+  marketingSuppressions       MarketingSuppression[] @relation("c7_marketing_suppression_brand")
 
   @@map("brand")
 }
@@ -133,6 +145,14 @@ model Market {
   notificationTemplates         NotificationTemplate[] @relation("c6_template_market")
   paymentConfigs                PaymentConfig[]        @relation("c5_payment_config_market")
   promotionLinks                PromotionMarket[]      @relation("c5_promotion_market_market")
+  contentPages                  ContentPage[]          @relation("c7_content_page_market")
+  contentRoutes                 ContentRoute[]         @relation("c7_content_route_market")
+  banners                       Banner[]               @relation("c7_banner_market")
+  menus                         Menu[]                 @relation("c7_menu_market")
+  seoSettings                   SeoSetting[]           @relation("c7_seo_setting_market")
+  feedConfigs                   FeedConfig[]           @relation("c7_feed_config_market")
+  trackingConfigs               TrackingConfig[]       @relation("c7_tracking_config_market")
+  campaigns                     Campaign[]             @relation("c7_campaign_market")
 
   @@unique([brandId, countryId])
   @@unique([brandId, code])
@@ -508,6 +528,8 @@ model Customer {
   notificationPrefs      CustomerNotificationPreference[] @relation("c6_pref_customer")
   notificationJobs       NotificationJob[]                @relation("c6_job_customer")
   addresses              CustomerAddress[]                @relation("c5_address_customer")
+  consentRecords         ConsentRecord[]                  @relation("c7_consent_record_customer")
+  campaignSends          CampaignSend[]                   @relation("c7_campaign_send_customer")
 
   @@unique([brandId, email])
   @@unique([id, brandId])
@@ -1321,6 +1343,10 @@ model MediaAsset {
   variants                   MediaVariant[]          @relation("media_variant_0")
 
   deliveryProofs DeliveryAssignment[] @relation("c6_assignment_proof")
+  contentCovers  ContentPage[]        @relation("c7_content_page_coverMedia")
+  banners        Banner[]             @relation("c7_banner_media")
+  mobileBanners  Banner[]             @relation("c7_banner_mobileMedia")
+  seoImages      SeoOverride[]        @relation("c7_seo_override_image")
 
   @@unique([id, brandId])
   @@unique([brandId, sha256])
@@ -1993,6 +2019,7 @@ model Cart {
   currency         MarketCurrency @relation("c5_cart_currency", fields: [marketId, currencyCode], references: [marketId, currencyCode], onDelete: Restrict)
   customer         Customer?      @relation("c5_cart_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
   lines            CartLine[]     @relation("c5_cart_line_cart")
+  campaignSends    CampaignSend[] @relation("c7_campaign_send_cart")
 
   @@unique([id, brandId])
   @@index([marketId, brandId])
@@ -2142,6 +2169,8 @@ model CustomerOrder {
   refunds              Refund[]             @relation("c6_refund_order")
   documents            OrderDocument[]      @relation("c6_document_order")
   notificationJobs     NotificationJob[]    @relation("c6_job_order")
+  consent              OrderConsent?        @relation("c7_order_consent_order")
+  serverEvents         ServerEvent[]        @relation("c7_server_event_order")
 
   @@unique([id, brandId])
   @@unique([brandId, number])
@@ -2820,4 +2849,535 @@ model CustomerNote {
   @@index([customerId, createdAt])
   @@index([customerId, brandId])
   @@map("customer_note")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 7 step 7.2: content, SEO and marketing (docs/PHASE-7-SCHEMA-DRAFT.md). Partial and
+// expression indexes, checks, triggers and row-level security are in the migration SQL.
+// ---------------------------------------------------------------------------------------------
+
+enum ContentKind {
+  PAGE
+  LANDING
+  HOMEPAGE
+  BLOG_POST
+}
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum BannerPlacement {
+  HOME_HERO
+  HOME_STRIP
+  CATEGORY_TOP
+  ANNOUNCEMENT
+}
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+  MOBILE
+}
+
+enum SeoEntity {
+  PRODUCT
+  CATEGORY
+  COLLECTION
+  PAGE
+}
+
+enum RedirectSource {
+  MANUAL
+  SLUG_CHANGE
+  IMPORT
+}
+
+enum FeedChannel {
+  GOOGLE_MERCHANT
+}
+
+enum FeedRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ServerEventTarget {
+  META_CAPI
+  GA4
+}
+
+enum ServerEventStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  DEAD
+  SKIPPED
+}
+
+enum CampaignKind {
+  BROADCAST
+  ABANDONED_CART
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+  FAILED
+}
+
+enum CampaignSendStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+enum SuppressionReason {
+  UNSUBSCRIBE
+  BOUNCE
+  COMPLAINT
+}
+
+model ContentPage {
+  id                String                   @id @default(uuid(7)) @db.Uuid
+  brandId           String                   @map("brand_id") @db.Uuid
+  marketId          String?                  @map("market_id") @db.Uuid
+  kind              ContentKind
+  status            ContentStatus            @default(DRAFT)
+  sections          Json                     @default("[]")
+  blogCategoryId    String?                  @map("blog_category_id") @db.Uuid
+  authorName        String?                  @map("author_name")
+  coverMediaId      String?                  @map("cover_media_id") @db.Uuid
+  publishAt         DateTime?                @map("publish_at") @db.Timestamptz()
+  unpublishAt       DateTime?                @map("unpublish_at") @db.Timestamptz()
+  publishedRevision Int?                     @map("published_revision")
+  draftVersion      Int                      @default(1) @map("draft_version")
+  createdByStaffId  String                   @map("created_by_staff_id") @db.Uuid
+  updatedByStaffId  String                   @map("updated_by_staff_id") @db.Uuid
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz()
+  brand             Brand                    @relation("c7_content_page_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market            Market?                  @relation("c7_content_page_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  blogCategory      BlogCategory?            @relation("c7_content_page_blogCategory", fields: [blogCategoryId, brandId], references: [id, brandId], onDelete: Restrict)
+  coverMedia        MediaAsset?              @relation("c7_content_page_coverMedia", fields: [coverMediaId, brandId], references: [id, brandId], onDelete: Restrict)
+  translations      ContentPageTranslation[] @relation("c7_content_page_translation_page")
+  revisions         ContentRevision[]        @relation("c7_content_revision_page")
+  routes            ContentRoute[]           @relation("c7_content_route_page")
+
+  @@unique([id, brandId])
+  @@index([marketId, brandId])
+  @@index([blogCategoryId, brandId])
+  @@index([coverMediaId, brandId])
+  @@index([brandId, kind, status])
+  @@index([status, publishAt])
+  @@map("content_page")
+}
+
+model ContentPageTranslation {
+  brandId        String      @map("brand_id") @db.Uuid
+  pageId         String      @map("page_id") @db.Uuid
+  language       String
+  title          String
+  slug           String?
+  excerpt        String?
+  seoTitle       String?     @map("seo_title")
+  seoDescription String?     @map("seo_description")
+  page           ContentPage @relation("c7_content_page_translation_page", fields: [pageId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@id([pageId, language])
+  @@index([pageId, brandId])
+  @@index([brandId, language, slug])
+  @@map("content_page_translation")
+}
+
+model ContentRevision {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  brandId            String         @map("brand_id") @db.Uuid
+  pageId             String         @map("page_id") @db.Uuid
+  revision           Int
+  snapshot           Json
+  publishedByStaffId String         @map("published_by_staff_id") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  page               ContentPage    @relation("c7_content_revision_page", fields: [pageId, brandId], references: [id, brandId], onDelete: Restrict)
+  routes             ContentRoute[] @relation("c7_content_route_revision")
+
+  @@unique([pageId, revision])
+  @@index([pageId, brandId])
+  @@map("content_revision")
+}
+
+model ContentRoute {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  brandId           String          @map("brand_id") @db.Uuid
+  marketId          String?         @map("market_id") @db.Uuid
+  language          String
+  slug              String
+  kind              ContentKind
+  pageId            String          @map("page_id") @db.Uuid
+  revision          Int
+  market            Market?         @relation("c7_content_route_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  page              ContentPage     @relation("c7_content_route_page", fields: [pageId, brandId], references: [id, brandId], onDelete: Restrict)
+  publishedRevision ContentRevision @relation("c7_content_route_revision", fields: [pageId, revision], references: [pageId, revision], onDelete: Restrict, onUpdate: NoAction, map: "content_route_revision_fkey")
+
+  @@unique([pageId, language])
+  @@index([marketId, brandId])
+  @@index([pageId, brandId])
+  @@map("content_route")
+}
+
+model BlogCategory {
+  id           String                    @id @default(uuid(7)) @db.Uuid
+  brandId      String                    @map("brand_id") @db.Uuid
+  sortOrder    Int                       @default(0) @map("sort_order")
+  status       ContentStatus             @default(DRAFT)
+  createdAt    DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+  brand        Brand                     @relation("c7_blog_category_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  posts        ContentPage[]             @relation("c7_content_page_blogCategory")
+  translations BlogCategoryTranslation[] @relation("c7_blog_category_translation_blogCategory")
+
+  @@unique([id, brandId])
+  @@index([brandId, sortOrder])
+  @@map("blog_category")
+}
+
+model BlogCategoryTranslation {
+  brandId        String       @map("brand_id") @db.Uuid
+  blogCategoryId String       @map("blog_category_id") @db.Uuid
+  language       String
+  name           String
+  slug           String
+  blogCategory   BlogCategory @relation("c7_blog_category_translation_blogCategory", fields: [blogCategoryId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@id([blogCategoryId, language])
+  @@unique([brandId, language, slug])
+  @@index([blogCategoryId, brandId])
+  @@map("blog_category_translation")
+}
+
+model Banner {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  brandId            String              @map("brand_id") @db.Uuid
+  marketId           String?             @map("market_id") @db.Uuid
+  placement          BannerPlacement
+  status             ContentStatus       @default(DRAFT)
+  priority           Int                 @default(0)
+  startsAt           DateTime?           @map("starts_at") @db.Timestamptz()
+  endsAt             DateTime?           @map("ends_at") @db.Timestamptz()
+  mediaAssetId       String              @map("media_asset_id") @db.Uuid
+  mobileMediaAssetId String?             @map("mobile_media_asset_id") @db.Uuid
+  link               Json?
+  createdByStaffId   String              @map("created_by_staff_id") @db.Uuid
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz()
+  brand              Brand               @relation("c7_banner_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market             Market?             @relation("c7_banner_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  media              MediaAsset          @relation("c7_banner_media", fields: [mediaAssetId, brandId], references: [id, brandId], onDelete: Restrict)
+  mobileMedia        MediaAsset?         @relation("c7_banner_mobileMedia", fields: [mobileMediaAssetId, brandId], references: [id, brandId], onDelete: Restrict)
+  translations       BannerTranslation[] @relation("c7_banner_translation_banner")
+
+  @@unique([id, brandId])
+  @@index([marketId, brandId])
+  @@index([mediaAssetId, brandId])
+  @@index([mobileMediaAssetId, brandId])
+  @@index([brandId, placement, status])
+  @@map("banner")
+}
+
+model BannerTranslation {
+  brandId    String  @map("brand_id") @db.Uuid
+  bannerId   String  @map("banner_id") @db.Uuid
+  language   String
+  heading    String?
+  subheading String?
+  linkLabel  String? @map("link_label")
+  banner     Banner  @relation("c7_banner_translation_banner", fields: [bannerId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@id([bannerId, language])
+  @@index([bannerId, brandId])
+  @@map("banner_translation")
+}
+
+model Menu {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  brandId            String       @map("brand_id") @db.Uuid
+  marketId           String?      @map("market_id") @db.Uuid
+  location           MenuLocation
+  draftItems         Json         @default("[]") @map("draft_items")
+  publishedItems     Json?        @map("published_items")
+  publishedAt        DateTime?    @map("published_at") @db.Timestamptz()
+  publishedByStaffId String?      @map("published_by_staff_id") @db.Uuid
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+  brand              Brand        @relation("c7_menu_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market             Market?      @relation("c7_menu_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([marketId, brandId])
+  @@index([brandId, location])
+  @@map("menu")
+}
+
+model SeoSetting {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  brandId            String   @map("brand_id") @db.Uuid
+  marketId           String?  @map("market_id") @db.Uuid
+  language           String
+  titleTemplates     Json     @default("{}") @map("title_templates")
+  defaultDescription String?  @map("default_description")
+  organization       Json?
+  robotsRules        Json     @default("[]") @map("robots_rules")
+  updatedByStaffId   String   @map("updated_by_staff_id") @db.Uuid
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  brand              Brand    @relation("c7_seo_setting_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market             Market?  @relation("c7_seo_setting_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([marketId, brandId])
+  @@index([brandId, language])
+  @@map("seo_setting")
+}
+
+model SeoOverride {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  brandId       String      @map("brand_id") @db.Uuid
+  entity        SeoEntity
+  entityId      String      @map("entity_id") @db.Uuid
+  language      String
+  canonicalPath String?     @map("canonical_path")
+  noIndex       Boolean     @default(false) @map("no_index")
+  noFollow      Boolean     @default(false) @map("no_follow")
+  imageMediaId  String?     @map("image_media_id") @db.Uuid
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+  brand         Brand       @relation("c7_seo_override_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  image         MediaAsset? @relation("c7_seo_override_image", fields: [imageMediaId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, entity, entityId, language])
+  @@index([imageMediaId, brandId])
+  @@map("seo_override")
+}
+
+model Redirect {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  brandId          String         @map("brand_id") @db.Uuid
+  fromPath         String         @map("from_path")
+  toTarget         String         @map("to_target")
+  status           Int            @default(301)
+  source           RedirectSource @default(MANUAL)
+  active           Boolean        @default(true)
+  hits             Int            @default(0)
+  lastHitAt        DateTime?      @map("last_hit_at") @db.Timestamptz()
+  createdByStaffId String?        @map("created_by_staff_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  brand            Brand          @relation("c7_redirect_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  resolvedHits     NotFoundHit[]  @relation("c7_not_found_hit_resolvedRedirect")
+
+  @@unique([id, brandId])
+  @@unique([brandId, fromPath])
+  @@index([brandId, toTarget])
+  @@map("redirect")
+}
+
+model NotFoundHit {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  brandId            String    @map("brand_id") @db.Uuid
+  path               String
+  referrerHost       String?   @map("referrer_host")
+  hits               Int       @default(1)
+  firstSeenAt        DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz()
+  lastSeenAt         DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz()
+  resolvedRedirectId String?   @map("resolved_redirect_id") @db.Uuid
+  brand              Brand     @relation("c7_not_found_hit_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  resolvedRedirect   Redirect? @relation("c7_not_found_hit_resolvedRedirect", fields: [resolvedRedirectId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, path])
+  @@index([resolvedRedirectId, brandId])
+  @@index([brandId, hits])
+  @@map("not_found_hit")
+}
+
+model FeedConfig {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  brandId          String      @map("brand_id") @db.Uuid
+  marketId         String      @map("market_id") @db.Uuid
+  language         String
+  channel          FeedChannel
+  enabled          Boolean     @default(false)
+  options          Json        @default("{}")
+  updatedByStaffId String      @map("updated_by_staff_id") @db.Uuid
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+  market           Market      @relation("c7_feed_config_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  runs             FeedRun[]   @relation("c7_feed_run_feedConfig")
+
+  @@unique([id, brandId])
+  @@unique([brandId, marketId, language, channel])
+  @@index([marketId, brandId])
+  @@map("feed_config")
+}
+
+model FeedRun {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  brandId      String        @map("brand_id") @db.Uuid
+  feedConfigId String        @map("feed_config_id") @db.Uuid
+  status       FeedRunStatus @default(RUNNING)
+  itemCount    Int           @default(0) @map("item_count")
+  skippedCount Int           @default(0) @map("skipped_count")
+  problems     Json          @default("[]")
+  storageKey   String?       @map("storage_key")
+  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz()
+  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz()
+  feedConfig   FeedConfig    @relation("c7_feed_run_feedConfig", fields: [feedConfigId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([feedConfigId, brandId])
+  @@index([feedConfigId, startedAt])
+  @@map("feed_run")
+}
+
+model TrackingConfig {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  brandId           String   @map("brand_id") @db.Uuid
+  marketId          String?  @map("market_id") @db.Uuid
+  version           Int
+  enabled           Boolean  @default(false)
+  publicIds         Json     @default("{}") @map("public_ids")
+  secretsCiphertext String?  @map("secrets_ciphertext")
+  createdByStaffId  String   @map("created_by_staff_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  brand             Brand    @relation("c7_tracking_config_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market            Market?  @relation("c7_tracking_config_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([marketId, brandId])
+  @@index([brandId, enabled])
+  @@map("tracking_config")
+}
+
+model ConsentRecord {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  brandId       String         @map("brand_id") @db.Uuid
+  visitorId     String         @map("visitor_id")
+  customerId    String?        @map("customer_id") @db.Uuid
+  analytics     Boolean
+  marketing     Boolean
+  policyVersion String         @map("policy_version")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  brand         Brand          @relation("c7_consent_record_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  customer      Customer?      @relation("c7_consent_record_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
+  orders        OrderConsent[] @relation("c7_order_consent_consentRecord")
+
+  @@unique([id, brandId])
+  @@index([brandId, visitorId, createdAt])
+  @@index([customerId, brandId])
+  @@index([createdAt])
+  @@map("consent_record")
+}
+
+model OrderConsent {
+  brandId         String        @map("brand_id") @db.Uuid
+  orderId         String        @id @map("order_id") @db.Uuid
+  consentRecordId String        @map("consent_record_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  order           CustomerOrder @relation("c7_order_consent_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  consentRecord   ConsentRecord @relation("c7_order_consent_consentRecord", fields: [consentRecordId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([orderId, brandId])
+  @@index([consentRecordId, brandId])
+  @@map("order_consent")
+}
+
+model ServerEvent {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  brandId       String            @map("brand_id") @db.Uuid
+  orderId       String            @map("order_id") @db.Uuid
+  target        ServerEventTarget
+  event         String
+  status        ServerEventStatus @default(PENDING)
+  attempts      Int               @default(0)
+  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz()
+  lastError     String?           @map("last_error")
+  sentAt        DateTime?         @map("sent_at") @db.Timestamptz()
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  order         CustomerOrder     @relation("c7_server_event_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, orderId, target, event])
+  @@index([orderId, brandId])
+  @@index([status, nextAttemptAt])
+  @@map("server_event")
+}
+
+model Campaign {
+  id               String                 @id @default(uuid(7)) @db.Uuid
+  brandId          String                 @map("brand_id") @db.Uuid
+  marketId         String?                @map("market_id") @db.Uuid
+  kind             CampaignKind
+  channel          String                 @default("EMAIL")
+  status           CampaignStatus         @default(DRAFT)
+  name             String
+  language         String
+  subject          String
+  body             String
+  audience         Json                   @default("{}")
+  delayHours       Int?                   @map("delay_hours")
+  scheduledAt      DateTime?              @map("scheduled_at") @db.Timestamptz()
+  createdByStaffId String                 @map("created_by_staff_id") @db.Uuid
+  sentByStaffId    String?                @map("sent_by_staff_id") @db.Uuid
+  startedAt        DateTime?              @map("started_at") @db.Timestamptz()
+  finishedAt       DateTime?              @map("finished_at") @db.Timestamptz()
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
+  brand            Brand                  @relation("c7_campaign_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market           Market?                @relation("c7_campaign_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  sends            CampaignSend[]         @relation("c7_campaign_send_campaign")
+  suppressions     MarketingSuppression[] @relation("c7_marketing_suppression_campaign")
+
+  @@unique([id, brandId])
+  @@index([marketId, brandId])
+  @@index([brandId, status, createdAt])
+  @@index([status, scheduledAt])
+  @@map("campaign")
+}
+
+model CampaignSend {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  brandId    String             @map("brand_id") @db.Uuid
+  campaignId String             @map("campaign_id") @db.Uuid
+  customerId String             @map("customer_id") @db.Uuid
+  cartId     String?            @map("cart_id") @db.Uuid
+  recipient  String?
+  status     CampaignSendStatus @default(PENDING)
+  skipReason String?            @map("skip_reason")
+  error      String?
+  sentAt     DateTime?          @map("sent_at") @db.Timestamptz()
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  campaign   Campaign           @relation("c7_campaign_send_campaign", fields: [campaignId, brandId], references: [id, brandId], onDelete: Restrict)
+  customer   Customer           @relation("c7_campaign_send_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Restrict)
+  cart       Cart?              @relation("c7_campaign_send_cart", fields: [cartId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([campaignId, brandId])
+  @@index([campaignId, status])
+  @@index([customerId, brandId])
+  @@index([cartId, brandId])
+  @@map("campaign_send")
+}
+
+model MarketingSuppression {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  brandId    String            @map("brand_id") @db.Uuid
+  emailHash  String            @map("email_hash")
+  reason     SuppressionReason
+  campaignId String?           @map("campaign_id") @db.Uuid
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  brand      Brand             @relation("c7_marketing_suppression_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  campaign   Campaign?         @relation("c7_marketing_suppression_campaign", fields: [campaignId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([brandId, emailHash])
+  @@index([campaignId, brandId])
+  @@map("marketing_suppression")
 }

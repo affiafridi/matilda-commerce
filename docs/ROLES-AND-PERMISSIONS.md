@@ -63,7 +63,7 @@ users.manage roles.manage
 | Production Staff | production view/update for assigned orders | Focused UI; no pricing/customer PII beyond need |
 | Catalog Manager | products.*, attributes, pricing | publish may be separate |
 | Inventory Manager | inventory.*, transfers | |
-| Marketing/SEO | promotions, seo.*, cms.*, analytics | seo.publish separable |
+| Marketing/SEO | promotions, seo.*, cms.*, marketing.view/edit/send, tracking.view | seo.publish separable; marketing.send needs step-up; tracking.manage is Super Admin only |
 | Finance Manager | finance.*, refunds.approve, payments view | Export is audited |
 | Delivery Manager | delivery.*, riders, assignments | |
 | Delivery Rider | own assigned deliveries only | Record-level ownership |

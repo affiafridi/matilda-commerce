@@ -21,10 +21,12 @@ export const publicProductListQuery = publicContextQuery.extend({
   page: z.coerce.number().int().min(1).max(1000).default(1),
   limit: z.coerce.number().int().min(1).max(48).default(24),
 });
+type Ctx = StorefrontCtx;
 type ListQuery = z.infer<typeof publicProductListQuery>;
 type ContextQuery = z.infer<typeof publicContextQuery>;
 
-interface Ctx {
+/** Who is asking: brand and market from the host, the language and currency of the answer. */
+export interface StorefrontCtx {
   brandId: string;
   marketId: string;
   marketCode: string;
@@ -318,7 +320,7 @@ export class PublicCatalogService {
    * market code that must be one of the brand's active markets; the language from the market's
    * own list. Nothing the client sends can reach another brand's data.
    */
-  private async context(tx: Tx, tenant: ResolvedTenant, query: ContextQuery): Promise<Ctx> {
+  async context(tx: Tx, tenant: ResolvedTenant, query: ContextQuery): Promise<Ctx> {
     const brandId = tenant.brand.id;
     const market = await tx.market.findFirst({
       where: {
@@ -372,7 +374,7 @@ export class PublicCatalogService {
   }
 
   /** Published, not scheduled for later, not expired, and sold in this market. */
-  private liveWhere(ctx: Ctx, extra: object[] = []) {
+  liveWhere(ctx: Ctx, extra: object[] = []) {
     return {
       brandId: ctx.brandId,
       deletedAt: null,
@@ -425,7 +427,7 @@ export class PublicCatalogService {
   }
 
   /** Product cards with their price (from-price for variable products) and main picture. */
-  private async cards(
+  async cards(
     tx: Tx,
     ctx: Ctx,
     products: {
@@ -489,7 +491,7 @@ export class PublicCatalogService {
     });
   }
 
-  private async images(tx: Tx, ctx: Ctx, assetIds: string[]) {
+  async images(tx: Tx, ctx: Ctx, assetIds: string[]) {
     const unique = [...new Set(assetIds)];
     const out = new Map<
       string,
@@ -556,11 +558,15 @@ export class PublicCatalogService {
       select: { categoryId: true },
     });
     if (!found) throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
+    return this.withDescendants(tx, ctx, found.categoryId);
+  }
+
+  async withDescendants(tx: Tx, ctx: Ctx, categoryId: string): Promise<string[]> {
     const all = await tx.category.findMany({
       where: { brandId: ctx.brandId, deletedAt: null, status: 'PUBLISHED' },
       select: { id: true, parentId: true },
     });
-    const ids = [found.categoryId];
+    const ids = [categoryId];
     for (let i = 0; i < ids.length; i++) {
       for (const c of all) if (c.parentId === ids[i]) ids.push(c.id);
     }
@@ -635,7 +641,7 @@ export class PublicCatalogService {
     });
   }
 
-  private async variations(tx: Tx, ctx: Ctx, productId: string) {
+  async variations(tx: Tx, ctx: Ctx, productId: string) {
     const rows = await tx.variation.findMany({
       where: { productId, active: true, deletedAt: null },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],

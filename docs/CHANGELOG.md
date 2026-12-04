@@ -2,6 +2,45 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-04 — Phase 7 steps 7.8 to 7.10: sitemaps and feed, tracking and consent, campaigns
+
+- Sitemaps, robots rules and a Google product feed.
+- Tracking settings with encrypted keys, consent records and server-side purchase events.
+- Email campaigns, abandoned-cart reminders and unsubscribe. The storefront may now send `X-Consent-Visitor`.
+
+## 2026-12-04 — Phase 7 step 7.7: redirects and missing addresses
+
+- Redirect manager API, automatic 301 redirects on address changes, public redirect lookup and a missing-address log with daily cleanup.
+
+## 2026-12-04 — Phase 7 step 7.6: SEO metadata
+
+- SEO settings, per item overrides, content checks and a public metadata route with canonical, hreflang and structured data.
+
+## 2026-12-04 — Phase 7 step 7.5: public content API
+
+- Public read routes for homepage, pages, blog, menus and banners, cached per brand, market and language.
+- Fix: a page whose draft had moved to one market could be replaced or taken down by staff of that market only, although the live version served every market.
+
+## 2026-12-04 — Phase 7 step 7.4: homepage, banners and menus
+
+- Homepages, landing pages and all section types with reference checks; admin APIs for banners and menus.
+
+## 2026-12-04 — Phase 7 step 7.3: pages and blog
+
+- Admin API for pages, blog posts and categories with drafts, publishing, scheduling, revisions and restore; allow-listed rich text; new dependency `sanitize-html`; the test configuration compiles its ES module parser.
+
+## 2026-12-04 — Phase 7 step 7.2: content, SEO and marketing schema
+
+- Schema approved; migration `content_seo_marketing` (22 tables) applied; blog posts added to content kinds; contracts for redirects, feeds, server events and suppressions; 49 database tests.
+
+## 2026-12-04 — Phase 7 step 7.2: schema draft
+
+- [PHASE-7-SCHEMA-DRAFT.md](PHASE-7-SCHEMA-DRAFT.md) written for review; no migration yet.
+
+## 2026-12-04 — Phase 7 step 7.1: foundations
+
+- Phase 7 plan approved; 5 permission keys; content and marketing contracts; module skeletons and fixtures.
+
 ## 2026-12-04 — Phase 6 approved by the owner
 
 ## 2026-12-04 — Phase 6: remaining admin screens

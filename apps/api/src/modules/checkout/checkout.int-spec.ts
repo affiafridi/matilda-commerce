@@ -1854,6 +1854,31 @@ describe('checkout start (database)', () => {
       expect(ok.headers['cache-control']).toContain('no-store');
     });
 
+    it('notes the consent in force when an order is placed', async () => {
+      const { who, orderId } = await placed();
+      const choice = await call('post', '/consent', {
+        body: { analytics: true, marketing: false, policyVersion: '1' },
+      }).expect(200);
+      // The order itself is covered above; here only what the route does with the header.
+      const answer: unknown = { replayed: false, order: { id: orderId } };
+      const place = jest.spyOn(checkout, 'placeOrder').mockResolvedValue(answer as never);
+      try {
+        await call('post', '/checkout/orders', {
+          cookie: who.guestToken as string,
+          body: placeBody(keyOf('consent'), 100),
+        })
+          .set('X-Consent-Visitor', choice.body.visitorId as string)
+          .expect(201);
+      } finally {
+        place.mockRestore();
+      }
+      const noted = await scoped((tx) =>
+        tx.orderConsent.findMany({ where: { orderId }, include: { consentRecord: true } }),
+      );
+      expect(noted).toHaveLength(1);
+      expect(noted[0]!.consentRecord).toMatchObject({ analytics: true, marketing: false });
+    });
+
     it('answers 401 to the staff routes without a session', async () => {
       const base = `/admin/brands/${brandId}`;
       for (const [method, path] of [

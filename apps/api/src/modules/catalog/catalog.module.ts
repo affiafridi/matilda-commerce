@@ -49,5 +49,6 @@ import { VariationsService } from './variations.service';
       useFactory: (env: Env) => new LocalMediaStorage(env.MEDIA_LOCAL_DIR),
     },
   ],
+  exports: [PublicCatalogService, MEDIA_STORAGE],
 })
 export class CatalogModule {}

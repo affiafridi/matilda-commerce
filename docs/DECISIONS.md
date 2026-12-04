@@ -52,6 +52,22 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - **D4-18 Availability**: ready time is preparation plus lead time, rolled into branch opening hours; a method is offered in a zone only when a charge exists; shoppers never see branch ids or quantities.
 - **D4-19 Assignment**: eligibility (coverage, stock, hours, slot places) is always enforced; the ordered rules only rank; a manual override must be eligible, needs a reason and is audited.
 
+## Phase 7 decisions made while building (2026-12-04, not yet reviewed by the owner)
+
+- **Storefront addresses (D7-07):** `/{country}/{language}`, then `products/`, `categories/`, `collections/`, `pages/` or `blog/` and the slug. Country is the ISO code in lower case. Built in one place (`storefrontPath`). Legacy Matilda Cake addresses stay for Phase 11 redirects.
+- **Language links:** listed only for markets and languages that really have the page and its own translation; a page without a translation names the English page as canonical. `x-default` is the oldest market in its default language.
+- **SEO changes are live at once** (no draft). Brand settings and overrides need `seo.edit` over the whole brand; a market's settings need it over that market.
+- **Branch addresses** appear as local business data only for branches chosen in the settings.
+- Redirects apply only where nothing is published: the storefront asks for one only when it has no page to show, so a live address always wins over a redirect (step 7.7).
+- A changed product, category or collection address creates a redirect even if the item is not published; deleting an item, or removing a page from a market, creates none (step 7.7).
+- The missing-address log keeps the path and the referring site only, skips paths that look like they carry an email address or a token, holds at most 10,000 paths per brand, and forgets paths asked for fewer than 10 times after 90 days (step 7.7).
+
+- Sitemaps and the feed list only what a visitor can really open in that language: live, priced, translated, indexable and its own canonical. Only pages carry a last-changed date (step 7.8).
+- The feed uses the product condition "new" and states that there is no barcode or manufacturer number; titles are cut at 150 and descriptions at 5,000 characters (step 7.8).
+- A purchase event is planned only for orders confirmed in the last 3 days whose consent was noted at placement; it is tried 5 times, and email and phone are sent only as hashes (step 7.9).
+- The consent value is made by the server and travels in a header, never in an address; an unknown value is not taken over (step 7.9).
+- A broadcast reaches at most 10,000 people; a market's campaign reaches customers who have bought in that market; a cart reminder looks back 7 days, matches the language and stops after an order (step 7.10).
+
 ## Proposed decisions awaiting review
 
 | ID | Proposal | Needs |

@@ -6,6 +6,7 @@ import { CustomerSessionService } from '../customer-auth/customer-session.servic
 import { InventoryModule } from '../inventory/inventory.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { OrdersModule } from '../orders/orders.module';
+import { TrackingModule } from '../tracking/tracking.module';
 import { CheckoutController } from './checkout.controller';
 import { ManualOrdersController } from './manual-orders.controller';
 import { ManualOrdersService } from './manual-orders.service';
@@ -18,7 +19,14 @@ import { OrderRepricingService } from './order-repricing.service';
  * and staff-created manual orders in Phase 6 step 6.4.
  */
 @Module({
-  imports: [CartsModule, PricingModule, AvailabilityModule, InventoryModule, OrdersModule],
+  imports: [
+    CartsModule,
+    PricingModule,
+    AvailabilityModule,
+    InventoryModule,
+    OrdersModule,
+    TrackingModule,
+  ],
   controllers: [CheckoutController, ManualOrdersController],
   providers: [
     CheckoutService,

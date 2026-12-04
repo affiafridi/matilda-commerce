@@ -12,6 +12,7 @@ import {
   mapCatalogError,
   taxonomyTranslationWithLanguage,
 } from './catalog-common';
+import { redirectMovedAddresses } from '../seo/redirects/redirect-writer';
 
 export const TAXONOMY_KINDS = ['categories', 'collections', 'tags'] as const;
 export const taxonomyKindSchema = z.enum(TAXONOMY_KINDS);
@@ -388,6 +389,7 @@ export class TaxonomyService {
         await this.releaseHistory(tx, brandId, adapter.entity, [row]);
         await adapter.upsertTranslation(tx, brandId, id, row);
         const after = await this.mustGet(tx, brandId, kind, id);
+        await this.redirectMoved(tx, actor, brandId, kind, before.translations, after.translations);
         await this.access.record(
           tx,
           actor,
@@ -423,6 +425,7 @@ export class TaxonomyService {
       await this.retire(tx, brandId, adapter.entity, id, language, previous.slug);
       await adapter.removeTranslation(tx, id, language);
       const after = await this.mustGet(tx, brandId, kind, id);
+      await this.redirectMoved(tx, actor, brandId, kind, before.translations, after.translations);
       await this.access.record(
         tx,
         actor,
@@ -472,6 +475,19 @@ export class TaxonomyService {
             : 'Collection',
       );
     return row;
+  }
+
+  private async redirectMoved(
+    tx: Tx,
+    actor: AdminActor,
+    brandId: string,
+    kind: TaxonomyKind,
+    before: readonly { language: string; slug: string }[],
+    after: readonly { language: string; slug: string }[],
+  ): Promise<void> {
+    if (kind === 'tags') return; // tags have no page of their own
+    const type = kind === 'categories' ? 'CATEGORY' : 'COLLECTION';
+    await redirectMovedAddresses(tx, { brandId, staffId: actor.staffId, type, before, after });
   }
 
   /** Remembers a retired slug for redirects. Tags have no public URL, so only the others keep history. */

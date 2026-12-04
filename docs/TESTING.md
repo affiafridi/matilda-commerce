@@ -105,3 +105,17 @@ Code + tests + docs updated + `PROGRESS.md`/`CHANGELOG.md` + security and isolat
 ## Order management hardening tests (Phase 6 step 6.13)
 
 `order-management-hardening.int-spec.ts` (8 tests): every write action (note, hold, rider, cancel) against an order at another branch answers 404, against another brand 403, and a viewer can read but not write; the delivery board stays inside the actor scope; and concurrent actions on one order (two cancels, two branch assignments, two rider assignments, cancel against delivery) end with exactly one winner. Refund approval and processing races are in `refunds.int-spec.ts`. Admin: `apps/admin/e2e/order-management.e2e.ts` (menu, brand prompt, message wording preview, order filters, no menu for a Catalog Manager). The E2E API runs the compiled build: run `pnpm build` in `apps/api` before the E2E suite after any API change.
+
+## Content and marketing foundations tests (Phase 7 step 7.1)
+
+`packages/validation/src/content.test.ts` (state machines, safe links, fixed section blocks, redirects, consent gating of tags, tracking ID forms), `modules/content/testing/fixtures.spec.ts` and the Phase 7 block in `catalog.spec.ts` (who holds sending and tracking permissions).
+
+## Content, SEO and marketing schema tests (Phase 7 step 7.2)
+
+`apps/api/src/modules/content/content-seo-marketing-schema.int-spec.ts` (49 tests): row-level security and brand isolation on all 22 tables, cross-brand links, publishing rules, redirect loops and chain length, immutable history, consent gating and retention, campaign rules, and agreement of enums and state machines with `@matilda/validation`.
+
+## Pages and blog tests (Phase 7 step 7.3)
+
+`content/rich-text.spec.ts` (unit): allowed blocks, script and link attacks, size and depth limits, sanitizer allow list. `seo/seo.int-spec.ts` (13 tests, including redirects on address changes, loops and chains, scope, the missing-address log and its cleanup) and `seo/seo-checks.spec.ts`: templates, canonical and language links, structured data, overrides, scope, content report. `content/public/public-content.int-spec.ts` (10 tests): published revisions only, brand and market separation including the cache, schedules by the clock, languages, homepage references, blog, menus, banners. `content/content-pages.int-spec.ts` (20 tests): draft and publish rights, revisions and restore, edit clashes, addresses, scheduling, market and brand scope, blog categories; and from step 7.4, homepages, section references, banners and menus.
+
+Steps 7.8 to 7.10: `seo/xml-documents.spec.ts` (unit: escaping, sitemap, feed and robots documents), `seo/seo-publishing.int-spec.ts` (3 tests) and `marketing/tracking-marketing.int-spec.ts` (5 tests: encrypted keys and versions, consent-gated tags, purchase events with retry and withdrawal, campaign and unsubscribe, cart reminder), plus a checkout test that the consent in force is noted when an order is placed. The Google and Meta senders and real email are not tested: both are replaced by stand-ins.

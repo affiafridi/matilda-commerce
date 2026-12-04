@@ -184,3 +184,29 @@ describe('order management permissions (Phase 6)', () => {
     );
   });
 });
+
+describe('content and marketing permissions (Phase 7)', () => {
+  const holders = (key: string) =>
+    ROLE_TEMPLATES.filter((t) => (t.permissions as readonly string[]).includes(key))
+      .map((t) => t.systemKey)
+      .sort();
+
+  it('defines the new keys, with sending and tracking changes sensitive', () => {
+    for (const k of ['marketing.view', 'marketing.edit', 'marketing.send', 'tracking.view']) {
+      expect(isCatalogPermission(k)).toBe(true);
+    }
+    expect(isSensitivePermission('marketing.send')).toBe(true);
+    expect(isSensitivePermission('tracking.manage')).toBe(true);
+    expect(isSensitivePermission('marketing.edit')).toBe(false);
+  });
+
+  it('lets only marketing send campaigns, and only the Super Admin change tracking', () => {
+    expect(holders('marketing.send')).toEqual(
+      ['marketing_seo_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+    expect(holders('tracking.manage')).toEqual([SUPER_ADMIN_SYSTEM_KEY]);
+    expect(holders('cms.publish')).toEqual(
+      ['marketing_seo_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+  });
+});

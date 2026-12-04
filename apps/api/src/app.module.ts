@@ -29,6 +29,10 @@ import { ProductionModule } from './modules/production/production.module';
 import { RefundsModule } from './modules/refunds/refunds.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ContentModule } from './modules/content/content.module';
+import { SeoModule } from './modules/seo/seo.module';
+import { TrackingModule } from './modules/tracking/tracking.module';
+import { MarketingModule } from './modules/marketing/marketing.module';
 import { StaffCustomersModule } from './modules/customers/customers.module';
 
 @Module({
@@ -62,6 +66,10 @@ import { StaffCustomersModule } from './modules/customers/customers.module';
     DocumentsModule,
     NotificationsModule,
     StaffCustomersModule,
+    ContentModule,
+    SeoModule,
+    TrackingModule,
+    MarketingModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

@@ -230,6 +230,103 @@ Brand comes from the host only. Cookie `matilda_customer`; mutations need a same
 | `POST /customer/auth/logout`, `/customer/me/verification-email`, `/customer/me/password`, `/customer/me/deletion-request` | signed in |
 | `GET /admin/customers[/:id]` | staff, `customers.view`, brand-wide or platform scope |
 
+## Content API (Phase 7 step 7.3)
+
+Under `/api/v1/admin/brands/:brandId/content`. Content for every market needs the permission over the whole brand.
+
+| Route | Permission |
+|---|---|
+| `GET pages`, `GET pages/:id`, `GET pages/:id/preview`, `GET pages/:id/revisions[/:n]` | `cms.view` |
+| `POST pages`, `PATCH pages/:id` (names `draftVersion`), `POST pages/:id/revisions/:n/restore` | `cms.edit` |
+| `POST pages/:id/publish`, `schedule`, `unpublish`, `archive`, `reopen` | `cms.publish` |
+| `GET`, `POST`, `PATCH blog-categories`; `POST blog-categories/:id/{publish,unpublish,archive,reopen}` | as above; changing a published category needs `cms.publish` |
+
+Step 7.4 adds:
+
+| Route | Permission |
+|---|---|
+| `GET banners`, `GET banners/:id` | `cms.view` |
+| `POST banners`, `PATCH banners/:id` | `cms.edit`; changing a published banner also `cms.publish` |
+| `POST banners/:id/{publish,unpublish,archive,reopen}` | `cms.publish` |
+| `GET menus[/:location]?marketId=` | `cms.view` |
+| `PUT menus/:location` (names `baseUpdatedAt`) | `cms.edit` |
+| `POST menus/:location/{publish,unpublish}` | `cms.publish` |
+
+Further errors: `HOMEPAGE_EXISTS`, `BANNER_ARCHIVED`, `MENU_EMPTY` (409).
+
+Errors: `CONTENT_INVALID` (422), `DRAFT_CHANGED`, `ADDRESS_TAKEN`, `INVALID_STATUS`, `PAGE_ARCHIVED` (409).
+
+Publishing, unpublishing and archiving need the permission over the market of the working copy and of the version visitors see.
+
+## Public content API (Phase 7 step 7.5)
+
+No sign-in. The brand and market come from the request host; `language` must be one the market offers, and brand-wide domains add `market=<code>`. Only published content is returned. `Cache-Control: public, max-age=30`; a change reaches visitors within about 30 seconds.
+
+| Route | Returns |
+|---|---|
+| `GET /content/homepage` | The market's homepage, else the brand's |
+| `GET /content/pages/:slug` | A page or landing page |
+| `GET /content/blog?category=&page=&limit=` | Posts, newest first |
+| `GET /content/blog/:slug`, `GET /content/blog-categories` | One post; published categories |
+| `GET /content/menus` | Header, footer and mobile menus; a market without its own uses the brand's |
+| `GET /content/banners?placement=` | Live banners, highest priority first |
+
+A page made for the market wins over one for every market. Sections with nothing visible left are omitted. Links come back as `{ kind, slug }`, `{ kind: "PATH", path }` or `{ kind: "EXTERNAL", url }`; the storefront builds the address. Errors: `HOMEPAGE_NOT_FOUND`, `PAGE_NOT_FOUND`, `POST_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `TENANT_NOT_FOUND`, `MARKET_REQUIRED`, `MARKET_NOT_FOUND` (404), `UNSUPPORTED_LANGUAGE` (400).
+
+## SEO API (Phase 7 step 7.6)
+
+Under `/api/v1/admin/brands/:brandId/seo`:
+
+| Route | Permission |
+|---|---|
+| `GET settings?marketId=` | `seo.view` |
+| `PUT settings/:language?marketId=` (names `baseUpdatedAt`) | `seo.edit` over the brand or that market |
+| `GET`, `PUT overrides/:entity/:entityId[/:language]` | `seo.view`, `seo.edit` over the brand |
+| `GET issues?language=&marketId=&code=&type=` | `seo.view` over the brand, or over the market named |
+
+Public, resolved by host: `GET /api/v1/seo/meta?type=HOME|PRODUCT|CATEGORY|COLLECTION|PAGE|BLOG_POST&slug=&language=` returns title, description, canonical, robots, `alternates` (hreflang), `openGraph` and `structuredData` (JSON-LD objects; the storefront must escape `<` when embedding them). Cached 30 seconds per brand, market and language. Errors: `SEO_NOT_FOUND` (404), `SEO_INVALID` (422), `DRAFT_CHANGED` (409).
+
+## Redirects API (Phase 7 step 7.7)
+
+Under `/api/v1/admin/brands/:brandId/redirects`:
+
+| Route | Permission |
+|---|---|
+| `GET ?q=&source=&active=&page=`, `GET not-found?resolved=&page=` | `seo.view` |
+| `POST` `{ fromPath, to, status }`, `PATCH :id` `{ to?, status?, active? }` | `seo.edit` over the whole brand |
+
+Public, resolved by host: `GET /api/v1/seo/redirect?path=` returns `{ redirect: { to, status } | null }` (never cached; each answer is counted). The storefront asks only when it has nothing to show at the address. `POST /api/v1/seo/not-found` `{ path, referrer? }` answers 204; limited to 60 a minute. Addresses lose their query, anchor and trailing slash. Errors: `REDIRECT_EXISTS` (409), `REDIRECT_LOOP`, `REDIRECT_CHAIN` (422).
+
+## Sitemaps, robots and product feed API (Phase 7 step 7.8)
+
+| Route under `/api/v1/admin/brands/:brandId` | Permission |
+|---|---|
+| `GET seo/robots?marketId=` / `PUT seo/robots?marketId=` | `seo.view` / `seo.publish` |
+| `GET feeds`, `GET feeds/:id/runs` | `seo.view` |
+| `PUT feeds/:marketId/:language` `{ enabled, includeOutOfStock }` | `seo.publish` |
+| `POST feeds/:id/run` | `seo.edit` |
+
+Public, resolved by host: `GET /api/v1/seo/sitemap.xml` (index), `GET /api/v1/seo/sitemaps/:name`, `GET /api/v1/seo/robots.txt`, `GET /api/v1/seo/feed.xml`. The storefront serves them at `/sitemap.xml`, `/sitemaps/…`, `/robots.txt` and the feed address. Sitemaps list only live, indexable, translated pages that are their own canonical (10,000 per file). Feeds are rebuilt every 6 hours; a product missing something the feed needs is left out and named in the run report. Error: `FEED_NOT_FOUND` (404).
+
+## Tracking and consent API (Phase 7 step 7.9)
+
+| Route under `/api/v1/admin/brands/:brandId` | Permission |
+|---|---|
+| `GET tracking?marketId=` | `tracking.view` |
+| `POST tracking` (a new version), `PATCH tracking/:id` (switch on or off) | `tracking.manage` with step-up |
+
+Provider keys are stored encrypted and never returned; leaving one out keeps the previous value and `null` removes it. Public, resolved by host: `GET /api/v1/consent` and `POST /api/v1/consent` `{ visitorId?, analytics, marketing, policyVersion }` (30 a minute). Both answer only the tag IDs the choice allows. The visitor value is made by the server and sent back in the `X-Consent-Visitor` header, also on `POST /checkout/orders` so that the choice is noted with the order. Purchase events are sent from the server for confirmed orders only, according to that choice.
+
+## Campaigns API (Phase 7 step 7.10)
+
+| Route under `/api/v1/admin/brands/:brandId/campaigns` | Permission |
+|---|---|
+| `GET`, `GET :id`, `GET :id/audience` | `marketing.view` |
+| `POST`, `PUT :id` (drafts only), `POST :id/test` (to your own address) | `marketing.edit` |
+| `POST :id/schedule`, `:id/unschedule`, `:id/cancel` | `marketing.send` with step-up |
+
+`kind` is `BROADCAST` or `ABANDONED_CART`. Only active customers with a verified address and recorded marketing consent are reached; a broadcast is limited to 10,000. Public: `POST /api/v1/unsubscribe` `{ token }` (from the link in each message). Errors: `CAMPAIGN_INVALID`, `UNSUBSCRIBE_INVALID` (422), `CAMPAIGN_STATE`, `REMINDER_EXISTS` (409).
+
 ## Tenant resolution [Approved]
 
 Brand is derived from the trusted domain→brand mapping (and authenticated context). Headers/body/query IDs for brand are ignored or validated against the resolved context. See [MULTI-STORE](MULTI-STORE.md).

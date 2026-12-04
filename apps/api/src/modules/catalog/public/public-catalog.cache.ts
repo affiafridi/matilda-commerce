@@ -11,7 +11,8 @@ export interface CatalogCacheScope {
  * Cache key of one public catalog response. Brand, market and language are always part of it
  * (CLAUDE.md rule 9), so one brand's or market's data can never answer another's request.
  */
-export function catalogCacheKey(
+export function publicCacheKey(
+  area: 'catalog' | 'content' | 'seo',
   scope: CatalogCacheScope,
   resource: string,
   params: Record<string, unknown> = {},
@@ -20,8 +21,14 @@ export function catalogCacheKey(
     .sort()
     .map((k) => `${k}=${String(params[k] ?? '')}`)
     .join('&');
-  return `catalog|${scope.brandId}|${scope.marketId}|${scope.language}|${resource}|${sorted}`;
+  return `${area}|${scope.brandId}|${scope.marketId}|${scope.language}|${resource}|${sorted}`;
 }
+
+export const catalogCacheKey = (
+  scope: CatalogCacheScope,
+  resource: string,
+  params: Record<string, unknown> = {},
+): string => publicCacheKey('catalog', scope, resource, params);
 
 interface Entry {
   value: unknown;

@@ -18,6 +18,7 @@ import {
   assertTranslationSet,
   mapCatalogError,
 } from './catalog-common';
+import { redirectMovedAddresses } from '../seo/redirects/redirect-writer';
 
 const text = (max: number) => z.string().trim().max(max).nullish();
 
@@ -340,6 +341,7 @@ export class ProductsService {
           update: row,
         });
         const after = await this.mustGet(tx, brandId, id);
+        await this.redirectMoved(tx, actor, brandId, before.translations, after.translations);
         await this.access.record(
           tx,
           actor,
@@ -368,6 +370,7 @@ export class ProductsService {
       await this.retire(tx, brandId, id, language, previous.slug);
       await tx.productTranslation.deleteMany({ where: { productId: id, language } });
       const after = await this.mustGet(tx, brandId, id);
+      await this.redirectMoved(tx, actor, brandId, before.translations, after.translations);
       await this.access.record(
         tx,
         actor,
@@ -651,6 +654,17 @@ export class ProductsService {
       );
     }
     return mapCatalogError(err, 'SLUG_TAKEN', 'That slug or SKU is already in use');
+  }
+
+  private redirectMoved(
+    tx: Tx,
+    actor: AdminActor,
+    brandId: string,
+    before: readonly { language: string; slug: string }[],
+    after: readonly { language: string; slug: string }[],
+  ) {
+    const change = { brandId, staffId: actor.staffId, type: 'PRODUCT' as const, before, after };
+    return redirectMovedAddresses(tx, change);
   }
 
   private async retire(tx: Tx, brandId: string, entityId: string, language: string, slug: string) {

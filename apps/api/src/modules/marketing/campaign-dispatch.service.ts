@@ -1,0 +1,235 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { MAX_CAMPAIGN_RECIPIENTS, campaignAudienceSchema } from '@matilda/validation';
+import { uuidv7 } from '../../common/ids/uuid7';
+import { MailPort } from '../../common/mail/mail.port';
+import { PrismaService } from '../../database/prisma.service';
+import { withScope } from '../../database/scope';
+import type { Campaign } from '../../generated/prisma/client';
+import type { Tx } from '../admin/brand-access';
+import { brandPlaces } from '../seo/seo-places';
+import { emailHash, recipients } from './marketing-common';
+import { UnsubscribeService } from './unsubscribe.service';
+
+/** Messages sent in one run, so a large campaign never holds the others up. */
+const BATCH = 100;
+const RECIPIENT_KEPT_MS = 30 * 86_400_000;
+/** Carts left longer ago than this are not chased, so switching a reminder on is not a blast. */
+const CART_LOOKBACK_MS = 7 * 86_400_000;
+const HOUR_MS = 3_600_000;
+
+/**
+ * Sends what is due. Consent, the unsubscribe list and (for reminders) later orders are looked at
+ * again at the moment of sending, and each message is locked while it goes out, so two workers
+ * never send the same one.
+ */
+@Injectable()
+export class CampaignDispatchService {
+  private readonly logger = new Logger(CampaignDispatchService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailPort,
+    private readonly unsubscribe: UnsubscribeService,
+  ) {}
+
+  async run(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {
+    await this.startBroadcasts(now);
+    await this.queueReminders(now);
+    const totals = await this.deliver(now);
+    await this.finish(now);
+    return totals;
+  }
+
+  /** Forgets recipient addresses a month after the message is finished. */
+  async forgetRecipients(now = new Date()): Promise<number> {
+    const before = new Date(now.getTime() - RECIPIENT_KEPT_MS);
+    return withScope(this.prisma.client, this.platform, async (tx) => {
+      const old = { createdAt: { lt: before }, recipient: { not: null } };
+      await tx.campaignSend.updateMany({
+        where: { ...old, status: 'FAILED' },
+        data: { status: 'SKIPPED', skipReason: 'Delivery failed' },
+      });
+      const cleared = await tx.campaignSend.updateMany({
+        where: { ...old, status: { in: ['SENT', 'SKIPPED'] } },
+        data: { recipient: null },
+      });
+      return cleared.count;
+    });
+  }
+
+  private get platform() {
+    return { brandIds: [], platform: true };
+  }
+
+  private async startBroadcasts(now: Date): Promise<void> {
+    const due = await withScope(this.prisma.client, this.platform, (tx) =>
+      tx.campaign.findMany({
+        where: { kind: 'BROADCAST', status: 'SCHEDULED', scheduledAt: { lte: now } },
+        select: { id: true, brandId: true },
+      }),
+    );
+    for (const { id, brandId } of due) {
+      await withScope(this.prisma.client, { brandIds: [brandId] }, async (tx) => {
+        const taken = await tx.campaign.updateMany({
+          where: { id, status: 'SCHEDULED' },
+          data: { status: 'SENDING', startedAt: now },
+        });
+        if (taken.count !== 1) return;
+        const campaign = await tx.campaign.findUniqueOrThrow({ where: { id } });
+        const audience = campaignAudienceSchema.parse(campaign.audience);
+        const found = await recipients(tx, campaign, audience, now);
+        await tx.campaignSend.createMany({
+          data: found.slice(0, MAX_CAMPAIGN_RECIPIENTS).map((c) => ({
+            id: uuidv7(),
+            brandId,
+            campaignId: id,
+            customerId: c.id,
+            recipient: c.email,
+          })),
+          skipDuplicates: true,
+        });
+      });
+    }
+  }
+
+  private async queueReminders(now: Date): Promise<void> {
+    const active = await withScope(this.prisma.client, this.platform, (tx) =>
+      tx.campaign.findMany({
+        where: { kind: 'ABANDONED_CART', status: 'SCHEDULED', scheduledAt: { lte: now } },
+      }),
+    );
+    for (const campaign of active) {
+      await withScope(this.prisma.client, { brandIds: [campaign.brandId] }, (tx) =>
+        this.queueFor(tx, campaign, now),
+      );
+    }
+  }
+
+  private async queueFor(tx: Tx, campaign: Campaign, now: Date): Promise<void> {
+    const due = new Date(now.getTime() - campaign.delayHours! * HOUR_MS);
+    const audience = campaignAudienceSchema.parse(campaign.audience);
+    const eligible = new Map(
+      (await recipients(tx, campaign, audience, now)).map((c) => [c.id, c.email]),
+    );
+    if (eligible.size === 0) return;
+    const carts = await tx.cart.findMany({
+      where: {
+        brandId: campaign.brandId,
+        ...(campaign.marketId && { marketId: campaign.marketId }),
+        status: 'ABANDONED',
+        abandonedAt: { lte: due, gte: new Date(due.getTime() - CART_LOOKBACK_MS) },
+        customerId: { in: [...eligible.keys()] },
+        lines: { some: {} },
+        campaignSends: { none: {} },
+      },
+      include: { customer: { select: { preferredLanguage: true } } },
+      orderBy: { abandonedAt: 'asc' },
+      take: BATCH,
+    });
+    for (const cart of carts) {
+      if ((cart.customer!.preferredLanguage ?? 'en') !== campaign.language) continue;
+      if (await this.orderedSince(tx, cart.customerId!, cart.lastActivityAt)) continue;
+      await tx.campaignSend.createMany({
+        data: [
+          {
+            id: uuidv7(),
+            brandId: campaign.brandId,
+            campaignId: campaign.id,
+            customerId: cart.customerId!,
+            cartId: cart.id,
+            recipient: eligible.get(cart.customerId!)!,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
+  }
+
+  private async orderedSince(tx: Tx, customerId: string, since: Date): Promise<boolean> {
+    return !!(await tx.customerOrder.findFirst({
+      where: { customerId, createdAt: { gte: since }, status: { notIn: ['DRAFT', 'CANCELLED'] } },
+      select: { id: true },
+    }));
+  }
+
+  private async deliver(now: Date) {
+    const pending = await withScope(this.prisma.client, this.platform, (tx) =>
+      tx.campaignSend.findMany({
+        where: { status: 'PENDING', campaign: { status: { in: ['SENDING', 'SCHEDULED'] } } },
+        orderBy: { createdAt: 'asc' },
+        take: BATCH,
+        select: { id: true, brandId: true },
+      }),
+    );
+    const totals = { sent: 0, skipped: 0, failed: 0 };
+    for (const { id, brandId } of pending) {
+      const outcome = await withScope(this.prisma.client, { brandIds: [brandId] }, (tx) =>
+        this.one(tx, id, now),
+      );
+      if (outcome) totals[outcome] += 1;
+    }
+    return totals;
+  }
+
+  private async one(tx: Tx, id: string, now: Date) {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM campaign_send WHERE id = ${id}::uuid AND status = 'PENDING'
+      FOR UPDATE SKIP LOCKED`;
+    if (locked.length === 0) return null;
+    const send = await tx.campaignSend.findUniqueOrThrow({
+      where: { id },
+      include: { campaign: true, customer: true, cart: true },
+    });
+    const { campaign, customer, cart } = send;
+    const skip = async (skipReason: string) => {
+      await tx.campaignSend.update({ where: { id }, data: { status: 'SKIPPED', skipReason } });
+      return 'skipped' as const;
+    };
+    if (!customer.marketingConsent || customer.status !== 'ACTIVE') {
+      return skip('No marketing consent');
+    }
+    const suppressed = await tx.marketingSuppression.findFirst({
+      where: { brandId: send.brandId, emailHash: emailHash(customer.email) },
+    });
+    if (suppressed) return skip('Unsubscribed');
+    if (
+      cart &&
+      (cart.status !== 'ABANDONED' ||
+        (await this.orderedSince(tx, customer.id, cart.lastActivityAt)))
+    ) {
+      return skip('The cart was taken up again');
+    }
+    const origin = (await brandPlaces(tx, send.brandId)).originOf(campaign.marketId);
+    // A message nobody can unsubscribe from is never sent.
+    if (!origin) return skip('The brand has no web address for the unsubscribe link');
+    const token = this.unsubscribe.token(send.brandId, customer.id, campaign.id);
+    try {
+      await this.mail.send({
+        to: customer.email,
+        subject: campaign.subject,
+        text: `${campaign.body}\n\nUnsubscribe: ${origin}/unsubscribe?token=${encodeURIComponent(token)}`,
+        template: 'marketing.campaign',
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Campaign message ${id} failed: ${err instanceof Error ? err.name : 'error'}`,
+      );
+      await tx.campaignSend.update({
+        where: { id },
+        data: { status: 'FAILED', error: 'The mail provider refused the message' },
+      });
+      return 'failed' as const;
+    }
+    await tx.campaignSend.update({ where: { id }, data: { status: 'SENT', sentAt: now } });
+    return 'sent' as const;
+  }
+
+  private async finish(now: Date): Promise<void> {
+    await withScope(this.prisma.client, this.platform, (tx) =>
+      tx.campaign.updateMany({
+        where: { status: 'SENDING', sends: { none: { status: 'PENDING' } } },
+        data: { status: 'SENT', finishedAt: now },
+      }),
+    );
+  }
+}

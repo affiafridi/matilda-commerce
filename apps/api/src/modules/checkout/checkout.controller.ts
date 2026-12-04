@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Headers,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
@@ -12,6 +22,8 @@ import { CartAccessGuard, type CartRequest } from '../carts/cart-access.guard';
 import { PublicRoute } from '../iam/authorization/decorators';
 import { requireTenant } from '../customer-auth/customer-request-security';
 import { TenantGuard } from '../tenancy/tenant.guard';
+import { ConsentService } from '../tracking/consent.service';
+import { VISITOR_HEADER } from '../tracking/public-consent.controller';
 import { CheckoutService } from './checkout.service';
 
 const identityOf = (req: CartRequest) => req.cartIdentity ?? {};
@@ -30,7 +42,10 @@ function privateHeaders(res: Response): void {
 @UseGuards(TenantGuard, CartAccessGuard)
 @Controller({ path: 'checkout', version: '1' })
 export class CheckoutController {
-  constructor(private readonly checkout: CheckoutService) {}
+  constructor(
+    private readonly checkout: CheckoutService,
+    private readonly consent: ConsentService,
+  ) {}
 
   @Post('start')
   @HttpCode(200)
@@ -59,9 +74,16 @@ export class CheckoutController {
     @Req() req: CartRequest,
     @Res({ passthrough: true }) res: Response,
     @Body(new ZodValidationPipe(placeOrderSchema)) body: PlaceOrderInput,
+    @Headers(VISITOR_HEADER) visitorId: string | undefined,
   ) {
     privateHeaders(res);
-    return this.checkout.placeOrder(requireTenant(req), identityOf(req), body);
+    const tenant = requireTenant(req);
+    const result = await this.checkout.placeOrder(tenant, identityOf(req), body);
+    // The choice about tags in force when the order was placed decides what may be reported.
+    if (!result.replayed) {
+      await this.consent.linkOrder(tenant.brand.id, result.order.id, visitorId);
+    }
+    return result;
   }
 
   @Post('extend')

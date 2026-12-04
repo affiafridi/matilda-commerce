@@ -35,6 +35,7 @@ export function configureApp(app: INestApplication, env: Env): void {
       'X-Request-Id',
       'Idempotency-Key',
       'X-CSRF-Token',
+      'X-Consent-Visitor',
     ],
     exposedHeaders: ['X-Request-Id'],
   });

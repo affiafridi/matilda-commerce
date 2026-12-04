@@ -3,6 +3,32 @@
 Last updated: 2026-11-25
 
 
+## Phase 7 status (2026-12-04): IN PROGRESS, plan approved, steps 7.1 to 7.10 done
+
+The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisions D7-01 to D7-14 as recommended).
+
+**Step 7.1 (foundations) is done.** Permissions `marketing.view`, `marketing.edit`, `marketing.send` (sensitive), `tracking.view`, `tracking.manage` (sensitive); shared contracts for publishing states, page sections, links, schedules, menus, SEO metadata, redirects, campaigns, consent and tracking IDs; empty content, SEO, tracking and marketing modules; test fixtures. 
+
+**Step 7.2 (schema) is done.** The owner approved [PHASE-7-SCHEMA-DRAFT.md](PHASE-7-SCHEMA-DRAFT.md); migration `content_seo_marketing` adds 22 brand-keyed tables with forced row-level security, publishing rules, redirect loop protection, immutable consent and revision history, consent gating and state machines; 49 database tests. 
+
+**Step 7.3 (pages and blog) is done.** Staff API under `/admin/brands/:brandId/content`: pages, blog posts and categories, working copy with a clash check, publish, schedule (a job runs each minute), unpublish, archive, revision history and restore, preview. Rich text is limited to listed blocks and safe links and sanitized when rendered. Limits at that step: only text and FAQ sections, no images inside text, no admin screens (7.11), no public reading (7.5), and an address change creates no redirect until 7.7. A live page cannot be scheduled with a later version; unpublish it first. 
+
+**Step 7.4 (homepage, banners, menus) is done.** Homepages and landing pages with all six section types (every referenced image, banner, product, category, collection and page is checked against the brand, again at publish time); one homepage per brand and market; banners with placement, priority, time window and market; header, footer and mobile menus up to three levels with separate draft and published copies.
+
+**Step 7.5 (public content API) is done.** Read-only routes under `/content` for the homepage, pages, blog, menus and banners. The brand and market come from the host; pages and posts are read from the published revision only; schedules are judged by the clock; every product, category, banner and link is resolved again for the market and language; responses are cached for 30 seconds, keyed by brand, market and language. Fixed while building it: publishing, unpublishing or archiving a page now also needs the permission over the market of the version visitors see, not only of the working copy.
+
+**Step 7.6 (SEO metadata) is done.** Title templates, default description and brand facts per language and market; overrides for canonical address, index rules and social picture; a public metadata route (title, description, canonical, language links, social data, Product, ProductGroup, Breadcrumb, Organization, LocalBusiness and BlogPosting structured data); a content report (lengths, duplicates, missing translations and descriptions, pictures without alternative text, links that lead nowhere). Limits: no admin screens yet (7.12); the report reads up to 5000 items of each kind and says so when there are more; picture addresses assume the brand domain serves `/api/v1/media` (to confirm at deployment).
+
+**Step 7.7 (redirects and missing addresses) is done.** Staff routes under `/admin/brands/:brandId/redirects` to list, add, change and switch off redirects, and to read the missing-address log. Changing a product, category or collection address, or publishing a page or post under a new one, creates a permanent redirect for each market and language affected; earlier redirects are moved to the newest address, so no chains build up. The storefront asks `/seo/redirect` only when it has nothing to show, and reports misses to `/seo/not-found`, which keeps the path and the referring site only. Limits: no admin screens yet (7.12); deleting an item creates no redirect; nor does removing a page from a market; a page scheduled under a new address gets its redirect as soon as it is scheduled, before the new version is visible. Importing old website addresses is Phase 11. Next: step 7.8 (sitemaps, robots, product feed), not started.
+
+**Step 7.8 (sitemaps, robots, product feed) is done.** Sitemap index and files per market and language listing only live, translated, indexable addresses; robots rules per brand or market; a Google Merchant feed per market and language, rebuilt every 6 hours, which reports each product it had to leave out and why. Limits: the storefront (Phase 8) has to serve these at the site's own addresses, and variation links use `?variation=`, which it has to honour.
+
+**Step 7.9 (tracking and consent) is done.** Tracking IDs per brand or market, saved as versions with provider keys encrypted; consent records with no personal data, kept for a set period; the visitor is told only the tags their choice allows; purchase events are sent from the server with retries, and not at all after consent is withdrawn. Limits: tested against a stand-in sender only, never against real Google or Meta accounts (the Meta Graph API version has to be checked then); consent records are not linked to customer accounts; the consent wording and privacy text are still needed from the owner.
+
+**Step 7.10 (campaigns and abandoned-cart reminders) is done.** Draft, audience count, test to oneself, schedule and cancel; sending needs `marketing.send` with a fresh step-up; only consenting, verified customers are reached; every message carries an unsubscribe link, and recipient addresses are cleared after 30 days. Limits: no email provider is chosen, so messages only reach the console log; the `/unsubscribe` page comes with the storefront (Phase 8); an unsubscribed address stays unsubscribed even if consent is ticked again.
+
+Known issue (from Phase 3): in a language without its own translation, a product, category or collection is listed with its English address, but the catalog's product page and filters only look up addresses of the response language, so that address answers "not found". It must be fixed before the storefront (Phase 8) is built.
+
 ## Phase 6 status (2026-12-04): COMPLETE, approved by the owner
 
 The notes below record each step as it was built; their "awaits review" wording is history.
