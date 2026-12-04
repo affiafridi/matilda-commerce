@@ -1,9 +1,9 @@
 # Progress
 
-Last updated: 2026-11-25
+Last updated: 2026-12-04
 
 
-## Phase 7 status (2026-12-04): IN PROGRESS, plan approved, steps 7.1 to 7.10 done
+## Phase 7 status (2026-12-04): steps 7.1 to 7.13 done, AWAITING THE OWNER'S REVIEW
 
 The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisions D7-01 to D7-14 as recommended).
 
@@ -26,6 +26,10 @@ The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisi
 **Step 7.9 (tracking and consent) is done.** Tracking IDs per brand or market, saved as versions with provider keys encrypted; consent records with no personal data, kept for a set period; the visitor is told only the tags their choice allows; purchase events are sent from the server with retries, and not at all after consent is withdrawn. Limits: tested against a stand-in sender only, never against real Google or Meta accounts (the Meta Graph API version has to be checked then); consent records are not linked to customer accounts; the consent wording and privacy text are still needed from the owner.
 
 **Step 7.10 (campaigns and abandoned-cart reminders) is done.** Draft, audience count, test to oneself, schedule and cancel; sending needs `marketing.send` with a fresh step-up; only consenting, verified customers are reached; every message carries an unsubscribe link, and recipient addresses are cleared after 30 days. Limits: no email provider is chosen, so messages only reach the console log; the `/unsubscribe` page comes with the storefront (Phase 8); an unsubscribed address stays unsubscribed even if consent is ticked again.
+
+**Steps 7.11 and 7.12 (admin screens) are done.** Content: pages and blog, blog categories, banners, menus and footer. Search and marketing: search checks, search settings, redirects and missing addresses, product feed and robots, tracking, campaigns. Rich text is edited with TipTap (D7-05); the server still decides what is kept. Browser tests cover the main path of each screen and the menu by permission; desktop and phone widths were looked at in screenshots, which led to fixes for sideways scrolling and crowded buttons on phones (the shared table and page header, so older screens benefit too). Limits: Arabic fields are right to left, but the admin interface itself is English; the screens were not checked with a screen reader or an accessibility tool; pictures are chosen from the media library, not uploaded in place.
+
+**Step 7.13 (hardening) is done.** Isolation tests across every Phase 7 staff route (signed out, other brand, no permission, borrowed IDs, market-limited staff) and public routes of a second brand; forged unsubscribe links. Found and fixed: a campaign name or subject could contain line breaks, which a future email provider could read as extra message headers. Dependency audit: nothing known in what runs in production; 8 moderate advisories remain in build and test tools.
 
 Known issue (from Phase 3): in a language without its own translation, a product, category or collection is listed with its English address, but the catalog's product page and filters only look up addresses of the response language, so that address answers "not found". It must be fixed before the storefront (Phase 8) is built.
 

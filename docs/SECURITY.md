@@ -44,6 +44,10 @@ Automated backups; dependency vulnerability monitoring (e.g., GitHub Dependabot/
 
 `pnpm audit --prod` clean (Phase 6: a critical `cross-spawn` advisory, reached only through dev tools, is fixed by a workspace override to 7.1.2; six moderate dev-tooling advisories remain); repository scan finds no committed secrets or default credentials; API and admin security headers checked; login is throttled (429 under load) and unauthenticated admin routes answer 401; Argon2id costs about 50 ms per hash. Open: admin Content-Security-Policy, per-instance throttling until Redis, moderate dev-tooling advisories in the Nest CLI. Details: [PROGRESS.md](PROGRESS.md).
 
+## Phase 7 verification (2026-12-04)
+
+`pnpm audit --prod` reports nothing; 8 moderate advisories remain in build and test tools (`glob`/`minimatch` through the Nest CLI and Jest among them). Reviewed: rich text is stored as structure and sanitized when rendered, so the editor is not trusted; external redirect targets can only be set by staff; purchase events go to fixed provider addresses with checked IDs; provider keys are encrypted and never returned. Fixed: line breaks in campaign names and subjects. To confirm when real providers are connected: the email adapter's header handling and the Google and Meta senders. Tests: `modules/marketing/phase7-hardening.int-spec.ts`.
+
 ## Threat priorities
 
 Cross-brand leakage; broken access control (IDOR); payment tampering and callback forgery; coupon/gift-card abuse; account takeover; upload abuse; OTP/SMS cost abuse; admin privilege escalation. Each has dedicated tests in [TESTING](TESTING.md).

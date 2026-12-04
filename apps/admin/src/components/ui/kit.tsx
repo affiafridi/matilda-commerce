@@ -52,7 +52,7 @@ export function PageHeader({
         <h1 className="text-lg font-semibold text-ink">{title}</h1>
         {status}
         <div className="flex-1" />
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {lede && <p className="mt-1 max-w-prose text-[13px] text-muted">{lede}</p>}
     </header>
@@ -125,7 +125,8 @@ export function DataTable<T>({
   empty: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-line bg-surface">
+    // `relative` keeps visually hidden text inside the scrolling box, so it cannot widen the page.
+    <div className="relative overflow-x-auto rounded-md border border-line bg-surface">
       <table className="w-full min-w-[40rem] border-collapse text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>

@@ -19,7 +19,13 @@ export function useBrandApi(
     | 'refunds'
     | 'documents'
     | 'notifications'
-    | 'customers',
+    | 'customers'
+    | 'content'
+    | 'seo'
+    | 'redirects'
+    | 'feeds'
+    | 'tracking'
+    | 'campaigns',
 ) {
   const { scope, ready } = useScope();
   const brandId = scope.brandId;

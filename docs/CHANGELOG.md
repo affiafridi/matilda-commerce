@@ -2,6 +2,13 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-04 — Phase 7 steps 7.11 to 7.13: admin screens and hardening
+
+- Admin screens for content, search, tracking and campaigns; new TipTap rich text editor.
+- Campaign names and subjects must be a single line.
+- Shared admin table and page header no longer cause sideways scrolling or squeezed buttons on phones.
+- Phase 7 isolation tests and browser tests.
+
 ## 2026-12-04 — Phase 7 steps 7.8 to 7.10: sitemaps and feed, tracking and consent, campaigns
 
 - Sitemaps, robots rules and a Google product feed.

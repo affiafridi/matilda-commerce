@@ -55,12 +55,21 @@ export type SuppressionReason = (typeof SUPPRESSION_REASONS)[number];
 /** Hours after a cart is abandoned before the single reminder goes out (D7-12). */
 export const ABANDONED_CART_DELAY_HOURS = { min: 1, max: 168, default: 24 } as const;
 
+/** One line of text. A line break in a subject could smuggle extra headers into a message. */
+const oneLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, 'Use a single line of text');
+
 export const campaignDraftSchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: oneLine(120),
   kind: campaignKindSchema,
   marketId: z.uuid().optional(),
   language: languageCodeSchema,
-  subject: z.string().trim().min(1).max(160),
+  subject: oneLine(160),
   body: z.string().trim().min(1).max(20_000),
 });
 export type CampaignDraft = z.infer<typeof campaignDraftSchema>;

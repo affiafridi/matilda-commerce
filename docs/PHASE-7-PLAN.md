@@ -1,6 +1,6 @@
 # Phase 7 Plan: CMS, SEO and Marketing
 
-**Status: APPROVED by the owner on 2026-12-04 ("Approve, start 7.1"), with decisions D7-01 to D7-14 as recommended; steps 7.1 to 7.10 are done.** Phase 6 was approved by the owner on 2026-12-04.
+**Status: APPROVED by the owner on 2026-12-04 ("Approve, start 7.1"), with decisions D7-01 to D7-14 as recommended; steps 7.1 to 7.13 are done; the owner's review of the screens and approval of the phase are pending.** Phase 6 was approved by the owner on 2026-12-04.
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 
@@ -70,9 +70,9 @@ Pages and blog with editor, preview and schedule; homepage and landing page sect
 | 7.8 | Sitemaps, robots and the product feed | **Done**: sitemap index and files per market and language, editable robots rules, Google product feed rebuilt every 6 hours with a report of what was left out |
 | 7.9 | Tracking settings, consent records, server-side events | **Done** in code and tests; never run against real Google or Meta accounts (needs your IDs) |
 | 7.10 | Campaigns, abandoned-cart reminders, unsubscribe | **Done** in code and tests; no real mail is sent until an email provider is chosen |
-| 7.11 | Admin screens: content | |
-| 7.12 | Admin screens: SEO, feeds, tracking, campaigns, with Playwright E2E | **Owner reviews screens** |
-| 7.13 | Hardening: isolation matrix, cache separation, sanitizer attack tests, redirect loops, consent enforcement, security review, dependency audit, docs | **Owner approval before Phase 8** |
+| 7.11 | Admin screens: content | **Done**: pages and blog (editor with sections, rich text, preview, publishing, history), blog categories, banners, menus |
+| 7.12 | Admin screens: SEO, feeds, tracking, campaigns, with Playwright E2E | **Done**, with browser tests. **Gate: owner reviews screens** |
+| 7.13 | Hardening: isolation matrix, cache separation, sanitizer attack tests, redirect loops, consent enforcement, security review, dependency audit, docs | **Done**. **Gate: owner approval before Phase 8** |
 
 Every step ends green on `pnpm check` and the database suites and updates the docs. A step does not start without your approval unless you tell me to build several before you review.
 

@@ -56,7 +56,10 @@ test.describe('Super Admin', () => {
     await page.getByLabel('Search promotions').fill(code);
     const row = page.getByRole('button', { name: new RegExp(name) });
     await expect(row).toBeVisible();
-    await expect(page.getByText('10% off')).toBeVisible();
+    // Within this run's row: earlier runs leave their own promotions in the test database.
+    await expect(
+      page.getByRole('row').filter({ hasText: name }).getByText('10% off'),
+    ).toBeVisible();
 
     await row.click();
     const edit = page.getByRole('dialog');

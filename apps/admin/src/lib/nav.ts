@@ -33,7 +33,17 @@ export type NavIcon =
   | 'deliveries'
   | 'refunds'
   | 'messages'
-  | 'documents';
+  | 'documents'
+  | 'pages'
+  | 'blog'
+  | 'banners'
+  | 'menus'
+  | 'seoChecks'
+  | 'seoSettings'
+  | 'redirects'
+  | 'feeds'
+  | 'tracking'
+  | 'campaigns';
 
 export interface NavItem {
   id: string;
@@ -308,6 +318,98 @@ export const NAV: readonly NavGroup[] = [
         href: '/customers',
         icon: 'customers',
         permission: 'customers.view',
+        built: true,
+      },
+    ],
+  },
+  {
+    id: 'content',
+    label: 'Content',
+    items: [
+      {
+        id: 'content-pages',
+        label: 'Pages and blog',
+        href: '/content/pages',
+        icon: 'pages',
+        permission: 'cms.view',
+        built: true,
+      },
+      {
+        id: 'content-blog-categories',
+        label: 'Blog categories',
+        href: '/content/blog-categories',
+        icon: 'blog',
+        permission: 'cms.view',
+        built: true,
+      },
+      {
+        id: 'content-banners',
+        label: 'Banners',
+        href: '/content/banners',
+        icon: 'banners',
+        permission: 'cms.view',
+        built: true,
+      },
+      {
+        id: 'content-menus',
+        label: 'Menus and footer',
+        href: '/content/menus',
+        icon: 'menus',
+        permission: 'cms.view',
+        built: true,
+      },
+    ],
+  },
+  {
+    id: 'marketing',
+    label: 'Search and marketing',
+    items: [
+      {
+        id: 'seo-checks',
+        label: 'Search checks',
+        href: '/seo/checks',
+        icon: 'seoChecks',
+        permission: 'seo.view',
+        built: true,
+      },
+      {
+        id: 'seo-settings',
+        label: 'Search settings',
+        href: '/seo/settings',
+        icon: 'seoSettings',
+        permission: 'seo.view',
+        built: true,
+      },
+      {
+        id: 'seo-redirects',
+        label: 'Redirects',
+        href: '/seo/redirects',
+        icon: 'redirects',
+        permission: 'seo.view',
+        built: true,
+      },
+      {
+        id: 'seo-feeds',
+        label: 'Product feed and robots',
+        href: '/seo/feeds',
+        icon: 'feeds',
+        permission: 'seo.view',
+        built: true,
+      },
+      {
+        id: 'tracking',
+        label: 'Tracking',
+        href: '/tracking',
+        icon: 'tracking',
+        permission: 'tracking.view',
+        built: true,
+      },
+      {
+        id: 'campaigns',
+        label: 'Campaigns',
+        href: '/campaigns',
+        icon: 'campaigns',
+        permission: 'marketing.view',
         built: true,
       },
     ],
