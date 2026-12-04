@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { z } from '@matilda/validation';
+import { FULFILLMENT_STATUSES, ORDER_SOURCES, z } from '@matilda/validation';
 import type { Prisma } from '../../generated/prisma/client';
 import { type AdminActor, notFound } from '../admin/admin-common';
 import { BrandScopedAccess } from '../admin/brand-access';
+import { canOnOrder, orderVisibility } from './order-scope';
 
-/** Orders are read through the brand scope (Phase 5 step 5.12); changing them is Phase 6. */
+/** Orders are read through the brand scope with market and branch limits (Phase 5 step 5.12, Phase 6 step 6.3). */
 @Injectable()
 export class OrdersAccess extends BrandScopedAccess {}
 
@@ -32,6 +33,12 @@ export const orderListQuery = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
   marketId: z.uuid().optional(),
+  branchId: z.uuid().optional(),
+  source: z.enum(ORDER_SOURCES).optional(),
+  fulfillmentStatus: z.enum(FULFILLMENT_STATUSES).optional(),
+  /** Delivery date range, inclusive (YYYY-MM-DD). */
+  deliveryFrom: z.iso.date().optional(),
+  deliveryTo: z.iso.date().optional(),
   /** Order number, contact name or email, or recipient name. */
   q: z.string().trim().min(1).max(100).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -43,18 +50,30 @@ const time = (d: Date | null): string | null => (d ? d.toISOString().slice(11, 1
 
 /**
  * Read-only order views for staff (Phase 5 step 5.12, D5-18): what checkout produced, as the
- * frozen snapshot, with the payment and the status history. Needs `orders.view` for the brand;
- * order management (editing, cancelling, assigning) arrives in Phase 6.
+ * frozen snapshot, with the payment and the status history. Needs `orders.view` over the order;
+ * management (notes, hold, assignment) is in `OrderManagementService`.
  */
 @Injectable()
 export class OrdersService {
   constructor(private readonly access: OrdersAccess) {}
 
   list(actor: AdminActor, brandId: string, query: OrderListQuery) {
-    return this.access.run(actor, brandId, 'orders.view', async (tx) => {
+    return this.access.runReaching(actor, brandId, ['orders.view'], async (tx) => {
       const where: Prisma.CustomerOrderWhereInput = {
+        AND: [orderVisibility(actor, brandId, 'orders.view')],
         brandId,
         status: query.status ?? { not: 'DRAFT' },
+        ...(query.branchId ? { branchId: query.branchId } : {}),
+        ...(query.source ? { source: query.source } : {}),
+        ...(query.fulfillmentStatus ? { fulfillmentStatus: query.fulfillmentStatus } : {}),
+        ...(query.deliveryFrom || query.deliveryTo
+          ? {
+              deliveryDate: {
+                ...(query.deliveryFrom ? { gte: new Date(`${query.deliveryFrom}T00:00:00Z`) } : {}),
+                ...(query.deliveryTo ? { lte: new Date(`${query.deliveryTo}T00:00:00Z`) } : {}),
+              },
+            }
+          : {}),
         ...(query.paymentStatus ? { paymentStatus: query.paymentStatus } : {}),
         ...(query.marketId ? { marketId: query.marketId } : {}),
         ...(query.q
@@ -82,6 +101,8 @@ export class OrdersService {
           id: o.id,
           number: o.number,
           marketId: o.marketId,
+          branchId: o.branchId,
+          source: o.source,
           status: o.status,
           paymentStatus: o.paymentStatus,
           fulfillmentStatus: o.fulfillmentStatus,
@@ -102,7 +123,7 @@ export class OrdersService {
   }
 
   get(actor: AdminActor, brandId: string, orderId: string) {
-    return this.access.run(actor, brandId, 'orders.view', async (tx) => {
+    return this.access.runReaching(actor, brandId, ['orders.view'], async (tx) => {
       const o = await tx.customerOrder.findFirst({
         where: { id: orderId, brandId },
         include: {
@@ -110,16 +131,23 @@ export class OrdersService {
           promotions: true,
           history: { orderBy: { createdAt: 'asc' } },
           payment: { include: { attempts: { orderBy: { createdAt: 'asc' } } } },
+          orderNotes: { orderBy: { createdAt: 'desc' }, take: 50 },
+          deliveryAssignments: { orderBy: { attempt: 'asc' } },
         },
       });
-      if (!o) throw notFound('Order');
+      if (!o || !canOnOrder(actor, 'orders.view', o)) throw notFound('Order');
       return {
         id: o.id,
         number: o.number,
         marketId: o.marketId,
+        source: o.source,
+        currentRevision: o.currentRevision,
         status: o.status,
         paymentStatus: o.paymentStatus,
         fulfillmentStatus: o.fulfillmentStatus,
+        cancelReason: o.cancelReason,
+        productionStartedAt: o.productionStartedAt?.toISOString() ?? null,
+        productionReadyAt: o.productionReadyAt?.toISOString() ?? null,
         placedAt: o.placedAt.toISOString(),
         confirmedAt: o.confirmedAt?.toISOString() ?? null,
         cancelledAt: o.cancelledAt?.toISOString() ?? null,
@@ -150,24 +178,28 @@ export class OrdersService {
           taxInclusive: o.taxInclusive,
           totalMinor: o.totalMinor,
         },
-        lines: o.lines.map((l) => ({
-          position: l.position,
-          kind: l.kind,
-          name: l.name,
-          sku: l.sku,
-          options: l.options,
-          quantity: l.quantity,
-          unitMinor: l.unitMinor,
-          discountMinor: l.discountMinor,
-          taxMinor: l.taxMinor,
-          totalMinor: l.totalMinor,
-        })),
-        promotions: o.promotions.map((p) => ({
-          name: p.name,
-          kind: p.kind,
-          couponCode: p.couponCode,
-          amountMinor: p.amountMinor,
-        })),
+        lines: o.lines
+          .filter((l) => l.revision === o.currentRevision)
+          .map((l) => ({
+            position: l.position,
+            kind: l.kind,
+            name: l.name,
+            sku: l.sku,
+            options: l.options,
+            quantity: l.quantity,
+            unitMinor: l.unitMinor,
+            discountMinor: l.discountMinor,
+            taxMinor: l.taxMinor,
+            totalMinor: l.totalMinor,
+          })),
+        promotions: o.promotions
+          .filter((p) => p.revision === o.currentRevision)
+          .map((p) => ({
+            name: p.name,
+            kind: p.kind,
+            couponCode: p.couponCode,
+            amountMinor: p.amountMinor,
+          })),
         payment: o.payment && {
           provider: o.payment.provider,
           configVersion: o.payment.configVersion,
@@ -183,6 +215,24 @@ export class OrdersService {
             createdAt: a.createdAt.toISOString(),
           })),
         },
+        notes: o.orderNotes.map((n) => ({
+          id: n.id,
+          staffId: n.staffId,
+          body: n.body,
+          internal: n.internal,
+          at: n.createdAt.toISOString(),
+        })),
+        deliveryAssignments: o.deliveryAssignments.map((a) => ({
+          id: a.id,
+          attempt: a.attempt,
+          riderStaffId: a.riderStaffId,
+          status: a.status,
+          assignedAt: a.assignedAt.toISOString(),
+          outForDeliveryAt: a.outForDeliveryAt?.toISOString() ?? null,
+          finishedAt: a.finishedAt?.toISOString() ?? null,
+          failureReason: a.failureReason,
+          proofNote: a.proofNote,
+        })),
         history: o.history.map((h) => ({
           dimension: h.dimension,
           from: h.fromStatus,

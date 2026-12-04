@@ -2,6 +2,60 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-04 — Phase 6 approved by the owner
+
+## 2026-12-04 — Phase 6: remaining admin screens
+
+- Manual order screen, repricing drawer, documents list and menu entry; `order-forms.e2e.ts`.
+
+## 2026-12-01 — Phase 6 step 6.13: hardening
+
+- Order row locked on every order write action (fixes double cancel and double branch assignment); hardening spec; `cross-spawn` override; docs.
+
+## 2026-12-01 — Phase 6 step 6.12: admin screens
+
+- Orders list and detail rebuilt; new Production, Deliveries, Refunds, Messages screens and customer profile; menu entries; `order-management.e2e.ts`.
+
+## 2026-12-01 — Phase 6 step 6.5: repricing amendments
+
+- `OrderRepricingService` and `POST /admin/brands/:brandId/orders/:orderId/reprice` (unpaid orders only); `repriceOrderSchema`.
+
+## 2026-12-01 — Phase 6 step 6.9: documents
+
+- `DocumentsService` (numbered, hashed invoice, receipt and credit note; automatic issue inside payment and refund transactions), `/admin/brands/:brandId/documents/*`, `/customer/orders/:orderId/documents/*`, printable page renderer.
+
+## 2026-12-01 — Phase 6 step 6.11: customers
+
+- `CustomersService` and `/admin/brands/:brandId/customers/*`; `CustomerOrdersService` with `/customer/orders`, `/orders/lookup`; customer inbox and preference routes; `orderVisibility` now fails closed when no grant matches.
+
+## 2026-12-01 — Phase 6 step 6.10: notifications
+
+- `NotificationsService` (outbox `publish`, `dispatch`, retention), email and in-app channel adapters, `/admin/brands/:brandId/notifications/{log,templates,templates/preview}`; events published from payments, cancellation, production, delivery, pickup and refunds; the commerce sweep sends and cleans up; schemas `notificationTemplateSchema`, `notificationPreviewSchema`.
+
+## 2026-12-01 — Phase 6 step 6.8: refunds
+
+- `RefundsService` and `/admin/brands/:brandId/refunds/*`, `POST .../orders/:orderId/refunds`; request, approve (second approver above threshold), reject, process; schema `refundProcessSchema`.
+
+## 2026-11-30 — Phase 6 step 6.7: delivery management
+
+- `DeliveryBoardService` and `/admin/brands/:brandId/delivery/{board,mine}`; `POST .../orders/:orderId/delivery-return` and `.../pickup`; production gate before departure; schema `pickupUpdateSchema`.
+
+## 2026-11-30 — Phase 6 step 6.6: production
+
+- `ProductionService` and `/admin/brands/:brandId/production/*` (board, focused task view, status, assign, plan); tasks planned after payment confirmation, branch assignment and by the commerce sweep; request schemas `productionStatusUpdateSchema`, `productionAssignSchema`.
+
+## 2026-11-30 — Phase 6 step 6.5 (part): cancel and amend
+
+- `POST .../orders/:orderId/cancel` and `.../amend`; `ReservationsService.reverseSale`; shared `giveBackPromotionUsage`; request schemas `amendOrderSchema`.
+
+## 2026-11-30 — Phase 6 step 6.4: manual orders
+
+- `POST admin/brands/:brandId/orders/manual`; quote engine overrides (delivery fee, extra discount) for staff; order writer stores source and creator; request schemas in `packages/validation/src/orders.ts`.
+
+## 2026-11-30 — Phase 6 step 6.3: order management API
+
+- Staff order routes: notes, timeline, hold and resume, branch assignment, rider assignment and delivery updates; order list and detail now limited to the grant's market or branch and extended with source, branch, fulfillment and delivery-date filters. New shared request schemas in `packages/validation/src/orders.ts`. 18 new database tests.
+
 ## 2026-11-30 — Phase 6 step 6.2: order management schema
 
 - Migration `order_management` (approved as recommended): 13 tables with forced row-level security (order revisions, notes, timeline, policy, production tasks, delivery assignments, refunds, documents with gap-free numbering, notification templates and outbox, preferences, customer notes), new `customer_order` columns, line and promotion revisions, the controlled amendment path through the order freeze, state machines enforced by triggers, refund cap and approver rules. 57 new database tests.

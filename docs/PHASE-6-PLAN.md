@@ -1,6 +1,6 @@
 # Phase 6 Plan: Order and Production Management
 
-**Status: APPROVED by the owner on 2026-11-30 ("Approve, start 6.1"); steps 6.1 and 6.2 are done (the schema [PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md) was approved as recommended and migrated).** Phase 5 was approved by the owner on 2026-11-30 ("Approve Phase 5, start Phase 6").
+**Status: COMPLETE, approved by the owner on 2026-12-04. Plan APPROVED on 2026-11-30 ("Approve, start 6.1"); steps 6.1 and 6.2 are done (the schema [PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md) was approved as recommended and migrated).** Phase 5 was approved by the owner on 2026-11-30 ("Approve Phase 5, start Phase 6").
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 
@@ -63,17 +63,17 @@ Orders list (filters, saved views, bulk actions, export) and a full order page (
 |---|---|---|
 | 6.1 | Foundations: permissions and role templates, shared contracts (production, refund, document, notification states), module skeletons, fixtures | **Done**: 8 new permission keys, role templates updated, `packages/validation/src/orders.ts` (production, delivery assignment, refund and notification machines, sources, documents, request shapes), empty modules for production, refunds, documents, notifications and staff customers, test fixtures |
 | 6.2 | **Schema draft** (order extensions, amendments, production, delivery assignments, refunds, documents, notifications) with the row-level security plan, then migration after approval | **Owner reviews DDL**: draft written ([PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md), 13 new tables), awaiting review |
-| 6.3 | Order management API: filters, detail, notes, timeline, assignment, controlled transitions, branch scope | |
-| 6.4 | Manual orders with the shared pricing, availability and holds, source tracking, permissioned overrides | |
-| 6.5 | Order editing, amendments and cancellation rules | |
-| 6.6 | Production tasks, production board API, focused production view API | |
-| 6.7 | Delivery management: assignments, attempts, failure and return handling, pickup | |
-| 6.8 | Refunds: request, approval separation, processing through the provider port, COD and manual refunds | |
-| 6.9 | Documents: numbering, invoice, receipt, credit note, PDF | **Owner confirms UAE invoice rules** |
-| 6.10 | Notifications: event outbox, templates, email and in-app adapters, preferences, log | |
-| 6.11 | Staff customer list and profile, customer order API for the storefront | |
-| 6.12 | Admin screens and Playwright E2E | **Owner reviews screens** |
-| 6.13 | Hardening: isolation matrix (including branch scope and production view redaction), concurrency (double cancel, double refund, double assignment), route coverage, security review, dependency audit, docs | **Owner approval before Phase 7** |
+| 6.3 | Order management API: filters, detail, notes, timeline, assignment, controlled transitions, branch scope | **Done**: filters, scoped detail, notes, timeline, hold and resume, branch and rider assignment, delivery updates |
+| 6.4 | Manual orders with the shared pricing, availability and holds, source tracking, permissioned overrides | **Done**: same pricing, availability and holds, source tracking, fee and discount overrides with reason; restriction overrides not offered |
+| 6.5 | Order editing, amendments and cancellation rules | **Done** (owner chose "unpaid orders only" for repricing, 2026-12-01): cancellation, detail amendments, and repricing of orders waiting for payment (lines, day, slot). Paid and cash-on-delivery orders are changed by cancelling or refunding |
+| 6.6 | Production tasks, production board API, focused production view API | **Done** |
+| 6.7 | Delivery management: assignments, attempts, failure and return handling, pickup | **Done** |
+| 6.8 | Refunds: request, approval separation, processing through the provider port, COD and manual refunds | **Done** |
+| 6.9 | Documents: numbering, invoice, receipt, credit note, PDF | **Done with standard defaults** (owner, 2026-12-01: "go with standard things, later we will see"); printable HTML instead of PDF, seller tax number and address pending |
+| 6.10 | Notifications: event outbox, templates, email and in-app adapters, preferences, log | **Done** |
+| 6.11 | Staff customer list and profile, customer order API for the storefront | **Done** |
+| 6.12 | Admin screens and Playwright E2E | **Done, approved 2026-12-04** (orders list and detail with all actions, production board, deliveries board, refunds, messages, customer profile; E2E in `order-management.e2e.ts`). Added 2026-12-04: manual order screen, repricing drawer and documents list (E2E in `order-forms.e2e.ts`). Not in the forms: add-ons, bundle choices, file uploads, choosing an existing customer |
+| 6.13 | Hardening: isolation matrix (including branch scope and production view redaction), concurrency (double cancel, double refund, double assignment), route coverage, security review, dependency audit, docs | **Done, approved 2026-12-04.** Found and fixed two races (double cancel, double branch assignment) by locking the order row on every write action; route review found no unguarded route; production audit clean |
 
 Every step ends green on `pnpm check` and the database suites, updates the docs (`PROGRESS`, `CHANGELOG`, `DECISIONS`, `API`, `DATABASE`, `TESTING`, `ROADMAP`, `ORDER-MANAGEMENT`) and does not start the next step or phase without your approval, unless you tell me to build several steps before you review.
 

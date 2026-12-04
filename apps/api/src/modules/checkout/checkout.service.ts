@@ -152,7 +152,7 @@ export class CheckoutService {
   }
 
   /** The cart's lines plus the free gifts the quote added: what the shopper will receive. */
-  private wantedLines(
+  wantedLines(
     cartLines: ReadonlyArray<{ productId: string; variationId?: string | null; quantity: number }>,
     quoted: ReadonlyArray<{
       kind: string;
@@ -176,7 +176,7 @@ export class CheckoutService {
   }
 
   /** The stock rows to hold at one branch for these lines, with the quantity of each. */
-  private async holdPlan(
+  async holdPlan(
     brandId: string,
     marketId: string,
     branchId: string,

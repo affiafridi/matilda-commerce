@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useScope } from '@/components/scope-context';
 import {
@@ -40,7 +41,8 @@ export default function CustomersPage() {
     <>
       <PageHeader title="Customers" />
       <p className="-mt-3 mb-4 text-[13px] text-muted">
-        Read only. Customers belong to one brand; accounts are never shared between brands.
+        Customers belong to one brand; accounts are never shared between brands. Choose a brand in
+        the bar at the top, then open a customer to see their orders and add notes.
       </p>
       <Toolbar>
         <SearchBox
@@ -82,7 +84,17 @@ export default function CustomersPage() {
           {
             id: 'name',
             header: 'Name',
-            cell: (c) => <span className="font-medium">{c.fullName}</span>,
+            cell: (c) =>
+              scope.brandId === c.brandId ? (
+                <Link
+                  href={`/customers/${c.id}`}
+                  className="font-medium underline-offset-2 hover:underline"
+                >
+                  {c.fullName}
+                </Link>
+              ) : (
+                <span className="font-medium">{c.fullName}</span>
+              ),
           },
           {
             id: 'email',

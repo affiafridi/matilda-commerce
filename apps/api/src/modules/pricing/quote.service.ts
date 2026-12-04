@@ -33,6 +33,36 @@ export interface QuoteContext {
   skipPromotions?: boolean;
   /** The shopper's delivery choice; without both, no fee is quoted yet. */
   delivery?: { areaId: string | null; methodId: string | null } | null;
+  /** Staff overrides, for manual orders only. */
+  overrides?: QuoteOverrides;
+}
+
+/**
+ * Staff overrides of a manual order (D6-03). The caller has already checked the permission and the
+ * reason; the engine only applies them, so tax and totals stay consistent. Never set for a shopper.
+ */
+export interface QuoteOverrides {
+  /** Replaces the delivery fee (zero waives it). It does not lift a delivery problem. */
+  deliveryFeeMinor?: number;
+  /** An extra discount on the goods, shared across the lines in proportion to their amounts. */
+  extraDiscountMinor?: number;
+}
+
+/** Shares `amount` across `weights` in proportion, in whole minor units that add up exactly. */
+export function allocateProportionally(amount: number, weights: readonly number[]): number[] {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) return weights.map(() => 0);
+  const shares = weights.map((w) => Math.floor((amount * w) / total));
+  let left = amount - shares.reduce((a, b) => a + b, 0);
+  const order = weights
+    .map((w, i) => ({ i, remainder: (amount * w) % total }))
+    .sort((a, b) => b.remainder - a.remainder || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    shares[i] = (shares[i] ?? 0) + 1;
+    left -= 1;
+  }
+  return shares;
 }
 
 export interface Quote {
@@ -143,6 +173,29 @@ export class QuoteService {
       };
     }
 
+    const extra = ctx.overrides?.extraDiscountMinor ?? 0;
+    if (extra > 0) {
+      const room = quoteLines.reduce((a, l) => a + (l.kind === 'GIFT' ? 0 : l.totalMinor), 0);
+      if (extra > room) {
+        throw new ApiException(
+          422,
+          'OVERRIDE_TOO_LARGE',
+          'The extra discount is more than the goods cost',
+          [{ path: 'overrides.extraDiscountMinor', message: `At most ${room} (minor units)` }],
+        );
+      }
+      const shares = allocateProportionally(
+        extra,
+        quoteLines.map((l) => (l.kind === 'GIFT' ? 0 : l.totalMinor)),
+      );
+      quoteLines = quoteLines.map((l, i) => ({
+        ...l,
+        discountMinor: l.discountMinor + (shares[i] ?? 0),
+        totalMinor: l.totalMinor - (shares[i] ?? 0),
+      }));
+      discountMinor += extra;
+    }
+
     const goodsMinor = priced.subtotalMinor - discountMinor;
     const market = await tx.market.findUnique({
       where: { id: ctx.marketId },
@@ -151,6 +204,8 @@ export class QuoteService {
     const delivery = market
       ? await this.deliveryFor(tx, ctx, market.countryId, goodsMinor, promotions.freeDelivery)
       : null;
+    const feeOverride = ctx.overrides?.deliveryFeeMinor;
+    if (delivery && feeOverride !== undefined && !delivery.problem) delivery.feeMinor = feeOverride;
     const feeMinor = delivery?.feeMinor ?? 0;
     // A market the scope cannot see prices nothing anyway, so the fallback is never shown.
     const tax = { rateBps: market?.taxRateBps ?? 0, inclusive: market?.taxInclusive ?? true };

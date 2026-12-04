@@ -9,6 +9,9 @@ import { type AdminActor, notFound } from '../admin/admin-common';
 import type { Tx } from '../admin/brand-access';
 import { type CartIdentity, CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
+import { DocumentsService } from '../documents/documents.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ProductionService } from '../production/production.service';
 import type { ResolvedTenant } from '../tenancy/tenant-resolver.service';
 import { PaymentConfigsService, PaymentsAccess } from './payment-configs.service';
 import { PaymentProviders } from './payment-provider';
@@ -52,6 +55,9 @@ export class PaymentsService {
     private readonly configs: PaymentConfigsService,
     private readonly providers: PaymentProviders,
     private readonly reservations: ReservationsService,
+    private readonly production: ProductionService,
+    private readonly notifications: NotificationsService,
+    private readonly documents: DocumentsService,
   ) {}
 
   private scoped<T>(brandId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -134,7 +140,7 @@ export class PaymentsService {
       this.configs.open(config),
     );
 
-    return this.scoped(brandId, async (tx) => {
+    const result = await this.scoped(brandId, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${orderId}`}))`;
       const fresh = await tx.customerOrder.findFirstOrThrow({
         where: { id: orderId, brandId },
@@ -170,8 +176,17 @@ export class PaymentsService {
           paymentMethod: 'COD',
         },
       });
+      await this.documents.issueInvoice(tx, brandId, orderId);
+      await this.notifications.publish(tx, {
+        brandId,
+        orderId,
+        event: 'ORDER_CONFIRMED',
+        key: 'confirmed',
+      });
       return this.codResult(confirmed, payment);
     });
+    await this.production.planAfterConfirmation(brandId, orderId);
+    return result;
   }
 
   private codResult(
@@ -251,7 +266,7 @@ export class PaymentsService {
       const paid = payment.paidMinor + input.amountMinor;
       const target: PaymentStatus = paid === payment.amountMinor ? 'PAID' : 'PARTIALLY_PAID';
 
-      await tx.paymentAttempt.create({
+      const attempt = await tx.paymentAttempt.create({
         data: {
           brandId,
           paymentId: payment.id,
@@ -299,6 +314,25 @@ export class PaymentsService {
         });
         orderState = next;
       }
+      // A part payment on an order still waiting for payment gets a receipt but no invoice yet.
+      if (target === 'PAID' || order.status !== 'PENDING_PAYMENT') {
+        await this.documents.issueInvoice(tx, brandId, orderId, actor.staffId);
+      }
+      await this.documents.issueReceipt(tx, brandId, orderId, attempt.id, actor.staffId);
+      await this.notifications.publish(tx, {
+        brandId,
+        orderId,
+        event: 'PAYMENT_RECEIVED',
+        key: `receipt:${input.idempotencyKey}`,
+      });
+      if (target === 'PAID' && order.status === 'PENDING_PAYMENT') {
+        await this.notifications.publish(tx, {
+          brandId,
+          orderId,
+          event: 'ORDER_CONFIRMED',
+          key: 'confirmed',
+        });
+      }
       await this.access.record(
         tx,
         actor,
@@ -315,6 +349,7 @@ export class PaymentsService {
         },
       );
     });
+    await this.production.planAfterConfirmation(brandId, orderId);
     return { replayed: false, ...(await this.summary(brandId, orderId)) };
   }
 

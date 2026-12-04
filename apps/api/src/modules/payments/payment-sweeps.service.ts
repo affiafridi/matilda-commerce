@@ -5,6 +5,7 @@ import type { Tx } from '../admin/brand-access';
 import { CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
 import { OnlinePaymentsService } from './online-payments.service';
+import { giveBackPromotionUsage } from '../orders/promotion-usage';
 
 const MINUTE = 60_000;
 const platform = { brandIds: [], platform: true } as const;
@@ -94,7 +95,7 @@ export class PaymentSweepsService {
           where: { id },
           data: { status: 'CANCELLED', cancelledAt: now },
         });
-        await this.giveBackUsage(tx, id);
+        await giveBackPromotionUsage(tx, id);
         return checkoutRef ?? '';
       });
       if (ref === null) continue;
@@ -103,18 +104,6 @@ export class PaymentSweepsService {
       if (ref) await this.reservations.release(brandId, ref, now);
     }
     return cancelled;
-  }
-
-  /** The cancelled order no longer uses its promotions and coupon. */
-  private async giveBackUsage(tx: Tx, orderId: string): Promise<void> {
-    const usages = await tx.promotionUsage.findMany({ where: { orderId } });
-    for (const u of usages) {
-      await tx.$executeRaw`UPDATE "promotion" SET "used_count" = GREATEST("used_count" - 1, 0) WHERE "id" = ${u.promotionId}::uuid`;
-      if (u.couponId) {
-        await tx.$executeRaw`UPDATE "coupon" SET "used_count" = GREATEST("used_count" - 1, 0) WHERE "id" = ${u.couponId}::uuid`;
-      }
-    }
-    await tx.promotionUsage.deleteMany({ where: { orderId } });
   }
 
   /** All the passes together, for the background job. */

@@ -1,7 +1,30 @@
 import { Module } from '@nestjs/common';
+import { CustomerSessionGuard } from '../customer-auth/customer-session.guard';
+import { CustomerSessionService } from '../customer-auth/customer-session.service';
+import { IamModule } from '../iam/iam.module';
+import { EmailChannelAdapter, InAppChannelAdapter } from './channel-adapters';
+import {
+  CustomerNotificationsController,
+  NotificationsController,
+} from './notifications.controller';
+import { NotificationsAccess, NotificationsService } from './notifications.service';
 
 /**
- * Notifications (Phase 6, docs/PHASE-6-PLAN.md). Empty skeleton from step 6.1; the outbox, templates and channel adapters arrive in step 6.10.
+ * Notifications (Phase 6 step 6.10, docs/PHASE-6-PLAN.md): the outbox that domain code writes into,
+ * the dispatcher with retries, email and in-app channels, versioned templates and the delivery log.
+ * WhatsApp and SMS join by adding a channel adapter when providers are chosen.
  */
-@Module({})
+@Module({
+  imports: [IamModule],
+  controllers: [NotificationsController, CustomerNotificationsController],
+  providers: [
+    NotificationsAccess,
+    NotificationsService,
+    EmailChannelAdapter,
+    InAppChannelAdapter,
+    CustomerSessionService,
+    CustomerSessionGuard,
+  ],
+  exports: [NotificationsService],
+})
 export class NotificationsModule {}

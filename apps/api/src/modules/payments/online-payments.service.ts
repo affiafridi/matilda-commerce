@@ -9,6 +9,9 @@ import { notFound } from '../admin/admin-common';
 import type { Tx } from '../admin/brand-access';
 import { type CartIdentity, CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
+import { DocumentsService } from '../documents/documents.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ProductionService } from '../production/production.service';
 import type { ResolvedTenant } from '../tenancy/tenant-resolver.service';
 import { PaymentConfigsService } from './payment-configs.service';
 import { PaymentProviders } from './payment-provider';
@@ -46,6 +49,9 @@ export class OnlinePaymentsService {
     private readonly providers: PaymentProviders,
     private readonly reservations: ReservationsService,
     private readonly payments: PaymentsService,
+    private readonly production: ProductionService,
+    private readonly notifications: NotificationsService,
+    private readonly documents: DocumentsService,
   ) {}
 
   private scoped<T>(brandId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -281,7 +287,7 @@ export class OnlinePaymentsService {
     }
 
     try {
-      return await this.scoped(brandId, async (tx) => {
+      const done = await this.scoped(brandId, async (tx) => {
         // The event row comes first: a repeated callback hits its unique key and changes nothing.
         await tx.paymentEvent.create({
           data: {
@@ -315,6 +321,12 @@ export class OnlinePaymentsService {
             where: { id: orderId },
             data: { paymentStatus: 'FAILED' },
           });
+          await this.notifications.publish(tx, {
+            brandId,
+            orderId,
+            event: 'PAYMENT_FAILED',
+            key: `attempt:${attempt.id}`,
+          });
           return { outcome: 'FAILED' as const };
         }
         const order = await tx.customerOrder.findUniqueOrThrow({ where: { id: orderId } });
@@ -334,8 +346,26 @@ export class OnlinePaymentsService {
               : {}),
           },
         });
+        await this.documents.issueInvoice(tx, brandId, orderId);
+        await this.documents.issueReceipt(tx, brandId, orderId, attempt.id);
+        await this.notifications.publish(tx, {
+          brandId,
+          orderId,
+          event: 'PAYMENT_RECEIVED',
+          key: `attempt:${attempt.id}`,
+        });
+        if (order.status === 'PENDING_PAYMENT') {
+          await this.notifications.publish(tx, {
+            brandId,
+            orderId,
+            event: 'ORDER_CONFIRMED',
+            key: 'confirmed',
+          });
+        }
         return { outcome: 'PAID' as const };
       });
+      if (done.outcome === 'PAID') await this.production.planAfterConfirmation(brandId, orderId);
+      return done;
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002') return { outcome: 'DUPLICATE' };
       throw error;

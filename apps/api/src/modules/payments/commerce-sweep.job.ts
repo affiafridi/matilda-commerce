@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { APP_ENV, type Env } from '../../config/env';
 import { JobsService } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ProductionService } from '../production/production.service';
 import { PaymentSweepsService } from './payment-sweeps.service';
 
 export const COMMERCE_SWEEP_QUEUE = 'commerce-sweep';
@@ -18,6 +20,8 @@ export class CommerceSweepJob implements OnApplicationBootstrap {
   constructor(
     private readonly jobs: JobsService,
     private readonly sweeps: PaymentSweepsService,
+    private readonly production: ProductionService,
+    private readonly notifications: NotificationsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -36,6 +40,9 @@ export class CommerceSweepJob implements OnApplicationBootstrap {
       .upsertJobScheduler('sweep', { every: everyMs }, { name: 'sweep' });
     this.jobs.worker(COMMERCE_SWEEP_QUEUE, async () => {
       const done = await this.sweeps.sweep();
+      await this.production.planPending();
+      await this.notifications.dispatch();
+      await this.notifications.clearFinished();
       if (done.attempts + done.orders + done.carts > 0) {
         this.logger.log(
           `Closed ${done.attempts} attempt(s), cancelled ${done.orders} unpaid order(s), marked ${done.carts} cart(s) abandoned.`,

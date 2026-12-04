@@ -3,13 +3,39 @@
 Last updated: 2026-11-25
 
 
-## Phase 6 status (2026-11-30): IN PROGRESS, plan approved, steps 6.1 and 6.2 done
+## Phase 6 status (2026-12-04): COMPLETE, approved by the owner
+
+The notes below record each step as it was built; their "awaits review" wording is history.
 
 The owner approved the plan on 2026-11-30 ("Approve, start 6.1"; [PHASE-6-PLAN.md](PHASE-6-PLAN.md)).
 
 **Step 6.1 (foundations) is done.** (1) Eight new permission keys: `orders.assign`, `orders.override_price` (sensitive), `orders.export`, `production.assign`, `documents.view`, `documents.issue`, `notifications.view`, `customers.notes`; role templates updated for the Operations Manager, Branch Manager, Order Coordinator, Finance Manager and Customer Support (production staff and riders get none of them; only the Super Admin holds `orders.override_price`, and only management and finance issue documents). (2) New shared contracts in `packages/validation/src/orders.ts`: order sources, the production machine (queued, assigned, in preparation, quality check, ready, rework, cancelled), delivery assignment, refund and notification-job machines, document kinds, notification channels and events, and request shapes for staff reasons, notes, cancellation and refund requests; `machine` is now exported from `commerce.ts`. (3) Empty modules for production, refunds, documents, notifications and staff customers, registered in the app (no routes yet). (4) Modelled Phase 6 requests in the orders test fixtures. Tests: 6 new validation tests, 5 new permission tests, 1 new fixture test. No schema or migration yet.
 
 **Step 6.2 (schema) is done: approved as recommended and migrated as `order_management`.** [PHASE-6-SCHEMA-DRAFT.md](PHASE-6-SCHEMA-DRAFT.md): 13 new tables (order revisions and notes, a unified order timeline, order policy, production tasks, delivery assignments, refunds, documents with gap-free numbering, notification templates and outbox, notification preferences, customer notes), new columns on `customer_order`, a revision column on lines and promotions, a controlled amendment path through the freeze trigger, refund and numbering safeguards, row-level security and tests, plus 8 questions for you. It proposes two deviations from the plan (production state derived from tasks; delivery attempts merged into assignments). Nothing is migrated.
+
+**Step 6.3 (order management API) is done.** Order list filters (branch, source, fulfillment, delivery dates) and branch or market scoped visibility; order detail with source, revision, notes and delivery assignments; notes, timeline, hold and resume, branch assignment, rider assignment and delivery updates, each scope-checked per order, audited and written to the timeline. 18 new database tests in `order-management.int-spec.ts`. Not yet: editing and cancelling (6.5), production (6.6), refunds (6.8).
+
+**Step 6.4 (manual orders) is done.** `POST admin/brands/:brandId/orders/manual` creates an order for phone, WhatsApp, walk-in and manual sources through the same pricing, availability, hold and order-writer code as checkout, with the source and creating staff member stored; delivery fee and extra-discount overrides need `orders.override_price`, a reason, a note and an audit row. 6 new tests in `checkout.int-spec.ts` and 2 unit tests. Not yet: restriction overrides.
+
+**Step 6.5 (editing, amendments and cancellation) is done in part.** Cancellation (stock, slot, coupon and hold given back, refund due reported) and detail amendments as recorded revisions are built, with 6 tests in `checkout.int-spec.ts` and 4 in `order-management.int-spec.ts`. Amendments that change lines, day or slot (repricing and hold adjustment) are not built yet.
+
+**Step 6.6 (production) is done.** Task planning after payment confirmation, branch assignment and a sweep backstop; the production board, the redacted focused task view, status updates and assignment, with 16 tests in `production.int-spec.ts` and one for the cash on delivery hook in `checkout.int-spec.ts`.
+
+**Step 6.7 (delivery management) is done.** Dispatcher board, rider own-trip list with cash to collect, production gate before departure or pickup, returned deliveries and pickup handling, with 7 tests in `order-management.int-spec.ts`.
+
+**Step 6.8 (refunds) is done.** Request with idempotency, approval separation and a second approver above the threshold, rejection, processing through the provider port, recorded cash on delivery and manual refunds, payment and order status follow, with 19 tests in `refunds.int-spec.ts`.
+
+**Step 6.10 (notifications) is done.** Outbox written inside the order, payment, production, delivery and refund transactions, email and in-app channel adapters, versioned templates with preview, customer preferences honoured, retry with backoff and dead state, the delivery log and a retention clean-up, with 17 tests in `notifications.int-spec.ts`. Step 6.9 (documents) waits for the owner's UAE invoice rules.
+
+**Step 6.13 (hardening) is built and awaits your approval before Phase 7.** New hardening spec (8 tests). It found two real races, now fixed: two people cancelling, or assigning a branch, at the same moment both succeeded; every order write action now locks the order row first. Route review: no route without a permission or scope check (the two refund read routes check it per order in the service). `pnpm audit --prod` clean after a `cross-spawn` override. `pnpm check` passes and the full integration suite passed (1,072 tests before the fix; rerun after it noted below). Gaps: production task status races are not tested concurrently; the Refunds menu entry shows only for `refunds.create`, so an approve-only person will not see it.
+
+**Step 6.12 (admin screens) is built and awaits your review.** Orders list (filters, source, branch, delivery status) and order detail (payment, delivery attempts, refunds, documents, notes, timeline, with every action behind its permission), Production, Deliveries, Refunds, Messages and the customer profile, with menu entries. Playwright: 4 new tests plus the 5 earlier order tests pass. Added 2026-12-04: the manual order screen (`/orders/new`), the repricing drawer ("Change items" on unpaid, undiscounted orders) and the documents list, with 3 browser tests that stub the catalog and slot answers and check what the screens send against the API schemas (no full manual order was placed through the real server in the browser). The two forms cannot yet add add-ons, bundle choices or file uploads, or pick an existing customer. Screens were not checked on a phone width or in Arabic.
+
+**Step 6.11 (customers) is done.** Staff customer list and profile with notes and edits, the customer order API for the storefront (own orders, guest lookup), the in-app inbox and channel switches, with 11 tests in `customers.int-spec.ts`.
+
+**Step 6.9 (documents) is done with standard defaults.** Invoices, payment receipts and credit notes are numbered by the database counter, frozen with a content hash, issued automatically (invoice and receipt when payment is received, credit note when a refund completes) or on request by staff, with a printable HTML page for staff and for the customer's own orders. 14 tests in `documents.int-spec.ts`. The owner has not supplied the UAE invoice rules; they will be reviewed later (see ORDER-MANAGEMENT.md).
+
+**Step 6.5 (repricing amendments) is done.** Staff can change the lines and the delivery day and slot of an order still waiting for payment; the server prices again, moves the hold and records a revision. Paid and cash-on-delivery orders are excluded by the owner's decision. 5 tests in `checkout.int-spec.ts`.
 
 ## Phase 5 status (2026-11-30): COMPLETE and approved by the owner, steps 5.1 to 5.9 and 5.11 to 5.13 done, step 5.10 (CCAvenue) is deferred until the owner supplies test credentials
 

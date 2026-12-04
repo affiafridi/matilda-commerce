@@ -41,7 +41,10 @@ test('a person with no permissions still gets the ungated items', () => {
 });
 
 test('the real catalog only references permissions that exist as view keys', () => {
+  // Refunds have no view key: the list is open to anyone who may request refunds.
   for (const item of NAV.flatMap((g) => g.items)) {
-    if (item.permission) assert.match(item.permission, /^[a-z]+\.(view|manage)$/);
+    if (item.permission) {
+      assert.match(item.permission, /^([a-z]+\.(view|manage)|refunds\.create)$/);
+    }
   }
 });

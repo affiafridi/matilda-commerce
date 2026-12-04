@@ -28,7 +28,12 @@ export type NavIcon =
   | 'setup'
   | 'orders'
   | 'promotions'
-  | 'payments';
+  | 'payments'
+  | 'production'
+  | 'deliveries'
+  | 'refunds'
+  | 'messages'
+  | 'documents';
 
 export interface NavItem {
   id: string;
@@ -239,6 +244,46 @@ export const NAV: readonly NavGroup[] = [
         href: '/orders',
         icon: 'orders',
         permission: 'orders.view',
+        built: true,
+      },
+      {
+        id: 'production',
+        label: 'Production',
+        href: '/production',
+        icon: 'production',
+        permission: 'production.view',
+        built: true,
+      },
+      {
+        id: 'deliveries',
+        label: 'Deliveries',
+        href: '/deliveries',
+        icon: 'deliveries',
+        permission: 'delivery.view',
+        built: true,
+      },
+      {
+        id: 'refunds',
+        label: 'Refunds',
+        href: '/refunds',
+        icon: 'refunds',
+        permission: 'refunds.create',
+        built: true,
+      },
+      {
+        id: 'documents',
+        label: 'Documents',
+        href: '/documents',
+        icon: 'documents',
+        permission: 'documents.view',
+        built: true,
+      },
+      {
+        id: 'messages',
+        label: 'Messages',
+        href: '/messages',
+        icon: 'messages',
+        permission: 'notifications.view',
         built: true,
       },
       {

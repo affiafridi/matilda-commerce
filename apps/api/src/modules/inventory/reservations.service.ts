@@ -338,6 +338,84 @@ export class ReservationsService {
     return released;
   }
 
+  /**
+   * Undoes an order's hold or sale when the order is cancelled (Phase 6 step 6.5, D6-06): a hold
+   * still waiting for payment is released; a confirmed sale gives its slot place back and, when
+   * `restock` is true (production has not started), returns the sold units to the shelf through a
+   * RETURN movement. Units are returned once: what was sold minus what was already returned for
+   * this order. A committed reservation is final (the database refuses to change it), so the
+   * slot place is given back by this call alone: the caller runs it once per cancellation.
+   */
+  reverseSale(
+    brandId: string,
+    checkoutRef: string,
+    orderRef: string,
+    options: { restock: boolean; actorStaffId: string },
+    now = new Date(),
+  ) {
+    return this.scoped(brandId, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${checkoutRef}))`;
+      const released = await this.close(tx, checkoutRef, 'RELEASED', now, false);
+      let returned = 0;
+      const sold = await tx.stockReservation.findMany({
+        where: { checkoutRef, status: 'COMMITTED' },
+        include: { lines: true },
+      });
+      for (const r of sold) {
+        if (!options.restock) continue;
+        for (const line of [...r.lines].sort((a, b) =>
+          a.stockLevelId.localeCompare(b.stockLevelId),
+        )) {
+          const history = await tx.stockMovement.findMany({
+            where: {
+              stockLevelId: line.stockLevelId,
+              referenceType: 'order',
+              referenceId: orderRef,
+              type: { in: ['SALE', 'RETURN'] },
+            },
+            select: { type: true, quantity: true },
+          });
+          const back = history.reduce(
+            (sum, m) => sum + (m.type === 'SALE' ? m.quantity : -m.quantity),
+            0,
+          );
+          if (back <= 0) continue;
+          const locked = await tx.$queryRaw<{ on_hand: number; reserved: number }[]>`
+            SELECT on_hand, reserved FROM stock_level WHERE id = ${line.stockLevelId}::uuid FOR UPDATE`;
+          const row = locked[0];
+          if (!row) continue;
+          const level = await tx.stockLevel.update({
+            where: { id: line.stockLevelId },
+            data: { onHand: row.on_hand + back },
+          });
+          await tx.stockMovement.create({
+            data: {
+              brandId,
+              stockLevelId: line.stockLevelId,
+              type: 'RETURN',
+              quantity: back,
+              onHandAfter: level.onHand,
+              reservedAfter: level.reserved,
+              reason: 'Order cancelled',
+              referenceType: 'order',
+              referenceId: orderRef,
+              actorStaffId: options.actorStaffId,
+            },
+          });
+          returned += back;
+        }
+      }
+      const slots = await tx.slotReservation.findMany({
+        where: { checkoutRef, status: 'COMMITTED' },
+      });
+      for (const r of slots) {
+        await tx.$executeRaw`UPDATE slot_day SET booked = GREATEST(booked - ${r.units}, 0)
+                              WHERE slot_id = ${r.slotId}::uuid AND delivery_date = ${r.deliveryDate.toISOString().slice(0, 10)}::date`;
+      }
+      return { checkoutRef, released: released + slots.length, returnedUnits: returned };
+    });
+  }
+
   /** Frees everything a checkout holds (cancelled or failed payment). Safe to repeat. */
   release(brandId: string, checkoutRef: string, now = new Date()) {
     return this.scoped(brandId, async (tx) => {

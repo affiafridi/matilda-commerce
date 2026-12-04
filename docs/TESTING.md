@@ -101,3 +101,7 @@ Code + tests + docs updated + `PROGRESS.md`/`CHANGELOG.md` + security and isolat
 ## Order management schema tests (Phase 6 step 6.2)
 
 `apps/api/src/modules/orders/order-management-schema.int-spec.ts` (57 tests): machine parity with `@matilda/validation`, enum parity, row-level security matrix over all 13 new tables, append-only and no-delete rules, the amendment path through the order freeze, production and delivery rules, refund cap and approvals, gap-free document numbering (rollback and concurrency), and notification outbox idempotency and immutability. Run alone, never in parallel with other database tests.
+
+## Order management hardening tests (Phase 6 step 6.13)
+
+`order-management-hardening.int-spec.ts` (8 tests): every write action (note, hold, rider, cancel) against an order at another branch answers 404, against another brand 403, and a viewer can read but not write; the delivery board stays inside the actor scope; and concurrent actions on one order (two cancels, two branch assignments, two rider assignments, cancel against delivery) end with exactly one winner. Refund approval and processing races are in `refunds.int-spec.ts`. Admin: `apps/admin/e2e/order-management.e2e.ts` (menu, brand prompt, message wording preview, order filters, no menu for a Catalog Manager). The E2E API runs the compiled build: run `pnpm build` in `apps/api` before the E2E suite after any API change.

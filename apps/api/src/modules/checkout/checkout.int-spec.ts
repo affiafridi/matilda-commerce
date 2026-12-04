@@ -24,17 +24,26 @@ import { OnlinePaymentsService } from '../payments/online-payments.service';
 import { PaymentSweepsService } from '../payments/payment-sweeps.service';
 import { type PaymentProviderPort, PaymentProviders } from '../payments/payment-provider';
 import { PaymentsService } from '../payments/payments.service';
+import {
+  amendOrderSchema,
+  cancelOrderSchema,
+  manualOrderSchema,
+  repriceOrderSchema,
+} from '@matilda/validation';
+import { OrderManagementService } from '../orders/order-management.service';
 import { CheckoutService } from './checkout.service';
+import { ManualOrdersService } from './manual-orders.service';
+import { OrderRepricingService } from './order-repricing.service';
 
 /**
  * Checkout start, order placement and payments (Phase 5 steps 5.7 to 5.12) against a real database: the cart is priced, the delivery slot
  * is validated by the availability service, and stock and the slot are held at the slot's branch.
- * Time is fixed: Tuesday 2026-12-01 10:00 in Dubai.
+ * Time is fixed: Tuesday 2031-12-02 10:00 in Dubai (far ahead, so database clocks never overtake it).
  */
 
 const platform = { brandIds: [], platform: true } as const;
-const NOW = new Date('2026-12-01T06:00:00Z');
-const WED = '2026-12-02';
+const NOW = new Date('2031-12-02T06:00:00Z');
+const WED = '2031-12-03';
 const at = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00Z`);
 
 describe('checkout start (database)', () => {
@@ -50,6 +59,9 @@ describe('checkout start (database)', () => {
   let sweeps: PaymentSweepsService;
   let providers: PaymentProviders;
   let ordersService: OrdersService;
+  let manual: ManualOrdersService;
+  let management: OrderManagementService;
+  let repricing: OrderRepricingService;
   let brandId = '';
   let marketId = '';
   let zoneId = '';
@@ -130,6 +142,9 @@ describe('checkout start (database)', () => {
     sweeps = app.get(PaymentSweepsService);
     providers = app.get(PaymentProviders);
     ordersService = app.get(OrdersService);
+    manual = app.get(ManualOrdersService);
+    management = app.get(OrderManagementService);
+    repricing = app.get(OrderRepricingService);
   });
 
   afterAll(async () => {
@@ -322,7 +337,7 @@ describe('checkout start (database)', () => {
         checkout.start(
           tenant,
           who,
-          body({ delivery: { date: '2026-12-03', slotId: slotRoomy } }),
+          body({ delivery: { date: '2031-12-04', slotId: slotRoomy } }),
           NOW,
         ),
       ),
@@ -1109,6 +1124,13 @@ describe('checkout start (database)', () => {
     await scoped((tx) =>
       tx.cart.update({ where: { id: all[0]?.id as string }, data: { lastActivityAt: old } }),
     );
+    // The other carts were active "now" on the test's fixed clock.
+    await scoped((tx) =>
+      tx.cart.updateMany({
+        where: { brandId, id: { not: all[0]?.id as string } },
+        data: { lastActivityAt: NOW },
+      }),
+    );
     expect(await carts.markAbandoned(new Date(NOW.getTime() - 24 * 60 * 60_000), NOW)).toBe(1);
     const rows = await scoped((tx) =>
       tx.cart.findMany({ where: { brandId }, orderBy: { createdAt: 'asc' } }),
@@ -1124,6 +1146,19 @@ describe('checkout start (database)', () => {
   });
 
   // --------------------------------------------------------------- staff order views (5.12)
+
+  it('plans the production task as soon as cash on delivery confirms the order', async () => {
+    const { orderId } = await placed();
+    await saveConfig();
+    expect(await scoped((tx) => tx.productionTask.count({ where: { orderId } }))).toBe(0);
+    const second = await placed();
+    await payments.payByCod(tenant, second.who, second.orderId, NOW);
+    const tasks = await scoped((tx) =>
+      tx.productionTask.findMany({ where: { orderId: second.orderId } }),
+    );
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ status: 'QUEUED' });
+  });
 
   it('lists and shows orders read-only, filtered, for staff of the brand only', async () => {
     const first = await placed();
@@ -1181,6 +1216,386 @@ describe('checkout start (database)', () => {
       'FORBIDDEN',
     );
     expect(await code(ordersService.get(viewer, brandId, methodNext))).toBe('ORDER_NOT_FOUND');
+  });
+
+  // ------------------------------------------------------------ manual orders (Phase 6 step 6.4)
+
+  describe('manual orders', () => {
+    const manualBody = (over: Record<string, unknown> = {}) =>
+      manualOrderSchema.parse({
+        marketId,
+        source: 'PHONE',
+        contact: { name: 'Sara Test', email: 'sara@example.test', phone: '+971500000000' },
+        recipient: { name: 'Lina Test', phone: '+971500000001' },
+        address: { areaId: areaOk, line1: 'Villa 1, Test Street' },
+        delivery: { date: WED, slotId: slotRoomy },
+        lines: [{ productId: product, quantity: 1, options: [], addOns: [], bundleChoices: [] }],
+        idempotencyKey: keyOf('man'),
+        ...over,
+      });
+    const clerk = () => staff('orders.create', 'orders.view');
+    const manager = () => staff('orders.create', 'orders.view', 'orders.override_price');
+    const plain = (value: unknown) =>
+      JSON.stringify(value, (_k, v: unknown) => (typeof v === 'bigint' ? Number(v) : v));
+
+    it('creates an order like a website order, with its source and who made it, and payment confirms the hold', async () => {
+      const actor = clerk();
+      const res = await manual.create(actor, brandId, manualBody(), NOW);
+      expect(res.replayed).toBe(false);
+      expect(res.order).toMatchObject({
+        status: 'PENDING_PAYMENT',
+        paymentStatus: 'UNPAID',
+        source: 'PHONE',
+      });
+      expect(res.order.totals).toMatchObject({ subtotalMinor: 20000, totalMinor: 21500 });
+      const order = await scoped((tx) =>
+        tx.customerOrder.findFirstOrThrow({
+          where: { brandId },
+          include: { lines: true, history: true },
+        }),
+      );
+      expect(order).toMatchObject({
+        source: 'PHONE',
+        createdByStaffId: actor.staffId,
+        branchId: kitchen,
+        zoneId,
+        deliveryFeeMinor: 1500,
+        customerId: null,
+        guestEmail: 'sara@example.test',
+      });
+      expect(order.lines[0]).toMatchObject({ unitMinor: 20000, totalMinor: 20000 });
+      expect((await stockRow()).reserved).toBe(1);
+      expect(await booked(slotRoomy)).toBe(1);
+      const audit = await scoped((tx) =>
+        tx.auditLog.findMany({ where: { action: 'order.create_manual', targetId: order.id } }),
+      );
+      expect(audit).toHaveLength(1);
+
+      // Paying the order confirms the hold, as for any other order.
+      await saveConfig({ provider: 'MANUAL', codZoneIds: [] });
+      const done = await payments.recordManual(
+        finance(),
+        brandId,
+        order.id,
+        {
+          amountMinor: 21500,
+          method: 'BANK_TRANSFER' as const,
+          reference: 'TRX-man',
+          idempotencyKey: keyOf('manpay'),
+        },
+        NOW,
+      );
+      expect(done.order).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+      expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+    });
+
+    it('returns the same order for the same key', async () => {
+      const first = await manual.create(clerk(), brandId, manualBody(), NOW);
+      const again = await manual.create(clerk(), brandId, manualBody(), NOW);
+      expect(again.replayed).toBe(true);
+      expect(again.order.id).toBe(first.order.id);
+      expect(await orders()).toHaveLength(1);
+      expect((await stockRow()).reserved).toBe(1);
+    });
+
+    it('needs orders.create, and orders.override_price for any override', async () => {
+      expect(await code(manual.create(staff('orders.view'), brandId, manualBody(), NOW))).toBe(
+        'FORBIDDEN',
+      );
+      const overrides = { deliveryFeeMinor: 0, reason: 'Regular customer, fee waived' };
+      expect(await code(manual.create(clerk(), brandId, manualBody({ overrides }), NOW))).toBe(
+        'FORBIDDEN',
+      );
+      // A grant limited to another branch does not reach this slot's branch.
+      const elsewhere = clerk();
+      elsewhere.grants = [
+        {
+          ...(elsewhere.grants[0] as (typeof elsewhere.grants)[0]),
+          scope: { brandId, branchId: '00000000-0000-7000-8000-0000000000aa' },
+        },
+      ];
+      expect(await code(manual.create(elsewhere, brandId, manualBody(), NOW))).toBe('FORBIDDEN');
+      expect(await orders()).toHaveLength(0);
+      expect((await stockRow()).reserved).toBe(0);
+    });
+
+    it('applies the overrides through the engine, with a note and an audit row', async () => {
+      const res = await manual.create(
+        manager(),
+        brandId,
+        manualBody({
+          overrides: {
+            deliveryFeeMinor: 0,
+            extraDiscountMinor: 5000,
+            reason: 'Loyal customer, agreed by phone',
+          },
+        }),
+        NOW,
+      );
+      expect(res.order.totals).toMatchObject({
+        subtotalMinor: 20000,
+        discountMinor: 5000,
+        deliveryFeeMinor: 0,
+        totalMinor: 15000,
+      });
+      const order = await scoped((tx) =>
+        tx.customerOrder.findFirstOrThrow({
+          where: { brandId },
+          include: { lines: true, orderNotes: true },
+        }),
+      );
+      expect(order.lines[0]).toMatchObject({
+        unitMinor: 20000,
+        discountMinor: 5000,
+        totalMinor: 15000,
+      });
+      expect(order.lines.reduce((a, l) => a + l.taxMinor, 0)).toBe(order.taxMinor);
+      expect(order.orderNotes.map((n) => n.body)).toEqual([
+        'Price override: Loyal customer, agreed by phone',
+      ]);
+      const audit = await scoped((tx) =>
+        tx.auditLog.findMany({ where: { action: 'order.create_manual' } }),
+      );
+      expect(plain(audit)).toContain('Loyal customer');
+    });
+
+    it('refuses an override that makes no sense, and a missing reason', async () => {
+      expect(
+        manualOrderSchema.safeParse({ ...manualBody(), overrides: { deliveryFeeMinor: 0 } })
+          .success,
+      ).toBe(false);
+      expect(
+        manualOrderSchema.safeParse({ ...manualBody(), overrides: { reason: 'Because I can' } })
+          .success,
+      ).toBe(false);
+      const tooBig = manualBody({
+        overrides: { extraDiscountMinor: 20001, reason: 'Too generous' },
+      });
+      expect(await code(manual.create(manager(), brandId, tooBig, NOW))).toBe('OVERRIDE_TOO_LARGE');
+      expect(await orders()).toHaveLength(0);
+    });
+
+    it('enforces availability, stock and the slot like the website, leaving nothing behind', async () => {
+      const actor = manager();
+      const outside = manualBody({ address: { areaId: areaOut, line1: 'x' } });
+      expect(await code(manual.create(actor, brandId, outside, NOW))).toBe('DELIVERY_UNAVAILABLE');
+      const tooMany = manualBody({
+        lines: [{ productId: product, quantity: 6, options: [], addOns: [], bundleChoices: [] }],
+      });
+      expect(await code(manual.create(actor, brandId, tooMany, NOW))).toBe('DELIVERY_UNAVAILABLE');
+      const stranger = manualBody({ customerId: '00000000-0000-7000-8000-0000000000bb' });
+      expect(await code(manual.create(actor, brandId, stranger, NOW))).toBe('CUSTOMER_NOT_FOUND');
+      // The tight slot has one place: the second order for it is refused and holds nothing.
+      const tight = { date: WED, slotId: slotTight };
+      await manual.create(
+        actor,
+        brandId,
+        manualBody({ delivery: tight, idempotencyKey: keyOf('t1') }),
+        NOW,
+      );
+      const second = manualBody({ delivery: tight, idempotencyKey: keyOf('t2') });
+      expect(await code(manual.create(actor, brandId, second, NOW))).toBe('SLOT_UNAVAILABLE');
+      expect(await orders()).toHaveLength(1);
+      expect((await stockRow()).reserved).toBe(1);
+    });
+  });
+
+  // ------------------------------------------------------ cancel and amend (Phase 6 step 6.5)
+
+  describe('cancel and amend', () => {
+    const create = (key: string) =>
+      manual.create(
+        staff('orders.create'),
+        brandId,
+        manualOrderSchema.parse({
+          marketId,
+          source: 'WHATSAPP',
+          contact: { name: 'Sara Test', email: 'sara@example.test', phone: '+971500000000' },
+          recipient: { name: 'Lina Test', phone: '+971500000001' },
+          address: { areaId: areaOk, line1: 'Villa 1, Test Street' },
+          delivery: { date: WED, slotId: slotRoomy },
+          lines: [{ productId: product, quantity: 1, options: [], addOns: [], bundleChoices: [] }],
+          idempotencyKey: keyOf(key),
+        }),
+        NOW,
+      );
+    const boss = () => staff('orders.view', 'orders.edit', 'orders.cancel');
+    const pay = async (orderId: string, key: string) => {
+      await saveConfig({ provider: 'MANUAL', codZoneIds: [] });
+      return payments.recordManual(
+        finance(),
+        brandId,
+        orderId,
+        {
+          amountMinor: 21500,
+          method: 'BANK_TRANSFER' as const,
+          reference: `TRX-${key}`,
+          idempotencyKey: keyOf(key),
+        },
+        NOW,
+      );
+    };
+    const row = (id: string) =>
+      scoped((tx) => tx.customerOrder.findUniqueOrThrow({ where: { id } }));
+
+    it('cancels an unpaid order: the hold, the slot place and the reason', async () => {
+      const { order } = await create('c1');
+      expect((await stockRow()).reserved).toBe(1);
+      const actor = boss();
+      const done = await management.cancel(actor, brandId, order.id, {
+        reason: 'Customer changed their mind',
+      });
+      expect(done).toMatchObject({ status: 'CANCELLED', refundDueMinor: 0, stockReleased: true });
+      expect(await row(order.id)).toMatchObject({
+        status: 'CANCELLED',
+        cancelReason: 'Customer changed their mind',
+        cancelledByStaffId: actor.staffId,
+      });
+      expect(await stockRow()).toMatchObject({ onHand: 5, reserved: 0 });
+      expect(await booked(slotRoomy)).toBe(0);
+      const history = await scoped((tx) =>
+        tx.orderStatusHistory.findFirstOrThrow({
+          where: { orderId: order.id, toStatus: 'CANCELLED' },
+        }),
+      );
+      expect(history).toMatchObject({
+        reason: 'Customer changed their mind',
+        actorStaffId: actor.staffId,
+      });
+      expect(
+        await code(management.cancel(actor, brandId, order.id, { reason: 'Cancel it again' })),
+      ).toBe('ORDER_STATE_CONFLICT');
+    });
+
+    it('returns the stock of a paid order and says how much is owed, once', async () => {
+      const { order } = await create('c2');
+      await pay(order.id, 'c2pay');
+      expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+      const done = await management.cancel(boss(), brandId, order.id, {
+        reason: 'Recipient not available',
+      });
+      expect(done).toMatchObject({ refundDueMinor: 21500, stockReturned: true });
+      expect(await stockRow()).toMatchObject({ onHand: 5, reserved: 0 });
+      expect(await booked(slotRoomy)).toBe(0);
+      const movements = await scoped((tx) =>
+        tx.stockMovement.findMany({ where: { referenceId: order.id } }),
+      );
+      expect(movements.map((m) => m.type).sort()).toEqual(['RETURN', 'SALE']);
+      // The units already returned are not returned a second time.
+      await reservations.reverseSale(
+        brandId,
+        `cart:${(await scoped((tx) => tx.cart.findFirstOrThrow({ where: { brandId, convertedOrderId: order.id } }))).id}`,
+        order.id,
+        { restock: true, actorStaffId: boss().staffId },
+      );
+      expect(await stockRow()).toMatchObject({ onHand: 5, reserved: 0 });
+    });
+
+    it('does not put stock back once production has started, and records that', async () => {
+      const { order } = await create('c3');
+      await pay(order.id, 'c3pay');
+      await scoped(
+        (tx) =>
+          tx.$executeRaw`UPDATE customer_order SET production_started_at = now() WHERE id = ${order.id}::uuid`,
+      );
+      const done = await management.cancel(boss(), brandId, order.id, {
+        reason: 'Customer cancelled after preparation began',
+      });
+      expect(done).toMatchObject({ stockReturned: false, refundDueMinor: 21500 });
+      expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+      expect(await booked(slotRoomy)).toBe(0);
+      const audit = await scoped((tx) =>
+        tx.auditLog.findFirstOrThrow({ where: { action: 'order.cancel', targetId: order.id } }),
+      );
+      expect(JSON.stringify(audit.after)).toContain('"afterProduction":true');
+    });
+
+    it('needs orders.cancel and a reason', async () => {
+      const { order } = await create('c4');
+      expect(
+        await code(
+          management.cancel(staff('orders.view', 'orders.edit'), brandId, order.id, {
+            reason: 'No permission here',
+          }),
+        ),
+      ).toBe('FORBIDDEN');
+      expect(cancelOrderSchema.safeParse({ reason: ' ' }).success).toBe(false);
+      expect((await row(order.id)).status).toBe('PENDING_PAYMENT');
+    });
+
+    it('amends details as a new revision with the same totals, and keeps the old lines', async () => {
+      const { order } = await create('a1');
+      await pay(order.id, 'a1pay');
+      const actor = boss();
+      const done = await management.amend(actor, brandId, order.id, {
+        reason: 'Customer corrected the recipient',
+        recipient: { name: 'Layla Test', phone: '+971500000077' },
+        address: { line1: 'Villa 9, Other Street' },
+        instructions: 'Ring twice',
+      });
+      expect(done).toMatchObject({ revision: 2 });
+      expect(done.fields.sort()).toEqual([
+        'deliveryAddress',
+        'instructions',
+        'recipientName',
+        'recipientPhone',
+      ]);
+      const after = await scoped((tx) =>
+        tx.customerOrder.findUniqueOrThrow({
+          where: { id: order.id },
+          include: { lines: { orderBy: [{ revision: 'asc' }, { position: 'asc' }] } },
+        }),
+      );
+      expect(after).toMatchObject({
+        currentRevision: 2,
+        recipientName: 'Layla Test',
+        instructions: 'Ring twice',
+        totalMinor: 21500,
+        status: 'CONFIRMED',
+      });
+      expect(after.deliveryAddress).toMatchObject({
+        areaId: areaOk,
+        line1: 'Villa 9, Other Street',
+      });
+      expect(after.lines.map((l) => [l.revision, l.unitMinor])).toEqual([
+        [1, 20000],
+        [2, 20000],
+      ]);
+      // The detail shows only the current revision's lines.
+      const detail = await ordersService.get(boss(), brandId, order.id);
+      expect(detail.lines).toHaveLength(1);
+      const audit = await scoped((tx) =>
+        tx.auditLog.findFirstOrThrow({ where: { action: 'order.amend', targetId: order.id } }),
+      );
+      expect(JSON.stringify(audit.after)).not.toContain('971500000077');
+    });
+
+    it('refuses to amend once production started, after cancellation, or without a change', async () => {
+      const { order } = await create('a2');
+      const actor = boss();
+      expect(amendOrderSchema.safeParse({ reason: 'No change at all' }).success).toBe(false);
+      await scoped(
+        (tx) =>
+          tx.$executeRaw`UPDATE customer_order SET production_started_at = now() WHERE id = ${order.id}::uuid`,
+      );
+      expect(
+        await code(
+          management.amend(actor, brandId, order.id, {
+            reason: 'Too late for this',
+            instructions: 'x',
+          }),
+        ),
+      ).toBe('ORDER_STATE_CONFLICT');
+      await management.cancel(actor, brandId, order.id, { reason: 'Customer cancelled' });
+      expect(
+        await code(
+          management.amend(actor, brandId, order.id, {
+            reason: 'Cancelled already',
+            instructions: 'x',
+          }),
+        ),
+      ).toBe('ORDER_STATE_CONFLICT');
+    });
   });
 
   // ------------------------------------------------------------------ hardening (step 5.13)
@@ -1256,6 +1671,141 @@ describe('checkout start (database)', () => {
     expect(done.filter((o) => o === 'PAID')).toHaveLength(1);
     expect((await orderRow(orderId)).payment?.paidMinor).toBe(total);
     expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+  });
+
+  // ------------------------------------------------- repricing amendments (Phase 6 step 6.5)
+
+  describe('repricing an order that is waiting for payment', () => {
+    const create = (key: string) =>
+      manual.create(
+        staff('orders.create'),
+        brandId,
+        manualOrderSchema.parse({
+          marketId,
+          source: 'WHATSAPP',
+          contact: { name: 'Sara Test', email: 'sara@example.test', phone: '+971500000000' },
+          recipient: { name: 'Lina Test', phone: '+971500000001' },
+          address: { areaId: areaOk, line1: 'Villa 1, Test Street' },
+          delivery: { date: WED, slotId: slotRoomy },
+          lines: [{ productId: product, quantity: 1, options: [], addOns: [], bundleChoices: [] }],
+          idempotencyKey: keyOf(key),
+        }),
+        NOW,
+      );
+    const editor = () => staff('orders.view', 'orders.edit');
+    const change = (quantity: number, over: Record<string, unknown> = {}) =>
+      repriceOrderSchema.parse({
+        reason: 'Customer wants more',
+        lines: [{ productId: product, quantity, options: [], addOns: [], bundleChoices: [] }],
+        ...over,
+      });
+    const row = (id: string) =>
+      scoped((tx) => tx.customerOrder.findUniqueOrThrow({ where: { id } }));
+
+    it('prices the new lines again, moves the hold and records the revision', async () => {
+      const { order } = await create('rp1');
+      const actor = editor();
+      const done = await repricing.reprice(actor, brandId, order.id, change(2), NOW);
+      expect(done).toMatchObject({
+        revision: 2,
+        previousTotalMinor: 21500,
+        priceEffectMinor: 20000,
+        totals: { subtotalMinor: 40000, totalMinor: 41500 },
+      });
+      expect(await row(order.id)).toMatchObject({
+        currentRevision: 2,
+        subtotalMinor: 40000,
+        totalMinor: 41500,
+        status: 'PENDING_PAYMENT',
+      });
+      const lines = await scoped((tx) =>
+        tx.orderLine.findMany({ where: { orderId: order.id }, orderBy: { revision: 'asc' } }),
+      );
+      expect(lines.map((l) => [l.revision, l.quantity])).toEqual([
+        [1, 1],
+        [2, 2],
+      ]);
+      expect((await stockRow()).reserved).toBe(2);
+      expect(await booked(slotRoomy)).toBe(1);
+      const revision = await scoped((tx) =>
+        tx.orderRevision.findFirstOrThrow({ where: { orderId: order.id, revision: 2 } }),
+      );
+      expect(revision).toMatchObject({
+        reason: 'Customer wants more',
+        priceEffectMinor: 20000,
+        staffId: actor.staffId,
+      });
+      const audit = await scoped((tx) =>
+        tx.auditLog.findMany({ where: { action: 'order.reprice', targetId: order.id } }),
+      );
+      expect(audit).toHaveLength(1);
+    });
+
+    it('moves the delivery slot together with the hold', async () => {
+      const { order } = await create('rp2');
+      await repricing.reprice(
+        editor(),
+        brandId,
+        order.id,
+        change(1, { delivery: { date: WED, slotId: slotTight } }),
+        NOW,
+      );
+      expect(await row(order.id)).toMatchObject({ slotId: slotTight, currentRevision: 2 });
+      expect(await booked(slotRoomy)).toBe(0);
+      expect(await booked(slotTight)).toBe(1);
+      expect((await stockRow()).reserved).toBe(1);
+    });
+
+    it('keeps the old order and hold when the new lines cannot be supplied', async () => {
+      const { order } = await create('rp3');
+      expect(await code(repricing.reprice(editor(), brandId, order.id, change(50), NOW))).not.toBe(
+        'OK',
+      );
+      expect(await row(order.id)).toMatchObject({ currentRevision: 1, totalMinor: 21500 });
+      expect((await stockRow()).reserved).toBe(1);
+      expect(await booked(slotRoomy)).toBe(1);
+    });
+
+    it('refuses an order that already has a payment, and leaves everything as it was', async () => {
+      const { order } = await create('rp4');
+      await saveConfig({ provider: 'MANUAL', codZoneIds: [] });
+      await payments.recordManual(
+        finance(),
+        brandId,
+        order.id,
+        {
+          amountMinor: 21500,
+          method: 'BANK_TRANSFER' as const,
+          reference: 'TRX-rp4',
+          idempotencyKey: keyOf('rp4pay'),
+        },
+        NOW,
+      );
+      expect(await code(repricing.reprice(editor(), brandId, order.id, change(2), NOW))).toBe(
+        'ORDER_STATE_CONFLICT',
+      );
+      expect(await row(order.id)).toMatchObject({ currentRevision: 1, totalMinor: 21500 });
+      expect(await stockRow()).toMatchObject({ onHand: 4, reserved: 0 });
+    });
+
+    it('checks permission and scope', async () => {
+      const { order } = await create('rp5');
+      expect(
+        await code(repricing.reprice(staff('orders.view'), brandId, order.id, change(2), NOW)),
+      ).toBe('FORBIDDEN');
+      const elsewhere = editor();
+      elsewhere.grants = [
+        {
+          ...(elsewhere.grants[0] as (typeof elsewhere.grants)[0]),
+          scope: { brandId: methodNext },
+        },
+      ];
+      expect(await code(repricing.reprice(elsewhere, brandId, order.id, change(2), NOW))).toBe(
+        'FORBIDDEN',
+      );
+      expect(await row(order.id)).toMatchObject({ currentRevision: 1 });
+      expect((await stockRow()).reserved).toBe(1);
+    });
   });
 
   describe('over HTTP', () => {

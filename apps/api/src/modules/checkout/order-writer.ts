@@ -1,5 +1,5 @@
 import type { PlaceOrderInput } from '@matilda/validation';
-import type { DeliveryMethodKind } from '../../generated/prisma/client';
+import type { DeliveryMethodKind, OrderSource } from '../../generated/prisma/client';
 import { ApiException } from '../../common/errors/api-exception';
 import type { Tx } from '../admin/brand-access';
 import type { Quote } from '../pricing/quote.service';
@@ -18,6 +18,9 @@ export interface OrderFacts {
   slotStart: Date;
   slotEnd: Date;
   couponCode: string | null;
+  /** Where the order came from; the website unless staff created it (D6-02). */
+  source?: OrderSource;
+  createdByStaffId?: string | null;
 }
 
 /** Order numbers: a short brand prefix and a counter that only ever goes up (D5-04). */
@@ -91,7 +94,7 @@ async function claimUsage(tx: Tx, quote: Quote, customerId: string | null): Prom
 export async function writeOrder(
   tx: Tx,
   quote: Quote,
-  input: PlaceOrderInput,
+  input: Omit<PlaceOrderInput, 'expectedTotalMinor'>,
   facts: OrderFacts,
 ): Promise<{ id: string; number: string; placedAt: Date }> {
   await claimUsage(tx, quote, facts.customerId);
@@ -135,6 +138,8 @@ export async function writeOrder(
       instructions: input.instructions ?? null,
       idempotencyKey: input.idempotencyKey,
       couponCode: facts.couponCode,
+      source: facts.source ?? 'WEBSITE',
+      createdByStaffId: facts.createdByStaffId ?? null,
     },
     select: { id: true, number: true, placedAt: true },
   });

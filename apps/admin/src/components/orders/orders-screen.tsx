@@ -3,39 +3,108 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { DataTable, PageHeader, Pager, SearchBox, SelectField, Toolbar } from '@/components/ui/kit';
-import { errorMessage } from '@/lib/auth';
-import { ORDER_STATUSES, PAYMENT_STATUSES, type OrderRow, money, words } from '@/lib/commerce';
+import {
+  DataTable,
+  PageHeader,
+  Pager,
+  SearchBox,
+  SelectField,
+  StatusTag,
+  Toolbar,
+} from '@/components/ui/kit';
+import { TextField } from '@/components/ui/primitives';
+import { errorMessage, useCan } from '@/lib/auth';
+import {
+  FULFILLMENT_STATUSES,
+  ORDER_SOURCES,
+  ORDER_STATUSES,
+  PAYMENT_STATUSES,
+  type OrderRow,
+  money,
+  words,
+} from '@/lib/commerce';
 import { formatDateTime } from '@/lib/forms';
-import { NeedsBrand, useBrandApi } from '@/lib/ops';
+import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 
 const PAGE_SIZE = 25;
 
-/** Orders of the brand, newest first. Read-only: order management is Phase 6 (D5-18). */
+const STATUS_TONE: Record<string, string> = {
+  CANCELLED: 'DEACTIVATED',
+  COMPLETED: 'ACTIVE',
+  CONFIRMED: 'ACTIVE',
+  ON_HOLD: 'DRAFT',
+  PENDING_PAYMENT: 'DRAFT',
+};
+const tone = (status: string) => STATUS_TONE[status] ?? 'INACTIVE';
+
+/** Orders of the brand within the signed-in person's scope, newest first, with the filters dispatch uses. */
 export function OrdersScreen() {
   const { brandId, ready, api } = useBrandApi('orders');
-  const [status, setStatus] = useState('');
-  const [paymentStatus, setPaymentStatus] = useState('');
-  const [q, setQ] = useState('');
+  const { branches, branchName } = useBrandPlaces();
+  const canCreate = useCan('orders.create');
+  const [filters, setFilters] = useState({
+    status: '',
+    paymentStatus: '',
+    fulfillmentStatus: '',
+    source: '',
+    branchId: '',
+    deliveryFrom: '',
+    deliveryTo: '',
+    q: '',
+  });
   const [page, setPage] = useState(1);
+  const set = (patch: Partial<typeof filters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setPage(1);
+  };
 
   const list = useQuery({
-    queryKey: ['orders', brandId, status, paymentStatus, q, page],
+    queryKey: ['orders', brandId, filters, page],
     enabled: !!brandId,
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
-      if (status) params.set('status', status);
-      if (paymentStatus) params.set('paymentStatus', paymentStatus);
-      if (q) params.set('q', q);
+      for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
       return api.get<{ items: OrderRow[]; total: number }>(`?${params}`);
     },
   });
+
+  const select = (
+    label: string,
+    key: keyof typeof filters,
+    options: ReadonlyArray<readonly [string, string]>,
+  ) => (
+    <SelectField
+      compact
+      label={label}
+      value={filters[key]}
+      onChange={(e) => set({ [key]: e.target.value })}
+    >
+      <option value="">All</option>
+      {options.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </SelectField>
+  );
+  const names = (values: readonly string[]) => values.map((v) => [v, words(v)] as const);
 
   return (
     <>
       <PageHeader
         title="Orders"
-        lede="Orders as checkout recorded them. Prices and details are frozen when an order is placed. Changing orders arrives with order management."
+        actions={
+          canCreate &&
+          brandId && (
+            <Link
+              href="/orders/new"
+              className="inline-flex h-9 items-center rounded-md border border-line-strong px-3 text-[13px] font-medium hover:bg-sunken"
+            >
+              New order
+            </Link>
+          )
+        }
+        lede="Every order you may see, with its payment, preparation and delivery. Open an order to hold, change, cancel, assign or refund it."
       />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Orders" />
@@ -45,43 +114,30 @@ export function OrdersScreen() {
             <SearchBox
               label="Search orders"
               placeholder="Number, name or email"
-              onSearch={(v) => {
-                setQ(v);
-                setPage(1);
-              }}
+              onSearch={(v) => set({ q: v })}
             />
-            <SelectField
-              compact
-              label="Order status"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              {ORDER_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {words(s)}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              compact
-              label="Payment status"
-              value={paymentStatus}
-              onChange={(e) => {
-                setPaymentStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              {PAYMENT_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {words(s)}
-                </option>
-              ))}
-            </SelectField>
+            {select('Order status', 'status', names(ORDER_STATUSES))}
+            {select('Payment status', 'paymentStatus', names(PAYMENT_STATUSES))}
+            {select('Delivery status', 'fulfillmentStatus', names(FULFILLMENT_STATUSES))}
+            {select('Source', 'source', names(ORDER_SOURCES))}
+            {branches.length > 1 &&
+              select(
+                'Branch',
+                'branchId',
+                branches.map((b) => [b.id, b.name] as const),
+              )}
+            <TextField
+              label="Delivery from"
+              type="date"
+              value={filters.deliveryFrom}
+              onChange={(e) => set({ deliveryFrom: e.target.value })}
+            />
+            <TextField
+              label="Delivery to"
+              type="date"
+              value={filters.deliveryTo}
+              onChange={(e) => set({ deliveryTo: e.target.value })}
+            />
           </Toolbar>
           <DataTable
             caption="Orders"
@@ -105,6 +161,7 @@ export function OrdersScreen() {
                 ),
               },
               { id: 'placed', header: 'Placed', cell: (o) => formatDateTime(o.placedAt) },
+              { id: 'source', header: 'Source', cell: (o) => words(o.source) },
               {
                 id: 'customer',
                 header: 'Customer',
@@ -115,8 +172,28 @@ export function OrdersScreen() {
                   </>
                 ),
               },
-              { id: 'delivery', header: 'Delivery', cell: (o) => o.deliveryDate ?? '—' },
-              { id: 'status', header: 'Status', cell: (o) => words(o.status) },
+              {
+                id: 'delivery',
+                header: 'Delivery',
+                cell: (o) => (
+                  <>
+                    {o.deliveryDate ?? '—'}
+                    <span className="block text-xs text-muted">
+                      {o.branchId ? branchName(o.branchId) : 'No branch yet'}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                id: 'status',
+                header: 'Status',
+                cell: (o) => <StatusTag value={tone(o.status)} label={words(o.status)} />,
+              },
+              {
+                id: 'fulfillment',
+                header: 'Delivery status',
+                cell: (o) => words(o.fulfillmentStatus),
+              },
               { id: 'payment', header: 'Payment', cell: (o) => words(o.paymentStatus) },
               {
                 id: 'total',

@@ -12,3 +12,5 @@ onlyBuiltDependencies:
 overrides:
   # Patched ReDoS fix (GHSA-7589-6fvf-x4pw); reached only through the Prisma CLI config loader.
   effect: 3.22.5
+  # Windows batch-file command injection (GHSA-ghv9-86vm-4v8m); reached through eslint and the Prisma CLI.
+  cross-spawn: 7.1.2

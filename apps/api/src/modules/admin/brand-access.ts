@@ -63,6 +63,24 @@ export class BrandScopedAccess {
     });
   }
 
+  /**
+   * For records below the brand whose scope the caller checks per row (orders of a branch): some
+   * grant of one of `permissions` must reach into the brand, then the brand-scoped transaction runs.
+   */
+  async runReaching<T>(
+    actor: AdminActor,
+    brandId: string,
+    permissions: readonly string[],
+    fn: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    this.assertReaches(actor, brandId, permissions);
+    return withScope(this.prisma.client, { brandIds: [brandId] }, async (tx) => {
+      const brand = await tx.brand.findFirst({ where: { id: brandId }, select: { id: true } });
+      if (!brand) throw notFound('Brand');
+      return fn(tx);
+    });
+  }
+
   /** Brand-scoped read for public routes (no staff actor): the brand id comes from the URL. */
   runPublic<T>(brandId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withScope(this.prisma.client, { brandIds: [brandId] }, fn);

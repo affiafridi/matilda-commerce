@@ -2,6 +2,11 @@
 
 import {
   Building2,
+  ChefHat,
+  FileText,
+  Mail,
+  PackageCheck,
+  Undo2,
   ChevronDown,
   ClipboardList,
   Boxes,
@@ -82,6 +87,11 @@ const ICONS: Record<NavIcon, ComponentType<{ size?: number; 'aria-hidden'?: bool
   calendar: CalendarDays,
   assignment: Route,
   setup: ClipboardCheck,
+  production: ChefHat,
+  deliveries: PackageCheck,
+  refunds: Undo2,
+  messages: Mail,
+  documents: FileText,
 };
 
 const COLLAPSE_KEY = 'matilda-admin-nav-collapsed';

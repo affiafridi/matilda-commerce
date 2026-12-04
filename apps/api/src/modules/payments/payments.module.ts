@@ -3,6 +3,9 @@ import { CartAccessGuard } from '../carts/cart-access.guard';
 import { CartsModule } from '../carts/carts.module';
 import { CustomerSessionService } from '../customer-auth/customer-session.service';
 import { InventoryModule } from '../inventory/inventory.module';
+import { DocumentsModule } from '../documents/documents.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ProductionModule } from '../production/production.module';
 import { CommerceSweepJob } from './commerce-sweep.job';
 import { OnlinePaymentsService } from './online-payments.service';
 import { PaymentSweepsService } from './payment-sweeps.service';
@@ -21,7 +24,7 @@ import { PaymentsService } from './payments.service';
  * step 5.10 by registering with `PaymentProviders`.
  */
 @Module({
-  imports: [CartsModule, InventoryModule],
+  imports: [CartsModule, InventoryModule, ProductionModule, NotificationsModule, DocumentsModule],
   controllers: [
     AdminPaymentConfigsController,
     AdminOrderPaymentsController,

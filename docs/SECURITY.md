@@ -42,7 +42,7 @@ Automated backups; dependency vulnerability monitoring (e.g., GitHub Dependabot/
 
 ## Phase 2 verification (2026-11-25)
 
-`pnpm audit --prod` clean; repository scan finds no committed secrets or default credentials; API and admin security headers checked; login is throttled (429 under load) and unauthenticated admin routes answer 401; Argon2id costs about 50 ms per hash. Open: admin Content-Security-Policy, per-instance throttling until Redis, moderate dev-tooling advisories in the Nest CLI. Details: [PROGRESS.md](PROGRESS.md).
+`pnpm audit --prod` clean (Phase 6: a critical `cross-spawn` advisory, reached only through dev tools, is fixed by a workspace override to 7.1.2; six moderate dev-tooling advisories remain); repository scan finds no committed secrets or default credentials; API and admin security headers checked; login is throttled (429 under load) and unauthenticated admin routes answer 401; Argon2id costs about 50 ms per hash. Open: admin Content-Security-Policy, per-instance throttling until Redis, moderate dev-tooling advisories in the Nest CLI. Details: [PROGRESS.md](PROGRESS.md).
 
 ## Threat priorities
 
