@@ -31,7 +31,7 @@ The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisi
 
 **Step 7.13 (hardening) is done.** Isolation tests across every Phase 7 staff route (signed out, other brand, no permission, borrowed IDs, market-limited staff) and public routes of a second brand; forged unsubscribe links. Found and fixed: a campaign name or subject could contain line breaks, which a future email provider could read as extra message headers. Dependency audit: nothing known in what runs in production; 8 moderate advisories remain in build and test tools.
 
-Known issue (from Phase 3): in a language without its own translation, a product, category or collection is listed with its English address, but the catalog's product page and filters only look up addresses of the response language, so that address answers "not found". It must be fixed before the storefront (Phase 8) is built.
+Fixed (2026-12-04), a Phase 3 bug: in a language without its own translation, a product, category, collection or tag was listed with its English address, but the product page and the list filters answered "not found" there. They now answer at the address the list shows. A translated item answers at its own address only.
 
 ## Phase 6 status (2026-12-04): COMPLETE, approved by the owner
 

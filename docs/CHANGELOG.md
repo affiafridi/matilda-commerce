@@ -2,6 +2,10 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-04 — Fix: addresses of untranslated catalog items
+
+- In a language without its own translation, products, categories, collections and tags now answer at the English address the lists show, instead of "not found".
+
 ## 2026-12-04 — Phase 7 steps 7.11 to 7.13: admin screens and hardening
 
 - Admin screens for content, search, tracking and campaigns; new TipTap rich text editor.

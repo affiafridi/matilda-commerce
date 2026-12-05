@@ -73,7 +73,9 @@ export class PublicCatalogController {
   }
 
   @Get('products/:slug')
-  @ApiOperation({ summary: 'One product by its slug in the response language' })
+  @ApiOperation({
+    summary: 'One product by the slug lists show it under (English if untranslated)',
+  })
   async product(
     @Req() req: TenantRequest,
     @Res({ passthrough: true }) res: Response,

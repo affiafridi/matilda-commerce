@@ -325,6 +325,57 @@ describe('public catalog read API (host resolution, visibility, languages)', () 
     expect(bad.body.code).toBe('UNSUPPORTED_LANGUAGE');
   });
 
+  it('answers at every address it lists in a language without its own translation', async () => {
+    const make = async (kind: string, name: string) => {
+      const res = await manager.call('post', base(brandA, kind), {
+        translations: [en(name)],
+        status: 'PUBLISHED',
+      });
+      expect(res.status).toBe(201);
+      return res.body.id as string;
+    };
+    const category = await make('categories', 'Cakes');
+    const collection = await make('collections', 'Summer');
+    const tag = await make('tags', 'Vegan');
+    const plain = await live('English Only');
+    const translated = await live('Rose Cake');
+    await manager.call('put', P(translated, '/translations/ar'), {
+      name: 'كعكة الورد',
+      slug: 'kaka-alward',
+    });
+    await manager.call('put', P(plain, '/taxonomy'), {
+      primaryCategoryId: null,
+      categoryIds: [category],
+      collectionIds: [collection],
+      tagIds: [tag],
+    });
+
+    const listed = await get('/products?language=ar');
+    for (const item of listed.body.items as { slug: string }[]) {
+      expect((await get(`/products/${item.slug}?language=ar`)).status).toBe(200);
+    }
+    const detail = await get('/products/english-only?language=ar');
+    expect(detail.body).toMatchObject({ slug: 'english-only', name: 'English Only' });
+    for (const filter of ['category=cakes', 'collection=summer', 'tag=vegan']) {
+      const res = await get(`/products?language=ar&${filter}`);
+      expect(res.status).toBe(200);
+      expect(res.body.items).toMatchObject([{ slug: 'english-only' }]);
+    }
+    // A translated product has its own address; the English one does not stand in for it.
+    expect((await get('/products/rose-cake?language=ar')).status).toBe(404);
+
+    // Once translated, the category answers at its Arabic address only.
+    await asPlatform((tx) =>
+      tx.categoryTranslation.create({
+        data: { brandId: brandA, categoryId: category, language: 'ar', name: 'كعك', slug: 'kaak' },
+      }),
+    );
+    // (A different page size keeps these requests out of the 30 second cache filled above.)
+    const fresh = (slug: string) => get(`/products?language=ar&limit=23&category=${slug}`);
+    expect((await fresh('kaak')).status).toBe(200);
+    expect((await fresh('cakes')).body.code).toBe('CATEGORY_NOT_FOUND');
+  });
+
   it('shows the sale price only while the sale runs', async () => {
     await live('Sale Cake', 20000, {
       priceExtra: {

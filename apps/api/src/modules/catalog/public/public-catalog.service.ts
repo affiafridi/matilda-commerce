@@ -45,6 +45,14 @@ const pick = <T extends Named>(rows: T[], language: string): T | undefined =>
 
 const notFound = (code: string, message: string) => new ApiException(404, code, message);
 
+/*
+ * An address belongs to the item the lists show it for: this language's own address, or the English
+ * one of an item with no translation in this language. Lookups below search both, and `pick` prefers
+ * the language's own address when the two belong to different items.
+ */
+const untranslated = (language: string) => ({ translations: { none: { language } } });
+const LIVE_TERM = { status: 'PUBLISHED' as const, deletedAt: null };
+
 interface PriceRow {
   productId: string | null;
   variationId: string | null;
@@ -150,28 +158,37 @@ export class PublicCatalogService {
         and.push({ categoryLinks: { some: { categoryId: { in: ids } } } });
       }
       if (query.collection) {
-        const found = await tx.collectionTranslation.findFirst({
+        const rows = await tx.collectionTranslation.findMany({
           where: {
             brandId: ctx.brandId,
-            language: ctx.language,
             slug: query.collection,
-            collection: { status: 'PUBLISHED', deletedAt: null },
+            OR: [
+              { language: ctx.language, collection: LIVE_TERM },
+              {
+                language: REQUIRED_LANGUAGE,
+                collection: { ...LIVE_TERM, ...untranslated(ctx.language) },
+              },
+            ],
           },
-          select: { collectionId: true },
+          select: { collectionId: true, language: true },
         });
+        const found = pick(rows, ctx.language);
         if (!found) throw notFound('COLLECTION_NOT_FOUND', 'Collection not found');
         and.push({ collectionLinks: { some: { collectionId: found.collectionId } } });
       }
       if (query.tag) {
-        const found = await tx.tagTranslation.findFirst({
+        const rows = await tx.tagTranslation.findMany({
           where: {
             brandId: ctx.brandId,
-            language: ctx.language,
             slug: query.tag,
-            tag: { status: 'PUBLISHED', deletedAt: null },
+            OR: [
+              { language: ctx.language, tag: LIVE_TERM },
+              { language: REQUIRED_LANGUAGE, tag: { ...LIVE_TERM, ...untranslated(ctx.language) } },
+            ],
           },
-          select: { tagId: true },
+          select: { tagId: true, language: true },
         });
+        const found = pick(rows, ctx.language);
         if (!found) throw notFound('TAG_NOT_FOUND', 'Tag not found');
         and.push({ tagLinks: { some: { tagId: found.tagId } } });
       }
@@ -237,10 +254,19 @@ export class PublicCatalogService {
 
   product(tenant: ResolvedTenant, slug: string, query: ContextQuery) {
     return this.cached(tenant, query, 'product', { slug }, async (tx, ctx) => {
-      const found = await tx.productTranslation.findFirst({
-        where: { brandId: ctx.brandId, language: ctx.language, slug },
-        select: { productId: true },
+      const live = this.liveWhere(ctx);
+      const rows = await tx.productTranslation.findMany({
+        where: {
+          brandId: ctx.brandId,
+          slug,
+          OR: [
+            { language: ctx.language, product: live },
+            { language: REQUIRED_LANGUAGE, product: { ...live, ...untranslated(ctx.language) } },
+          ],
+        },
+        select: { productId: true, language: true },
       });
+      const found = pick(rows, ctx.language);
       const product = found
         ? await tx.product.findFirst({
             where: { id: found.productId, ...this.liveWhere(ctx) },
@@ -548,15 +574,21 @@ export class PublicCatalogService {
 
   /** Category and its descendants (a category page lists the products of its sub-categories too). */
   private async categoryIds(tx: Tx, ctx: Ctx, slug: string): Promise<string[]> {
-    const found = await tx.categoryTranslation.findFirst({
+    const rows = await tx.categoryTranslation.findMany({
       where: {
         brandId: ctx.brandId,
-        language: ctx.language,
         slug,
-        category: { status: 'PUBLISHED', deletedAt: null },
+        OR: [
+          { language: ctx.language, category: LIVE_TERM },
+          {
+            language: REQUIRED_LANGUAGE,
+            category: { ...LIVE_TERM, ...untranslated(ctx.language) },
+          },
+        ],
       },
-      select: { categoryId: true },
+      select: { categoryId: true, language: true },
     });
+    const found = pick(rows, ctx.language);
     if (!found) throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
     return this.withDescendants(tx, ctx, found.categoryId);
   }
