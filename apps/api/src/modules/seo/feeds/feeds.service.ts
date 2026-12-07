@@ -195,7 +195,12 @@ export class FeedsService {
         });
         return { run, old };
       });
-      for (const o of old) await this.storage.delete(o.storageKey!);
+      // The new feed is in place; a file left behind is only untidy.
+      for (const o of old) {
+        await this.storage
+          .delete(o.storageKey!)
+          .catch(() => this.logger.warn(`Old feed file of run ${o.id} could not be removed`));
+      }
       return runView(run);
     } catch (err) {
       this.logger.error(`Product feed ${config.id} failed`, err instanceof Error ? err.stack : err);

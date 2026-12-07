@@ -31,6 +31,10 @@ The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisi
 
 **Step 7.13 (hardening) is done.** Isolation tests across every Phase 7 staff route (signed out, other brand, no permission, borrowed IDs, market-limited staff) and public routes of a second brand; forged unsubscribe links. Found and fixed: a campaign name or subject could contain line breaks, which a future email provider could read as extra message headers. Dependency audit: nothing known in what runs in production; 8 moderate advisories remain in build and test tools.
 
+Fixed (2026-12-05), found in a second review of Phase 7: abandoned-cart reminders could be held up by carts that would never be written to; publishing changes removed a page’s take-down date; one failing campaign message, purchase event or feed could stop the others.
+
+Known gaps from the same review, not changed: a campaign message the mail provider refuses is not retried and the campaign still shows as sent; a message is sent inside a database transaction, which must change before a real email provider is connected (a slow send could be repeated); the missing-address log may keep an address holding a UUID or a hyphenated token (from reading the code, not reproduced); the sitemap index has not been tried with a large catalog.
+
 Fixed (2026-12-04), a Phase 3 bug: in a language without its own translation, a product, category, collection or tag was listed with its English address, but the product page and the list filters answered "not found" there. They now answer at the address the list shows. A translated item answers at its own address only.
 
 ## Phase 6 status (2026-12-04): COMPLETE, approved by the owner

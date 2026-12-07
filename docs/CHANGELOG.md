@@ -2,6 +2,12 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-05 — Phase 7 fixes found in a second review
+
+- Abandoned-cart reminders: carts in another language, or followed by an order, no longer keep other customers waiting.
+- Publishing changes to a page keeps its take-down date; the editor shows the date and can remove it.
+- A campaign message, a purchase event or a product feed that fails no longer stops the others. A purchase event that cannot be prepared now counts its attempts.
+
 ## 2026-12-04 — Fix: addresses of untranslated catalog items
 
 - In a language without its own translation, products, categories, collections and tags now answer at the English address the lists show, instead of "not found".

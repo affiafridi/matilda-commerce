@@ -21,6 +21,8 @@ const WINDOW_MS = 3 * 86_400_000;
 const STUCK_MS = 10 * 60_000;
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+/** The kind of a fault only: its text may quote stored values. */
+const reason = (err: unknown) => (err instanceof Error ? err.name : 'error');
 
 const PROVIDER: Record<ServerEventTarget, 'GA4' | 'META_PIXEL'> = {
   GA4: 'GA4',
@@ -75,8 +77,8 @@ export class ServerEventsService {
       }),
     );
     let queued = 0;
-    for (const link of links) {
-      queued += await withScope(this.prisma.client, { brandIds: [link.brandId] }, async (tx) => {
+    const queue = (link: (typeof links)[number]) =>
+      withScope(this.prisma.client, { brandIds: [link.brandId] }, async (tx) => {
         const config = await this.configs.active(tx, link.brandId, link.order.marketId);
         if (!config) return 0;
         const targets = SERVER_EVENT_TARGETS.filter(
@@ -98,6 +100,12 @@ export class ServerEventsService {
         });
         return made.count;
       });
+    for (const link of links) {
+      try {
+        queued += await queue(link);
+      } catch (err) {
+        this.logger.warn(`Order ${link.orderId} could not be queued: ${reason(err)}`);
+      }
     }
     return queued;
   }
@@ -135,34 +143,43 @@ export class ServerEventsService {
     }
     if (!claimed) return 'skipped';
 
-    const prepared = await withScope(this.prisma.client, scope, async (tx) => {
-      const link = await tx.orderConsent.findUniqueOrThrow({
-        where: { orderId: event.orderId },
-        include: { order: true, consentRecord: { select: { visitorId: true } } },
+    const prepare = () =>
+      withScope(this.prisma.client, scope, async (tx) => {
+        const link = await tx.orderConsent.findUniqueOrThrow({
+          where: { orderId: event.orderId },
+          include: { order: true, consentRecord: { select: { visitorId: true } } },
+        });
+        const config = await this.configs.active(tx, event.brandId, link.order.marketId);
+        const keys = config && this.keys(config, event.target);
+        if (!keys || link.order.status === 'CANCELLED') return null;
+        const currency = await tx.currency.findUniqueOrThrow({
+          where: { code: link.order.currencyCode },
+        });
+        const phone = link.order.contactPhone.replace(/\D/g, '');
+        return {
+          keys,
+          purchase: {
+            eventId: event.orderId,
+            orderNumber: link.order.number,
+            value: formatMinorUnits(link.order.totalMinor, currency.minorUnitDigits),
+            currency: currency.code,
+            occurredAt: link.order.confirmedAt ?? link.order.createdAt,
+            visitorId: link.consentRecord.visitorId,
+            emailHash: sha256(link.order.contactEmail.trim().toLowerCase()),
+            phoneHash: phone ? sha256(phone) : null,
+          },
+        };
       });
-      const config = await this.configs.active(tx, event.brandId, link.order.marketId);
-      const keys = config && this.keys(config, event.target);
-      if (!keys || link.order.status === 'CANCELLED') return null;
-      const currency = await tx.currency.findUniqueOrThrow({
-        where: { code: link.order.currencyCode },
-      });
-      const phone = link.order.contactPhone.replace(/\D/g, '');
-      return {
-        keys,
-        purchase: {
-          eventId: event.orderId,
-          orderNumber: link.order.number,
-          value: formatMinorUnits(link.order.totalMinor, currency.minorUnitDigits),
-          currency: currency.code,
-          occurredAt: link.order.confirmedAt ?? link.order.createdAt,
-          visitorId: link.consentRecord.visitorId,
-          emailHash: sha256(link.order.contactEmail.trim().toLowerCase()),
-          phoneHash: phone ? sha256(phone) : null,
-        },
-      };
-    });
 
     let error = 'Nothing to send it with';
+    // Undefined means it could not be prepared this time; null means there is nothing to send with.
+    let prepared: Awaited<ReturnType<typeof prepare>> | undefined;
+    try {
+      prepared = await prepare();
+    } catch (err) {
+      error = 'The event could not be prepared';
+      this.logger.warn(`Purchase event ${event.id} (${event.target}): ${reason(err)}`);
+    }
     if (prepared) {
       try {
         await this.sender.send(event.target, prepared.purchase, prepared.keys);
@@ -190,7 +207,7 @@ export class ServerEventsService {
         where: { id: event.id },
         data: { status: 'FAILED', attempts, lastError: error, nextAttemptAt: retryAt },
       });
-      if (attempts >= MAX_ATTEMPTS || !prepared) {
+      if (attempts >= MAX_ATTEMPTS || prepared === null) {
         await tx.serverEvent.update({ where: { id: event.id }, data: { status: 'DEAD' } });
       }
     });

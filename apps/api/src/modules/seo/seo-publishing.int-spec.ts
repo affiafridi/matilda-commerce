@@ -9,6 +9,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import type { Pool } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
+import { MEDIA_STORAGE, type MediaStorage } from '../catalog/media/storage';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
 import { seed } from '../../cli/seed';
@@ -420,5 +421,23 @@ describe('Sitemaps, robots and feeds (HTTP + database)', () => {
     expect((await elsewhere('get', F())).body.items).toEqual([]);
     const other = await admin('post', `${id.brandB}/feeds/${config.id}/run`, {});
     expect([403, 404]).toContain(other.status);
+  });
+
+  it('keeps a new feed when an old file cannot be removed, and goes on to the next', async () => {
+    await product('Rose');
+    await ok('put', F(`/${id.ae}/en`), { enabled: true });
+    await ok('put', F(`/${id.ae}/ar`), { enabled: true });
+    const feeds = app.get(FeedsService);
+    await feeds.generateAll();
+    const stuck = jest
+      .spyOn(app.get<MediaStorage>(MEDIA_STORAGE), 'delete')
+      .mockRejectedValue(new Error('the store is away'));
+    await expect(feeds.generateAll()).resolves.toBe(2);
+    stuck.mockRestore();
+    const rows = await admin('get', F());
+    expect(rows.body.items.map((f: { lastRun: { status: string } }) => f.lastRun.status)).toEqual([
+      'SUCCEEDED',
+      'SUCCEEDED',
+    ]);
   });
 });

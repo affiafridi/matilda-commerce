@@ -623,4 +623,13 @@ describe('pages and blog (HTTP + database)', () => {
     expect((await publish(draft.id)).status).toBe(200);
     expect((await local('post', P(`/${draft.id}/unpublish`), {})).status).toBe(200);
   });
+
+  it('keeps the take-down date when changes are published', async () => {
+    const draft = await create();
+    const unpublishAt = new Date(Date.now() + 7_200_000).toISOString();
+    expect((await publish(draft.id, { unpublishAt })).body).toMatchObject({ unpublishAt });
+    expect((await publish(draft.id)).body).toMatchObject({ status: 'PUBLISHED', unpublishAt });
+    // Asking for no end removes it.
+    expect((await publish(draft.id, { unpublishAt: null })).body.unpublishAt).toBeNull();
+  });
 });

@@ -68,6 +68,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - The consent value is made by the server and travels in a header, never in an address; an unknown value is not taken over (step 7.9).
 - A broadcast reaches at most 10,000 people; a market's campaign reaches customers who have bought in that market; a cart reminder looks back 7 days, matches the language and stops after an order (step 7.10).
 
+## Phase 8 inputs from the owner
+
+- **Matilda Flower branding source (2026-12-05):** logo and branding are to be taken from the existing site http://matildaflower.com/. This does not start Phase 8.
+
 ## Proposed decisions awaiting review
 
 | ID | Proposal | Needs |

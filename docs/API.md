@@ -258,6 +258,8 @@ Errors: `CONTENT_INVALID` (422), `DRAFT_CHANGED`, `ADDRESS_TAKEN`, `INVALID_STAT
 
 Publishing, unpublishing and archiving need the permission over the market of the working copy and of the version visitors see.
 
+`publish` and `schedule` without `unpublishAt` keep an end date that is still ahead; `unpublishAt: null` removes it.
+
 ## Public content API (Phase 7 step 7.5)
 
 No sign-in. The brand and market come from the request host; `language` must be one the market offers, and brand-wide domains add `market=<code>`. Only published content is returned. `Cache-Control: public, max-age=30`; a change reaches visitors within about 30 seconds.

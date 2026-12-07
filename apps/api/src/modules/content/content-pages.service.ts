@@ -435,6 +435,15 @@ export class ContentPagesService {
           : before.status === 'PUBLISHED' && before.publishAt
             ? before.publishAt
             : new Date();
+        // Not naming an end keeps one that is still ahead; `null` removes it.
+        const unpublishAt =
+          input.unpublishAt !== undefined
+            ? input.unpublishAt && new Date(input.unpublishAt)
+            : before.unpublishAt &&
+                before.unpublishAt > publishAt &&
+                before.unpublishAt > new Date()
+              ? before.unpublishAt
+              : null;
         await tx.contentRoute.deleteMany({ where: { pageId: id } });
         await tx.contentPage.update({
           where: { id },
@@ -442,7 +451,7 @@ export class ContentPagesService {
             status: to,
             publishedRevision: revision,
             publishAt,
-            unpublishAt: input.unpublishAt ? new Date(input.unpublishAt) : null,
+            unpublishAt: unpublishAt || null,
             updatedByStaffId: actor.staffId,
           },
         });

@@ -232,6 +232,23 @@ function Editor({ brandId, page }: { brandId: string; page: PageDetail }) {
           Goes live on {new Date(page.publishAt).toLocaleString()}.
         </Alert>
       )}
+      {(page.status === 'PUBLISHED' || page.status === 'SCHEDULED') && page.unpublishAt && (
+        <Alert tone="info" className="mb-4">
+          Goes offline on {new Date(page.unpublishAt).toLocaleString()}. Publishing changes keeps
+          this date.
+          {canPublish && page.status === 'PUBLISHED' && (
+            <Button
+              className="ms-3"
+              busy={act.isPending}
+              disabled={dirty}
+              title={waiting}
+              onClick={() => act.mutate({ action: 'publish', body: { unpublishAt: null } })}
+            >
+              Publish with no end date
+            </Button>
+          )}
+        </Alert>
+      )}
 
       <Section
         title="Title and address"

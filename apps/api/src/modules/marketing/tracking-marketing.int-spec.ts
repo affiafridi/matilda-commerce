@@ -8,6 +8,7 @@ import { ThrottlerStorage } from '@nestjs/throttler';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Pool } from 'pg';
 import request from 'supertest';
+import { UnsubscribeService } from './unsubscribe.service';
 import { MailPort, type MailMessage } from '../../common/mail/mail.port';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
@@ -528,5 +529,101 @@ describe('Tracking and marketing (HTTP + database)', () => {
     expect(await dispatch()).toMatchObject({ sent: 0 });
     expect(mails.map((m) => m.to)).toEqual(['forgot@example.test']);
     expect((await ok('post', C(`/${first}/cancel`))).status).toBe('CANCELLED');
+  });
+
+  /** Many customers who each left a cart at the same moment, written in one go. */
+  const leftCarts = async (prefix: string, count: number, hoursAgo: number, over: object = {}) => {
+    const flower = await product(`Rose ${prefix}`);
+    return asPlatform(async (tx) => {
+      const who = await tx.customer.createManyAndReturn({
+        data: Array.from({ length: count }, (_, i) => ({
+          brandId: id.brandA,
+          email: `${prefix}-${i}@example.test`,
+          fullName: prefix,
+          passwordHash: 'fixture-no-login',
+          emailVerifiedAt: new Date(),
+          marketingConsent: true,
+          ...over,
+        })),
+      });
+      const carts = await tx.cart.createManyAndReturn({
+        data: who.map((c) => ({
+          brandId: id.brandA,
+          marketId: id.ae,
+          currencyCode: 'AED',
+          customerId: c.id,
+          status: 'ABANDONED' as const,
+          abandonedAt: new Date(Date.now() - hoursAgo * 3_600_000),
+          lastActivityAt: new Date(Date.now() - (hoursAgo + 1) * 3_600_000),
+        })),
+      });
+      await tx.cartLine.createMany({
+        data: carts.map((c) => ({
+          brandId: id.brandA,
+          cartId: c.id,
+          productId: flower,
+          quantity: 1,
+        })),
+      });
+      return who.map((c) => c.id);
+    });
+  };
+  const reminderOn = async (language: string) => {
+    const campaignId = await made(
+      C(),
+      draft({ kind: 'ABANDONED_CART', delayHours: 2, language, subject: 'Still there' }),
+    );
+    await ok('post', C(`/${campaignId}/schedule`));
+  };
+
+  it('does not let carts in another language hold up a reminder', async () => {
+    await leftCarts('english', 100, 20);
+    await leftCarts('arabic', 1, 3, { preferredLanguage: 'ar' });
+    await reminderOn('ar');
+    expect(await dispatch()).toMatchObject({ sent: 1 });
+    expect(mails.map((m) => m.to)).toEqual(['arabic-0@example.test']);
+  }, 60_000);
+
+  it('does not let carts followed by an order hold up a reminder', async () => {
+    const bought = await leftCarts('bought', 100, 20);
+    for (const customerId of bought) await order('no-visitor-at-all-000000', customerId);
+    await leftCarts('forgot', 1, 3);
+    await reminderOn('en');
+    expect(await dispatch()).toMatchObject({ sent: 1 });
+    expect(mails.map((m) => m.to)).toEqual(['forgot-0@example.test']);
+  }, 120_000);
+
+  it('sends the other messages when one cannot be prepared', async () => {
+    await customer('first');
+    await customer('second');
+    const campaignId = await made(C(), draft());
+    await ok('post', C(`/${campaignId}/schedule`));
+    const broken = jest.spyOn(app.get(UnsubscribeService), 'token').mockImplementationOnce(() => {
+      throw new Error('cannot seal');
+    });
+    expect(await dispatch()).toMatchObject({ sent: 1 });
+    broken.mockRestore();
+    expect(await dispatch()).toMatchObject({ sent: 1 });
+    expect(mails).toHaveLength(2);
+  });
+
+  it('keeps reporting purchases when the stored keys of one setting cannot be read', async () => {
+    await ok('post', T(), tracking);
+    const agreed = await choose(true, false);
+    await linked(agreed.visitorId);
+    const service = app.get(ServerEventsService);
+    expect(await service.plan()).toBe(1);
+    await asPlatform(async (tx) => {
+      await tx.$executeRaw`ALTER TABLE tracking_config DISABLE TRIGGER USER`;
+      const spoiled = await tx.$executeRaw`
+        UPDATE tracking_config SET secrets_ciphertext = 'unreadable'`;
+      expect(spoiled).toBe(1);
+      await tx.$executeRaw`ALTER TABLE tracking_config ENABLE TRIGGER USER`;
+    });
+    await linked(agreed.visitorId);
+    await expect(service.plan()).resolves.toBe(0);
+    await expect(service.dispatch()).resolves.toMatchObject({ failed: 1, sent: 0 });
+    const [event] = await asPlatform((tx) => tx.serverEvent.findMany());
+    expect(event).toMatchObject({ status: 'FAILED', attempts: 1 });
   });
 });
