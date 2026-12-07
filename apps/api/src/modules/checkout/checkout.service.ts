@@ -10,6 +10,7 @@ import { ReservationsService } from '../inventory/reservations.service';
 import { QuoteSigner } from '../pricing/quote-signer.service';
 import { type QuoteContext, QuoteService } from '../pricing/quote.service';
 import type { ResolvedTenant } from '../tenancy/tenant-resolver.service';
+import { classifyAttribution } from './attribution';
 import { writeOrder } from './order-writer';
 
 /**
@@ -358,6 +359,19 @@ export class CheckoutService {
           slotStart: slot.startTime,
           slotEnd: slot.endTime,
           couponCode: cart.couponCode,
+          ...(body.attribution
+            ? {
+                attribution: classifyAttribution(
+                  body.attribution,
+                  (
+                    await tx.brandDomain.findMany({
+                      where: { brandId },
+                      select: { hostname: true },
+                    })
+                  ).map((d) => d.hostname),
+                ),
+              }
+            : {}),
         });
         return { ...order, holdExpiresAt: slotHold.expiresAt };
       });

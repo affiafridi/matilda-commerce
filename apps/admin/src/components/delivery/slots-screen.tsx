@@ -72,10 +72,6 @@ export function SlotsScreen() {
         <NeedsBrand ready={ready} what="Delivery slots" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            A slot is a weekly delivery window for one branch, with how many orders it takes per day
-            and the last moment a customer can still choose it. Times are local to the branch.
-          </p>
           <Toolbar>
             <MarketSelect markets={markets} value={marketId} onChange={setMarketId} />
           </Toolbar>

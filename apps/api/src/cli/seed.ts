@@ -97,6 +97,8 @@ export async function seed(client: PrismaClient, tier: SeedTier): Promise<void> 
 
   if (tier === 'dev') {
     await withScope(client, { brandIds: [], platform: true }, async (tx) => {
+      // A database that already has real branches never gets the test branch back.
+      if (await tx.branch.count({ where: { code: { not: 'test-branch-dubai' } } })) return;
       const markets = await tx.market.findMany({ where: { countryId: uae.id } });
       const branch = await tx.branch.upsert({
         where: { code: 'test-branch-dubai' },

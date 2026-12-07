@@ -18,6 +18,7 @@ import type { Grant, Scope } from '../iam/authorization/scope';
 import { DeliveryBoardService } from './delivery-board.service';
 import { OrderManagementService } from './order-management.service';
 import { OrdersService, orderListQuery } from './orders.service';
+import { OverviewService } from './overview.service';
 
 /**
  * Order management API (Phase 6 step 6.3) against a real database: scope of orders by market and
@@ -35,6 +36,7 @@ describe('order management (database)', () => {
   let orders: OrdersService;
   let management: OrderManagementService;
   let board: DeliveryBoardService;
+  let overview: OverviewService;
   const ids = {
     brand: uuidv7(),
     otherBrand: uuidv7(),
@@ -196,6 +198,7 @@ describe('order management (database)', () => {
     orders = app.get(OrdersService);
     management = app.get(OrderManagementService);
     board = app.get(DeliveryBoardService);
+    overview = app.get(OverviewService);
     // Riders are staff users with their own grants; the database role tables are not under test here.
     jest
       .spyOn(app.get(AuthorizationService), 'loadGrants')
@@ -837,6 +840,53 @@ describe('order management (database)', () => {
       expect(
         await code(management.pickup(actor, ids.brand, noBranch, { status: 'PICKUP_READY' })),
       ).toBe('ORDER_STATE_CONFLICT');
+    });
+  });
+
+  it('reports the Home figures only for the orders the person may see', async () => {
+    const before = await overview.get(manager(), ids.brand, {});
+    const atBranchB = staff([
+      grant(['orders.view'], { brandId: ids.brand, branchId: ids.branchB }),
+    ]);
+    const branchBefore = await overview.get(atBranchB, ids.brand, {});
+
+    await order({ branchId: ids.branchA });
+    await order({ branchId: ids.branchB });
+    await order({ branchId: ids.branchB, status: 'CANCELLED' });
+
+    const after = await overview.get(manager(), ids.brand, {});
+    expect(after.today.orders).toBe(before.today.orders + 2);
+
+    const orders = app.get(OrdersService);
+    const base = { page: 1, limit: 100 };
+    const all = await orders.list(manager(), ids.brand, base);
+    const waiting = await orders.list(manager(), ids.brand, { ...base, view: 'needs_action' });
+    expect(waiting.total).toBe(all.counts.needsAction);
+    const later = await orders.list(manager(), ids.brand, {
+      ...base,
+      view: 'scheduled',
+      sort: 'delivery',
+      today: '2000-01-01',
+    });
+    for (const o of later.items) expect(o.status).not.toBe('CANCELLED');
+    expect(after.previous.orders).toBe(before.previous.orders);
+    for (const s of after.slots) {
+      expect(s.delivered + s.out + s.preparing + s.waiting).toBe(s.total);
+    }
+    const total = (o: typeof after) => o.today.sales[0]?.totalMinor ?? 0;
+    expect(total(after)).toBe(total(before) + 2000);
+    // No catalog grant, so the catalog figure is withheld rather than reported as zero.
+    expect(after.attention.productsWithoutPrice).toBeNull();
+
+    const branchAfter = await overview.get(atBranchB, ids.brand, {});
+    expect(branchAfter.today.orders).toBe(branchBefore.today.orders + 1);
+    expect(branchAfter.branches.map((b) => b.branchId)).toEqual([ids.branchB]);
+    // Asking for a branch outside the grant gives nothing, not that branch's figures.
+    const other = await overview.get(atBranchB, ids.brand, { branchId: ids.branchA });
+    expect(other.today.orders).toBe(0);
+
+    await expect(overview.get(manager(), ids.otherBrand, {})).rejects.toMatchObject({
+      code: 'FORBIDDEN',
     });
   });
 });

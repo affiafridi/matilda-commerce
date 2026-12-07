@@ -66,10 +66,6 @@ export function ReservationsScreen() {
         <NeedsBrand ready={ready} what="Reservations" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            A reservation keeps stock and a delivery slot for a shopper while they check out. Holds
-            free themselves when they expire; release one by hand only if it is stuck.
-          </p>
           {error && (
             <Alert tone="danger" className="mb-3">
               {error}

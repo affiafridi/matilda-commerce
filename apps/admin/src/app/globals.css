@@ -3,23 +3,34 @@
 
 /*
  * Matilda Commerce admin tokens (docs/design/admin-brief.html section 2).
- * Neutral on purpose: no brand colour. Colour carries state only. Dark mode is prepared by the
- * variable layer below and is not switched on in Phase 2.
+ * Neutral on purpose: no brand colour. Colour carries state only. Refined for the approved admin
+ * redesign (docs/design/admin-mockups/admin.html). Dark mode is prepared by the variable layer
+ * below and is not switched on yet.
  */
 :root {
   color-scheme: light;
   --canvas: #f6f6f7;
   --surface: #ffffff;
   --sunken: #eeeef0;
-  --line: #e1e1e5;
-  --line-strong: #c5c5cb;
+  --hover: #f3f3f5;
+  --raised: #fafafb;
+  --line: #e4e4e8;
+  --line-strong: #c9c9cf;
   --ink: #18181b;
   --ink-2: #3f3f46;
-  --muted: #62626a;
+  --muted: #686870;
   --action: #18181b;
   --action-hover: #313137;
   --action-ink: #ffffff;
   --focus: #2557a7;
+  --link: #2557a7;
+  --info: #2557a7;
+  --info-bg: #e6edf8;
+  --chrome: #1b1b1f;
+  --chrome-2: #2a2a2f;
+  --chrome-line: #3a3a40;
+  --chrome-ink: #e9e9ec;
+  --chrome-muted: #a6a6ad;
   --ok: #1f6a3f;
   --ok-bg: #e7f1ea;
   --warn: #7f5200;
@@ -34,6 +45,8 @@
   --canvas: #101012;
   --surface: #18181b;
   --sunken: #222226;
+  --hover: #1f1f23;
+  --raised: #1c1c20;
   --line: #2e2e33;
   --line-strong: #46464d;
   --ink: #f4f4f5;
@@ -43,6 +56,14 @@
   --action-hover: #d4d4d8;
   --action-ink: #18181b;
   --focus: #7aa7e8;
+  --link: #8fb4ec;
+  --info: #8fb4ec;
+  --info-bg: #17223a;
+  --chrome: #0b0b0d;
+  --chrome-2: #1d1d21;
+  --chrome-line: #2e2e33;
+  --chrome-ink: #e9e9ec;
+  --chrome-muted: #a1a1aa;
   --ok: #7fcf9f;
   --ok-bg: #16281d;
   --warn: #e3b866;
@@ -56,6 +77,16 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-raised: var(--raised);
+  --color-link: var(--link);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-chrome: var(--chrome);
+  --color-chrome-2: var(--chrome-2);
+  --color-chrome-line: var(--chrome-line);
+  --color-chrome-ink: var(--chrome-ink);
+  --color-chrome-muted: var(--chrome-muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
@@ -73,12 +104,16 @@
   --color-danger-bg: var(--danger-bg);
   --radius-sm: 4px;
   --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-btn: 0 1px 0 rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 12px 32px -12px rgb(0 0 0 / 0.28);
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 html {
   font-family: var(--font-sans);
   font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -86,8 +121,13 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
   min-height: 100dvh;
+}
+
+/* Figures line up in tables and totals. */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 /* One consistent, always-visible focus ring (WCAG 2.2 focus appearance). */
@@ -141,4 +181,158 @@ body {
 .rich-text hr {
   margin-block: 0.8em;
   border-color: var(--line-strong);
+}
+
+/* A list's filters, table and pager read as one panel. */
+.list-toolbar:has(+ .list-panel) {
+  margin-bottom: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+.list-toolbar + .list-panel {
+  border-radius: 0 0 8px 8px;
+}
+.list-panel:has(+ .list-pager) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.list-panel + .list-pager {
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+/* A panel never holds a second frame: facts and tables inside a section sit flat. */
+.section-panel dl,
+.section-panel .list-panel {
+  border: 0;
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+/* Order, production and delivery lists on a phone: one labelled block per row. */
+@media (max-width: 639px) {
+  .stack-table {
+    display: block;
+    min-width: 0;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack-table tbody,
+  .stack-table tr {
+    display: block;
+  }
+  .stack-table tr {
+    padding-block: 8px;
+  }
+  .stack-table td[data-label] {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 12px;
+    height: auto;
+    padding-block: 4px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+  .stack-table td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* A table inside a section fits its panel on wider screens. */
+@media (min-width: 640px) {
+  .section-panel table {
+    min-width: 0;
+  }
+}
+
+/* On/off switch drawn over a real checkbox, so it keeps its keyboard and screen-reader behaviour. */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--line-strong);
+  cursor: pointer;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.switch:checked {
+  background: var(--ok);
+}
+.switch:checked::before {
+  left: 16px;
+}
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/*
+ * Dropdown lists drawn in the admin's own style where the browser allows it (Chrome and Edge). It
+ * stays a real <select>, so keyboard, screen readers and forms behave as before; other browsers show
+ * their own list.
+ */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 0;
+  }
+  ::picker(select) {
+    margin-block: 4px;
+    max-height: 18rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 4px;
+    box-shadow: var(--shadow-pop);
+  }
+  select option {
+    min-height: 0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--sunken);
+  }
+  select option:checked {
+    font-weight: 600;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
 }

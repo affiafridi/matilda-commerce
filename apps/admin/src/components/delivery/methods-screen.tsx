@@ -76,10 +76,6 @@ export function MethodsScreen() {
         <NeedsBrand ready={ready} what="Delivery methods" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            A method is how an order is delivered: same day, next day or scheduled. A method is
-            offered in a zone only when it has a charge there.
-          </p>
           <Toolbar>
             <MarketSelect markets={markets} value={marketId} onChange={setMarketId} />
           </Toolbar>

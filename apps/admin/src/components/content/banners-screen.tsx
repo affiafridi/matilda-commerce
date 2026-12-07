@@ -46,7 +46,6 @@ export function BannersScreen() {
     <>
       <PageHeader
         title="Banners"
-        lede="In each place, banners with a higher priority are shown first."
         actions={
           canEdit &&
           brandId && (

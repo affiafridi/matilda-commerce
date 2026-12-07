@@ -84,6 +84,12 @@ export const productListQuery = z.object({
   status: productStatusSchema.optional(),
   type: productTypeSchema.optional(),
   categoryId: z.string().uuid().optional(),
+  collectionId: z.string().uuid().optional(),
+  /** A colour (or any other attribute value) the product has. */
+  valueId: z.string().uuid().optional(),
+  /** Only products that have no price at all. */
+  noPrice: z.enum(['true']).optional(),
+  sort: z.enum(['name']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -145,6 +151,70 @@ async function describe(tx: Tx, p: ProductRow) {
 }
 
 const live = { deletedAt: null } as const;
+
+/** Neither the product nor any of its variations has a price in any market. */
+const unpriced = {
+  MarketPriceProductRel2: { none: {} },
+  variations: { none: { MarketPriceVariationRel3: { some: {} } } },
+} satisfies Prisma.ProductWhereInput;
+
+/** What the staff list shows beside each product: picture, sizes, colours, category and price. */
+async function listExtras(tx: Tx, rows: ProductRow[]) {
+  const ids = rows.map((r) => r.id);
+  const categoryIds = rows.flatMap((r) => (r.primaryCategoryId ? [r.primaryCategoryId] : []));
+  const [media, variations, colours, categories, prices] = await Promise.all([
+    tx.productMedia.findMany({
+      where: { productId: { in: ids } },
+      orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+      select: { productId: true, mediaAssetId: true },
+    }),
+    tx.variation.findMany({
+      where: { productId: { in: ids }, active: true, deletedAt: null },
+      select: { id: true, productId: true },
+    }),
+    tx.productAttributeValue.findMany({
+      where: { productId: { in: ids }, attributeValue: { colorHex: { not: null } } },
+      orderBy: { attributeValue: { sortOrder: 'asc' } },
+      select: { productId: true, attributeValue: { select: { colorHex: true, key: true } } },
+    }),
+    tx.categoryTranslation.findMany({
+      where: { categoryId: { in: categoryIds }, language: 'en' },
+      select: { categoryId: true, name: true },
+    }),
+    tx.marketPrice.findMany({
+      where: {
+        OR: [
+          { productId: { in: ids } },
+          { variation: { productId: { in: ids }, active: true, deletedAt: null } },
+        ],
+      },
+      select: {
+        productId: true,
+        variation: { select: { productId: true } },
+        currencyCode: true,
+        regularMinor: true,
+      },
+    }),
+  ]);
+  const categoryName = new Map(categories.map((c) => [c.categoryId, c.name]));
+  return (r: ProductRow) => {
+    const own = prices.filter((x) => (x.productId ?? x.variation?.productId) === r.id);
+    // One range per list row: the first currency the product is priced in.
+    const currency = own[0]?.currencyCode;
+    const amounts = own.filter((x) => x.currencyCode === currency).map((x) => x.regularMinor);
+    return {
+      imageId: media.find((m) => m.productId === r.id)?.mediaAssetId ?? null,
+      variationCount: variations.filter((v) => v.productId === r.id).length,
+      colours: colours
+        .filter((c) => c.productId === r.id)
+        .map((c) => ({ key: c.attributeValue.key, hex: c.attributeValue.colorHex as string })),
+      categoryName: r.primaryCategoryId ? (categoryName.get(r.primaryCategoryId) ?? null) : null,
+      price: currency
+        ? { currency, minMinor: Math.min(...amounts), maxMinor: Math.max(...amounts) }
+        : null,
+    };
+  };
+}
 const summary = (p: ProductRow) => ({
   type: p.type,
   status: p.status,
@@ -183,6 +253,14 @@ export class ProductsService {
         brandId,
         ...live,
         ...(q.status && { status: q.status }),
+        ...(q.collectionId && { collectionLinks: { some: { collectionId: q.collectionId } } }),
+        ...(q.valueId && {
+          ProductAttributeProductRel0: {
+            some: {
+              ProductAttributeValueProductRel0: { some: { attributeValueId: q.valueId } },
+            },
+          },
+        }),
         ...(q.type && { type: q.type }),
         ...(q.categoryId && {
           OR: [
@@ -202,18 +280,47 @@ export class ProductsService {
           ],
         }),
       };
-      const [total, rows] = await Promise.all([
-        tx.product.count({ where }),
-        tx.product.findMany({
-          where,
+      const filtered: Prisma.ProductWhereInput = q.noPrice
+        ? { ...where, AND: [...((where.AND as Prisma.ProductWhereInput[]) ?? []), unpriced] }
+        : where;
+      const skip = (q.page - 1) * q.pageSize;
+      const total = await tx.product.count({ where: filtered });
+      let rows: ProductRow[];
+      if (q.sort === 'name') {
+        // Names live in the translations, so order the matching ids here and then load one page.
+        const named = await tx.product.findMany({
+          where: filtered,
+          select: { id: true, translations: { select: { language: true, name: true } } },
+        });
+        const nameOf = (x: (typeof named)[number]) =>
+          (x.translations.find((t) => t.language === 'en') ?? x.translations[0])?.name ?? '';
+        const page = named
+          .sort((x, y) => nameOf(x).localeCompare(nameOf(y)))
+          .slice(skip, skip + q.pageSize)
+          .map((x) => x.id);
+        const found = await tx.product.findMany({ where: { id: { in: page } }, include });
+        rows = page.flatMap((id) => found.filter((f) => f.id === id));
+      } else {
+        rows = await tx.product.findMany({
+          where: filtered,
           include,
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
-          skip: (q.page - 1) * q.pageSize,
+          skip,
           take: q.pageSize,
-        }),
-      ]);
-      const items = await Promise.all(rows.map((r) => describe(tx, r)));
-      return { items, page: q.page, pageSize: q.pageSize, total };
+        });
+      }
+      const all = { brandId, ...live };
+      const counts = {
+        all: await tx.product.count({ where: all }),
+        published: await tx.product.count({ where: { ...all, status: 'PUBLISHED' } }),
+        draft: await tx.product.count({ where: { ...all, status: 'DRAFT' } }),
+        noPrice: await tx.product.count({ where: { ...all, ...unpriced } }),
+      };
+      const extras = await listExtras(tx, rows);
+      const items = await Promise.all(
+        rows.map(async (r) => ({ ...(await describe(tx, r)), ...extras(r) })),
+      );
+      return { items, page: q.page, pageSize: q.pageSize, total, counts };
     });
   }
 

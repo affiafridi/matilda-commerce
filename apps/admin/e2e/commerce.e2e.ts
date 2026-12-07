@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { readState, stepUpIfAsked } from './support-ui';
+import { chooseBrand, readState, stepUpIfAsked } from './support-ui';
 
 const state = readState();
 
 async function chooseFlower(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/products');
-  await page
-    .getByRole('combobox', { name: 'Brand', exact: true })
-    .selectOption({ label: 'Matilda Flower' });
+  await chooseBrand(page, 'Matilda Flower');
 }
 
 test.describe('Super Admin', () => {
@@ -31,8 +29,8 @@ test.describe('Super Admin', () => {
     await chooseFlower(page);
     await page.goto('/orders');
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
-    await expect(page.getByLabel('Order status')).toBeVisible();
-    await expect(page.getByLabel('Payment status')).toBeVisible();
+    await expect(page.getByLabel('Filter by status')).toBeVisible();
+    await expect(page.getByLabel('Filter by payment')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Orders' })).toBeVisible();
     await expect(page.getByRole('button', { name: /cancel|refund|delete/i })).toHaveCount(0);
   });
@@ -109,7 +107,9 @@ test.describe('Catalog Manager', () => {
   test('has no orders or payment settings in the menu', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation').first();
-    await expect(nav.getByRole('link', { name: 'Payment settings' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Orders' })).toHaveCount(0);
+    await page.goto('/settings');
+    await expect(page.getByRole('link', { name: 'Your account and security' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Payments' })).toHaveCount(0);
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readState, stepUpIfAsked } from './support-ui';
+import { chooseBrand, readState, stepUpIfAsked } from './support-ui';
 
 const state = readState();
 
@@ -16,9 +16,7 @@ test.describe('Super Admin', () => {
     const product = `E2E stock product ${state.runId}`;
 
     await page.goto('/products');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await page.goto('/products/new');
     await page.getByLabel('Name (English)').fill(product);
     await page.getByRole('button', { name: 'Create product' }).click();
@@ -57,9 +55,7 @@ test.describe('Super Admin', () => {
     const method = `E2E method ${state.runId}`;
 
     await page.goto('/delivery/zones');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await page.getByRole('button', { name: 'Add zone' }).click();
     let drawer = page.getByRole('dialog');
     await drawer.getByLabel('Name').fill(zone);
@@ -100,9 +96,7 @@ test.describe('Super Admin', () => {
 
   test('keeps opening hours and closed dates of a branch', async ({ page }) => {
     await page.goto('/delivery/calendar');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     const monday = page.getByRole('switch', { name: 'Monday' });
     if (!(await monday.isChecked())) await monday.check();
     await page.getByLabel('Monday opens').fill('09:00');
@@ -118,9 +112,7 @@ test.describe('Super Admin', () => {
 
   test('shows the delivery setup checklist', async ({ page }) => {
     await page.goto('/delivery/setup');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await expect(page.getByRole('heading', { name: 'Delivery setup', level: 1 })).toBeVisible();
     await expect(page.getByText('Create delivery zones')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open branch calendar' })).toBeVisible();
@@ -128,9 +120,7 @@ test.describe('Super Admin', () => {
 
   test('tests availability and shows the assignment rules', async ({ page }) => {
     await page.goto('/delivery/assignment');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await expect(page.getByRole('heading', { name: 'How a branch is chosen' })).toBeVisible();
     await page.getByRole('button', { name: 'Check availability' }).click();
     await expect(page.getByRole('alert').first()).toContainText(/area/i);

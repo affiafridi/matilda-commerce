@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readState } from './support';
+import { chooseBrand, openStoreSwitcher, readState } from './support-ui';
 
 const state = readState();
 
@@ -12,12 +12,10 @@ test.describe('Super Admin', () => {
     await expect(rows.nth(2)).toBeVisible();
     const all = await rows.count();
 
-    const brand = page.getByRole('combobox', { name: 'Brand', exact: true });
-    await expect(brand.locator('option', { hasText: 'All brands' })).toHaveCount(1);
-    await brand.selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await expect(rows).toHaveCount(2);
 
-    await brand.selectOption({ label: 'All brands' });
+    await chooseBrand(page, 'All brands');
     await expect(rows).toHaveCount(all);
   });
 });
@@ -27,19 +25,28 @@ test.describe('Branch Manager', () => {
 
   test('is limited to one branch in the interface and in the API', async ({ page }) => {
     await page.goto('/branches');
-    const brand = page.getByRole('combobox', { name: 'Brand', exact: true });
+    const switcher = await openStoreSwitcher(page);
+    const brand = switcher.getByRole('radio', { name: 'Matilda Flower' });
+    await expect(brand).toBeChecked();
     await expect(brand).toBeDisabled();
-    await expect(brand).toHaveValue(state.brandId);
-    await expect(page.getByRole('combobox', { name: 'Branch', exact: true })).toBeDisabled();
-    await expect(brand.locator('option', { hasText: 'All brands' })).toHaveCount(0);
+    for (const radio of await switcher
+      .getByRole('group', { name: 'Branch' })
+      .getByRole('radio')
+      .all()) {
+      await expect(radio).toBeDisabled();
+    }
+    await expect(switcher.getByRole('radio', { name: 'All brands' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     const table = page.getByRole('table').first();
     await expect(table.getByRole('row')).toHaveCount(2);
     await expect(table).toContainText('Dubai');
 
-    const nav = page.getByRole('navigation').first();
+    await page.goto('/settings');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('link', { name: 'Branches' })).toBeVisible();
     for (const hidden of [/roles/i, /audit/i, /brands/i]) {
-      await expect(nav.getByRole('link', { name: hidden })).toHaveCount(0);
+      await expect(main.getByRole('link', { name: hidden })).toHaveCount(0);
     }
 
     // The server refuses a brand the person has no grant for, whatever the browser sends.
@@ -61,10 +68,12 @@ test.describe('Catalog Manager', () => {
 
   test('sees no administration or platform items', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /E2E Catalog Manager/ })).toBeVisible();
-    const nav = page.getByRole('navigation').first();
+    await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+    await page.goto('/settings');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('link', { name: 'Your account and security' })).toBeVisible();
     for (const hidden of [/employees/i, /roles/i, /audit/i, /brands/i]) {
-      await expect(nav.getByRole('link', { name: hidden })).toHaveCount(0);
+      await expect(main.getByRole('link', { name: hidden })).toHaveCount(0);
     }
     const audit = await page.request.get('/api/v1/admin/audit');
     expect(audit.status()).toBe(403);

@@ -64,7 +64,6 @@ export function PagesScreen() {
     <>
       <PageHeader
         title="Pages and blog"
-        lede="Changes are saved as a draft. Visitors see a page only after it is published."
         actions={
           canEdit &&
           brandId && (

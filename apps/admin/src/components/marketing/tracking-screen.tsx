@@ -34,10 +34,7 @@ export function TrackingScreen() {
   });
   return (
     <>
-      <PageHeader
-        title="Tracking"
-        lede="Tags load for a visitor only after they agree. Without a choice, nothing is loaded or reported."
-      />
+      <PageHeader title="Tracking" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Tracking settings" />
       ) : (
@@ -145,7 +142,7 @@ function Settings({
           {error}
         </Alert>
       )}
-      <Section title="Identifiers" description="Saving makes a new version.">
+      <Section title="Identifiers">
         <TextField
           label="Google Analytics measurement ID"
           placeholder="G-XXXXXXX"

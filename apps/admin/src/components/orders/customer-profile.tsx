@@ -107,10 +107,7 @@ export function CustomerProfileScreen({ customerId }: { customerId: string }) {
             ]}
           />
           <div className="mt-6" />
-          <Section
-            title="Orders"
-            description="Only orders you may see in your own markets and branches are listed."
-          >
+          <Section title="Orders">
             <DataTable
               caption="Orders of this customer"
               rows={c.orders}
@@ -138,7 +135,7 @@ export function CustomerProfileScreen({ customerId }: { customerId: string }) {
               ]}
             />
           </Section>
-          <Section title="Notes" description="Internal. The customer never sees these.">
+          <Section title="Notes">
             {c.notes.length === 0 ? (
               <p className="text-[13px] text-muted">No notes yet.</p>
             ) : (

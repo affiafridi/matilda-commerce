@@ -3,10 +3,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { DataTable, Drawer, PageHeader, SelectField } from '@/components/ui/kit';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { Expander, toggled } from '@/components/ui/expander';
+import { FilterMenu } from '@/components/ui/filters';
+import {
+  BulkBar,
+  DataTable,
+  Drawer,
+  FilterBar,
+  PageHeader,
+  SearchBox,
+  SelectField,
+} from '@/components/ui/kit';
+import { Alert, Button, FIELD_CONTROL, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
-import { type Attribute, NeedsBrand, itemsOf, labelIn, useCatalog } from '@/lib/catalog';
+import { type Attribute, LANGUAGES, NeedsBrand, itemsOf, labelIn, useCatalog } from '@/lib/catalog';
 
 interface ValueRow {
   id?: string;
@@ -46,11 +56,25 @@ const translations = (en: string, ar: string) => [
   ...(ar.trim() ? [{ language: 'ar', label: ar.trim() }] : []),
 ];
 
+const KINDS = [
+  { id: 'TEXT', label: 'Text' },
+  { id: 'COLOR', label: 'Colour' },
+  { id: 'NUMBER', label: 'Number' },
+];
+const kindLabel = (kind: Attribute['kind']) => KINDS.find((k) => k.id === kind)?.label;
+
 export function AttributesScreen() {
   const { brandId, ready, api } = useCatalog();
   const canManage = useCan('taxonomy.manage');
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Attribute | 'new' | null>(null);
   const [drawerKey, setDrawerKey] = useState(0);
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useState('');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const openDrawer = (t: Attribute | 'new') => {
     setEditing(t);
     setDrawerKey((k) => k + 1);
@@ -60,6 +84,32 @@ export function AttributesScreen() {
     enabled: !!brandId,
     queryFn: async () =>
       itemsOf(await api.get<Attribute[] | { items: Attribute[] }>('attributes?pageSize=200')),
+  });
+  const needle = search.toLowerCase();
+  const rows = list.data?.filter(
+    (a) =>
+      (!kind || a.kind === kind) &&
+      (!needle ||
+        a.key.includes(needle) ||
+        a.translations.some((t) => t.label.toLowerCase().includes(needle))),
+  );
+
+  const removeSelected = useMutation({
+    mutationFn: async () => {
+      let failed = 0;
+      for (const id of selected) {
+        await api.del(`attributes/${id}`).catch(() => (failed += 1));
+      }
+      return failed;
+    },
+    onSuccess: async (failed) => {
+      setProblem(
+        failed ? `${failed} of ${selected.size} are used by products and were kept.` : null,
+      );
+      setSelected(new Set());
+      setConfirmDelete(false);
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'attributes'] });
+    },
   });
 
   return (
@@ -78,51 +128,246 @@ export function AttributesScreen() {
       {!brandId ? (
         <NeedsBrand ready={ready} />
       ) : (
-        <DataTable
-          caption="Attributes"
-          rows={list.data}
-          rowKey={(a) => a.id}
-          loading={list.isPending}
-          error={list.isError ? errorMessage(list.error, 'We could not load attributes.') : null}
-          onRetry={() => void list.refetch()}
-          empty="No attributes yet. Attributes such as Size or Colour describe products and drive variations."
-          columns={[
-            {
-              id: 'label',
-              header: 'Attribute',
-              cell: (a) => (
-                <button
-                  type="button"
-                  onClick={() => openDrawer(a)}
-                  className="text-start font-medium underline-offset-2 hover:underline"
-                >
-                  {labelIn(a.translations)}
-                </button>
-              ),
-            },
-            { id: 'key', header: 'Key', cell: (a) => <span className="text-muted">{a.key}</span> },
-            {
-              id: 'kind',
-              header: 'Type',
-              cell: (a) => a.kind.charAt(0) + a.kind.slice(1).toLowerCase(),
-            },
-            {
-              id: 'values',
-              header: 'Values',
-              cell: (a) => a.values.map((v) => labelIn(v.translations)).join(', ') || '—',
-            },
-          ]}
-        />
-      )}
-      {brandId && (
-        <AttributeDrawer
-          key={drawerKey}
-          target={editing}
-          canManage={canManage}
-          onClose={() => setEditing(null)}
-        />
+        <>
+          {problem && (
+            <Alert tone="warn" className="mb-3">
+              {problem}
+            </Alert>
+          )}
+          <DataTable
+            caption="Attributes"
+            rows={rows}
+            rowKey={(a) => a.id}
+            loading={list.isPending}
+            error={list.isError ? errorMessage(list.error, 'We could not load attributes.') : null}
+            onRetry={() => void list.refetch()}
+            empty={search || kind ? 'No attributes match.' : 'No attributes yet.'}
+            selection={
+              canManage
+                ? { selected, onChange: setSelected, label: (a) => labelIn(a.translations) }
+                : undefined
+            }
+            expanded={(a) =>
+              open.has(a.id) ? <Values attribute={a} canManage={canManage} /> : null
+            }
+            toolbar={
+              <FilterBar>
+                <SearchBox label="Search attributes" placeholder="Name" onSearch={setSearch} />
+                <FilterMenu label="Type" value={kind} options={KINDS} onChange={setKind} />
+              </FilterBar>
+            }
+            columns={[
+              {
+                id: 'label',
+                header: 'Attribute',
+                cell: (a) => (
+                  <span className="flex items-center gap-2">
+                    <Expander
+                      open={open.has(a.id)}
+                      label={`Values of ${labelIn(a.translations)}`}
+                      onToggle={() => setOpen((o) => toggled(o, a.id))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openDrawer(a)}
+                      className="text-start font-medium underline-offset-2 hover:underline"
+                    >
+                      {labelIn(a.translations)}
+                    </button>
+                  </span>
+                ),
+              },
+              {
+                id: 'kind',
+                header: 'Type',
+                className: 'text-muted',
+                cell: (a) => kindLabel(a.kind),
+              },
+              {
+                id: 'values',
+                header: 'Values',
+                className: 'text-muted',
+                cell: (a) =>
+                  a.values.length === 0 ? (
+                    '—'
+                  ) : a.kind === 'COLOR' ? (
+                    <span className="flex">
+                      <span className="sr-only">
+                        {a.values.map((v) => labelIn(v.translations)).join(', ')}
+                      </span>
+                      {a.values.slice(0, 12).map((v) => (
+                        <Swatch key={v.id} hex={v.colorHex} title={labelIn(v.translations)} />
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="block max-w-[20rem] truncate">
+                      {a.values.map((v) => labelIn(v.translations)).join(', ')}
+                    </span>
+                  ),
+              },
+              {
+                id: 'count',
+                header: 'Number of values',
+                className: 'text-end',
+                cell: (a) => a.values.length,
+              },
+              {
+                id: 'languages',
+                header: 'Languages',
+                className: 'text-muted',
+                cell: (a) =>
+                  LANGUAGES.filter((l) => a.translations.some((t) => t.language === l.code))
+                    .map((l) => l.name)
+                    .join(', '),
+              },
+              {
+                id: 'products',
+                header: 'Products',
+                className: 'text-end',
+                cell: (a) => a.productCount ?? 0,
+              },
+            ]}
+          />
+          <BulkBar count={selected.size} noun="attributes" onClear={() => setSelected(new Set())}>
+            <Button size="sm" onClick={() => setConfirmDelete(true)}>
+              Delete unused
+            </Button>
+          </BulkBar>
+          <ConfirmDialog
+            open={confirmDelete}
+            title={`Delete ${selected.size} selected?`}
+            confirmLabel="Delete"
+            danger
+            busy={removeSelected.isPending}
+            onConfirm={() => removeSelected.mutate()}
+            onCancel={() => setConfirmDelete(false)}
+          >
+            Attributes that products still use are kept.
+          </ConfirmDialog>
+          <AttributeDrawer
+            key={drawerKey}
+            target={editing}
+            canManage={canManage}
+            onClose={() => setEditing(null)}
+          />
+        </>
       )}
     </>
+  );
+}
+
+function Swatch({ hex, title }: { hex: string | null; title?: string }) {
+  return (
+    <span
+      aria-hidden
+      title={title}
+      className="-me-1 inline-block size-3.5 rounded-full border border-line-strong"
+      style={{ background: hex ?? 'var(--sunken)' }}
+    />
+  );
+}
+
+/** The values of an opened attribute, with a quick way to add one. */
+function Values({ attribute, canManage }: { attribute: Attribute; canManage: boolean }) {
+  const { brandId, api } = useCatalog();
+  const queryClient = useQueryClient();
+  const [label, setLabel] = useState('');
+  const [hex, setHex] = useState('#c8a2c8');
+  const [error, setError] = useState<string | null>(null);
+  const isColor = attribute.kind === 'COLOR';
+  const name = labelIn(attribute.translations);
+
+  const add = useMutation({
+    mutationFn: () => {
+      const key = label
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      if (!key) throw new Error('Enter the value in English.');
+      return api.post(`attributes/${attribute.id}/values`, {
+        key,
+        colorHex: isColor ? hex : null,
+        sortOrder: attribute.values.length,
+        translations: translations(label, ''),
+      });
+    },
+    onSuccess: async () => {
+      setLabel('');
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'attributes'] });
+    },
+    onError: (e) => setError(e instanceof Error && !('status' in e) ? e.message : errorMessage(e)),
+  });
+
+  return (
+    <div>
+      {attribute.values.length > 0 && (
+        <table
+          aria-label={`${name} values`}
+          className="w-full rounded-md border border-line bg-surface"
+        >
+          <thead>
+            <tr className="text-xs text-muted">
+              <th scope="col" className="h-8 px-3 text-start font-medium">
+                Value
+              </th>
+              <th scope="col" className="h-8 px-3 text-end font-medium">
+                Products
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {attribute.values.map((v) => (
+              <tr key={v.id} className="border-t border-line">
+                <td className="h-9 px-3">
+                  <span className="flex items-center gap-2">
+                    {isColor && <Swatch hex={v.colorHex} />}
+                    {labelIn(v.translations)}
+                  </span>
+                </td>
+                <td className="px-3 text-end">{v.productCount ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {canManage && (
+        <form
+          noValidate
+          className="mt-2 flex max-w-md gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate();
+          }}
+        >
+          <input
+            aria-label={`New ${name} value`}
+            placeholder="New value"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            className={cx(FIELD_CONTROL, 'border-line-strong')}
+          />
+          {isColor && (
+            <input
+              type="color"
+              aria-label="Colour of the new value"
+              value={hex}
+              onChange={(e) => setHex(e.target.value)}
+              className="h-[34px] w-11 shrink-0 rounded-md border border-line-strong bg-surface p-1"
+            />
+          )}
+          <Button type="submit" busy={add.isPending}>
+            Add value
+          </Button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -255,7 +500,7 @@ function AttributeDrawer({
         <TextField
           label="Key"
           disabled={!canManage}
-          help="Lower-case letters, numbers and hyphens, e.g. size."
+          placeholder="size"
           value={draft.key}
           onChange={(e) => setDraft({ ...draft, key: e.target.value })}
         />

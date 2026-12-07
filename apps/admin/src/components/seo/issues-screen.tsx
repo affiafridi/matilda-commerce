@@ -75,7 +75,7 @@ export function IssuesScreen() {
 
   return (
     <>
-      <PageHeader title="Search checks" lede="Checks of what is published, in one language." />
+      <PageHeader title="Search checks" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Search checks" />
       ) : (

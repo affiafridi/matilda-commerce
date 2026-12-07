@@ -115,11 +115,6 @@ export function PromotionsScreen() {
         <NeedsBrand ready={ready} what="Promotions" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            Promotions apply by priority (lowest number first). One that cannot be combined applies
-            alone and stops the ones after it. A shopper can add one coupon code to an order.
-            Discounts are always worked out by the server when the cart is priced.
-          </p>
           <Toolbar>
             <SearchBox
               label="Search promotions"

@@ -55,8 +55,6 @@ const NEXT: Record<
   REWORK: [{ to: 'IN_PREPARATION', label: 'Start again', primary: true }],
 };
 
-const tone = (s: string) => (s === 'READY' ? 'ACTIVE' : s === 'REWORK' ? 'FAILED' : 'INACTIVE');
-
 /** The kitchen's list of what to prepare, in the order it is due. Bakers see items and notes, never prices or contacts. */
 export function ProductionScreen() {
   const { brandId, ready, api } = useBrandApi('production');
@@ -109,10 +107,7 @@ export function ProductionScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Production"
-        lede="What to prepare, by the time it is due. The list refreshes by itself."
-      />
+      <PageHeader title="Production" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Production" />
       ) : (
@@ -159,6 +154,7 @@ export function ProductionScreen() {
             </SelectField>
           </Toolbar>
           <DataTable
+            stack
             caption="Production tasks"
             rows={board.data?.items}
             rowKey={(t) => t.id}
@@ -213,7 +209,7 @@ export function ProductionScreen() {
               {
                 id: 'status',
                 header: 'Status',
-                cell: (t) => <StatusTag value={tone(t.status)} label={words(t.status)} />,
+                cell: (t) => <StatusTag value={t.status} label={words(t.status)} />,
               },
               {
                 id: 'who',

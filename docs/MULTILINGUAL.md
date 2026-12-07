@@ -7,6 +7,7 @@ Initially **English and Arabic**. Storefront i18n via **next-intl**. Language av
 ## Requirements [Approved]
 
 - Complete English and Arabic UI; professional Arabic typography; proper RTL layouts (logical CSS properties, mirrored icons/directional components).
+- The Arabic and right-to-left requirement applies to the customer side (storefront and customer account). The staff admin is English only, left to right (owner decision 2026-12-07, see [DECISIONS](DECISIONS.md)).
 - Language switching; guest language preference; registered-customer language preference.
 - Shared interface strings in translation files (`apps/storefront/src/i18n`, shared packages for common strings).
 - **Database-driven translations** for products, categories, CMS, SEO metadata, notification templates. Do **not** duplicate products per language.

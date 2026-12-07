@@ -10,7 +10,6 @@ interface Step {
   title: string;
   href: string;
   action: string;
-  what: string;
   state: 'done' | 'todo' | 'optional' | 'loading';
   note: string;
 }
@@ -101,7 +100,6 @@ export function DeliverySetupScreen() {
       title: 'Set opening hours for each branch',
       href: '/delivery/calendar',
       action: 'Open branch calendar',
-      what: 'Orders are only prepared and handed over while a branch is open. A branch with no hours can not take any order.',
       state: loading(hours)
         ? 'loading'
         : branches.length > 0 && withHours === branches.length
@@ -115,7 +113,6 @@ export function DeliverySetupScreen() {
       title: 'Create delivery zones',
       href: '/delivery/zones',
       action: 'Open zones',
-      what: 'A zone groups the areas you deliver to and lists which branches serve them.',
       state: loading(zones)
         ? 'loading'
         : zoneRows.length > 0 && bareZones.length === 0
@@ -133,7 +130,6 @@ export function DeliverySetupScreen() {
       title: 'Add delivery methods',
       href: '/delivery/methods',
       action: 'Open methods',
-      what: 'How an order is delivered: same day, next day or on a scheduled date.',
       state: loading(methods) ? 'loading' : (methods.data?.length ?? 0) > 0 ? 'done' : 'todo',
       note: loading(methods)
         ? ''
@@ -143,7 +139,6 @@ export function DeliverySetupScreen() {
       title: 'Set a delivery fee for each zone and method',
       href: '/delivery/methods',
       action: 'Add fees',
-      what: 'A method is offered in a zone only when it has a fee there. Use 0 for free delivery.',
       state:
         loading(charges) || loading(zones)
           ? 'loading'
@@ -163,7 +158,6 @@ export function DeliverySetupScreen() {
       title: 'Create delivery slots',
       href: '/delivery/slots',
       action: 'Open slots',
-      what: 'The time windows customers choose from, with how many orders each can take and the last time to order.',
       state: loading(slots) ? 'loading' : (slots.data?.length ?? 0) > 0 ? 'done' : 'todo',
       note: loading(slots)
         ? ''
@@ -173,7 +167,6 @@ export function DeliverySetupScreen() {
       title: 'Hold products back from some deliveries',
       href: '/delivery/restrictions',
       action: 'Open restrictions',
-      what: 'For example, no fresh cakes to a far area, or no delivery of a product on a holiday.',
       state: loading(restrictions) ? 'loading' : 'optional',
       note: loading(restrictions)
         ? ''
@@ -183,7 +176,6 @@ export function DeliverySetupScreen() {
       title: 'Choose how a branch is picked',
       href: '/delivery/assignment',
       action: 'Open branch assignment',
-      what: 'When several branches can make an order, decide which one gets it. Without preferences the zone priority decides.',
       state: 'optional',
       note: '',
     },
@@ -191,7 +183,6 @@ export function DeliverySetupScreen() {
       title: 'Try a delivery',
       href: '/delivery/assignment',
       action: 'Try a delivery',
-      what: 'Pick an address and a product to see what a customer would be offered. Nothing is booked.',
       state: 'optional',
       note: '',
     },
@@ -199,10 +190,7 @@ export function DeliverySetupScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Delivery setup"
-        lede="Customers can only order for delivery once these steps are done. Work through them from the top; each one tells you what is still missing."
-      />
+      <PageHeader title="Delivery setup" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Delivery settings" />
       ) : (
@@ -224,7 +212,7 @@ export function DeliverySetupScreen() {
                     {s.title}
                     <StatusTag value={TAG[s.state].value} label={TAG[s.state].label} />
                   </p>
-                  <p className="mt-1 max-w-prose text-[13px] text-muted">{s.what}</p>
+
                   {s.note && <p className="mt-1 text-[13px] text-ink">{s.note}</p>}
                 </div>
                 <Link

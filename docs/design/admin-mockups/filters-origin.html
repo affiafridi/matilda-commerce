@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin design: order origin, filters, calendar, dropdowns</title>
+<style>
+:root{--ink:#18181b;--ink2:#3f3f46;--muted:#6b6b73;--line:#e4e4e7;--strong:#c9c9cf;--bg:#f6f6f7;--sunken:#efeff1;--ok:#1f6a3f;--okbg:#e7f1ea;--info:#2557a7;--infobg:#e6edf8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);padding:24px}
+button,input{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:20px;margin-bottom:14px}
+h2{font-size:14px;margin:30px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;gap:18px;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs span{padding:11px 0;color:var(--muted);font-weight:600}.tabs span:first-child{color:var(--ink);border-bottom:2px solid var(--ink)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.search{flex:1 1 220px;height:32px;border:1px solid var(--strong);border-radius:8px;padding:0 11px;cursor:text}
+.chip{position:relative;height:32px;border:1px solid var(--strong);background:#fff;border-radius:8px;padding:0 10px;display:inline-flex;align-items:center;gap:7px;font-weight:500}
+.chip:hover,.chip.open{background:var(--sunken)}
+.chip.set{border-color:var(--ink)}
+.chip b{font-weight:600}
+.chev{width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-3px}
+.clear{border:0;background:none;color:var(--info);font-weight:600}
+.pop{position:absolute;z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.14);display:none;text-align:left}
+.pop.on{display:block}
+.menu{width:240px}
+.menu .search{width:calc(100% - 16px);margin:8px;height:30px}
+.opt{display:flex;align-items:center;gap:9px;padding:7px 12px;cursor:pointer;font-weight:400}
+.opt:hover{background:var(--sunken)}
+.box{width:16px;height:16px;border:1.5px solid var(--strong);border-radius:4px;display:grid;place-items:center;flex:none;color:#fff;font-size:11px}
+.sel .box{background:var(--ink);border-color:var(--ink)}.sel .box::after{content:"✓"}
+.opt small{margin-left:auto;color:var(--muted)}
+.pf{display:flex;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--line)}
+.btn{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--strong);background:#fff;font-weight:600}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.dates{width:620px;max-width:92vw}.dates.on{display:grid;grid-template-columns:150px 1fr}
+.presets{border-right:1px solid var(--line);padding:6px}
+.presets button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px}
+.presets button:hover,.presets .on{background:var(--sunken);font-weight:600}
+.months{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 14px}
+.mh{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.days i{font-style:normal;color:var(--muted);font-size:11px;padding:3px 0}
+.days button{border:0;background:none;height:30px;border-radius:7px}
+.days button:hover{background:var(--sunken)}
+.days .in{background:var(--sunken);border-radius:0}
+.days .end{background:var(--ink);color:#fff}
+.days .today{box-shadow:inset 0 0 0 1px var(--ink)}
+.dates .pf{grid-column:1/-1;align-items:center;color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:500;background:#fafafa}
+td small{display:block;color:var(--muted)}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--okbg);color:var(--ok);font-size:12px;font-weight:600}
+.tag.i{background:var(--infobg);color:var(--info)}
+.tag.n{background:var(--sunken);color:var(--ink2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pad{padding:14px 16px}
+dl{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin-top:8px}
+dt{color:var(--muted)}
+.row{display:grid;grid-template-columns:110px 1fr 90px;gap:10px;align-items:center;margin-top:9px}
+.meter{height:8px;background:var(--sunken);border-radius:9px;overflow:hidden}.meter span{display:block;height:100%;background:var(--ink)}
+.field{position:relative;display:block}
+.field>label{display:block;font-weight:600;margin-bottom:5px}
+.field .chip{width:100%;height:36px;justify-content:space-between}
+@media(max-width:760px){.two,.months{grid-template-columns:1fr}.dates.on{grid-template-columns:1fr}.presets{border:0;display:flex;flex-wrap:wrap}.presets button{width:auto}.scroll{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Orders</h1>
+<div class="card">
+  <div class="tabs"><span>All</span><span>Needs action</span><span>Delivery today</span><span>Unpaid</span></div>
+  <div class="bar">
+    <input class="search" placeholder="Number, name or phone" aria-label="Search orders">
+    <span id="f"></span>
+    <button class="chip" data-pop="d">Delivery: <b id="dl">1–7 Dec</b><span class="chev"></span></button>
+    <button class="clear">Clear all</button>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Order</th><th>Customer</th><th>Origin</th><th>Channel</th><th>Status</th><th>Total</th></tr>
+    <tr><td><b>MF-10491</b></td><td>Noura K.</td><td><span class="tag">Organic search</span><small>google</small></td><td>Website</td><td><span class="tag">Delivered</span></td><td>AED 420.00</td></tr>
+    <tr><td><b>MF-10488</b></td><td>Omar H.</td><td><span class="tag i">Paid ads</span><small>google · eid-roses</small></td><td>Website</td><td><span class="tag i">Out for delivery</span></td><td>AED 298.00</td></tr>
+    <tr><td><b>MF-10486</b></td><td>Layla S.</td><td><span class="tag i">Social</span><small>instagram</small></td><td>Website</td><td><span class="tag i">Ready</span></td><td>AED 645.00</td></tr>
+    <tr><td><b>MF-10482</b></td><td>Sara A.</td><td><span class="tag n">Direct</span><small>typed the address</small></td><td>Website</td><td><span class="tag i">In production</span></td><td>AED 853.00</td></tr>
+    <tr><td><b>MF-10481</b></td><td>Ahmed R.</td><td><span class="tag n">Not recorded</span></td><td>Phone</td><td><span class="tag n">Confirmed</span></td><td>AED 1,093.00</td></tr>
+  </table></div>
+</div>
+
+<h2>On the order page, and on Home</h2>
+<div class="two">
+  <div class="card pad"><b>Origin</b>
+    <dl><dt>Came from</dt><dd>Paid ads</dd><dt>Source</dt><dd>google / cpc</dd><dt>Campaign</dt><dd>eid-roses</dd><dt>Landed on</dt><dd>/ae/en/collections/roses</dd><dt>First visit</dt><dd>3 days earlier, organic search</dd></dl>
+  </div>
+  <div class="card pad"><b>Where orders came from, last 7 days</b>
+    <div class="row">Organic search<div class="meter"><span style="width:38%"></span></div>38 · 38%</div>
+    <div class="row">Direct<div class="meter"><span style="width:24%"></span></div>24 · 24%</div>
+    <div class="row">Social<div class="meter"><span style="width:21%"></span></div>21 · 21%</div>
+    <div class="row">Paid ads<div class="meter"><span style="width:12%"></span></div>12 · 12%</div>
+    <div class="row">Referral and email<div class="meter"><span style="width:5%"></span></div>5 · 5%</div>
+  </div>
+</div>
+
+<h2>Form dropdown (replaces the plain browser list)</h2>
+<div class="card pad two" style="padding-bottom:230px"><div class="field"><label>Delivery area</label><button class="chip" data-pop="a"><span id="al">Choose an area</span><span class="chev"></span></button></div><div></div></div>
+</div>
+
+<div class="pop menu" id="m"></div>
+<div class="pop dates" id="d">
+  <div class="presets"><button>Today</button><button>Tomorrow</button><button class="on">Next 7 days</button><button>Last 7 days</button><button>This month</button><button>Custom</button></div>
+  <div class="months" id="months"></div>
+  <div class="pf"><span>1 Dec – 7 Dec 2026</span><span><button class="btn" data-x>Cancel</button> <button class="btn primary" data-x>Apply</button></span></div>
+</div>
+
+<script>
+const F={Status:['Confirmed','In production','Ready','Delivered','Cancelled'],Payment:['Paid','Pending','Cash on delivery','Refunded'],Origin:['Organic search','Direct','Social','Paid ads','Referral','Email','Not recorded'],Channel:['Website','Phone','WhatsApp','Walk-in'],Branch:['Al Quoz','International City'],Area:['Business Bay','Dubai Marina','Downtown Dubai','Jumeirah','Mirdif','Silicon Oasis']};
+const chosen={Origin:new Set(['Organic search','Social'])};
+const f=document.getElementById('f'),m=document.getElementById('m');
+function chips(){f.style.display='contents';f.innerHTML=['Status','Payment','Origin','Channel','Branch'].map(n=>{const s=chosen[n];return `<button class="chip${s&&s.size?' set':''}" data-pop="${n}">${n}${s&&s.size?`: <b>${s.size===1?[...s][0]:s.size+' chosen'}</b>`:''}<span class="chev"></span></button>`}).join(' ')}
+function menu(name,single){const list=F[single?'Area':name];m.innerHTML=(list.length>5?'<input class="search" placeholder="Search" aria-label="Search options">':'')+list.map(o=>`<div class="opt${chosen[name]?.has(o)?' sel':''}" data-o="${o}">${single?'':'<span class="box"></span>'}${o}</div>`).join('')+(single?'':'<div class="pf"><button class="clear" data-clear>Clear</button><button class="btn primary" data-x>Done</button></div>');m.dataset.name=name;m.dataset.single=single?1:''}
+function place(p,el){const r=el.getBoundingClientRect();p.classList.add('on');p.style.top=r.bottom+scrollY+6+'px';p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px'}
+const close=()=>document.querySelectorAll('.pop').forEach(p=>p.classList.remove('on'));
+const day=(y,mo,label)=>{const first=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate();let h=`<div><div class="mh"><span>‹</span>${label}<span>›</span></div><div class="days">`+['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<i>${d}</i>`).join('')+'<span></span>'.repeat(first);for(let d=1;d<=n;d++)h+=`<button class="${mo===11&&(d===1||d===7)?'end':mo===11&&d<7?'in':''}${mo===11&&d===7?' today':''}">${d}</button>`;return h+'</div></div>'};
+months.innerHTML=day(2026,10,'November 2026')+day(2026,11,'December 2026');
+document.addEventListener('click',e=>{const t=e.target,c=t.closest('[data-pop]');
+ if(c){const k=c.dataset.pop;close();if(k==='d')place(document.getElementById('d'),c);else{menu(k==='a'?'a':k,k==='a');place(m,c)}return}
+ const o=t.closest('[data-o]');if(o){const n=m.dataset.name,v=o.dataset.o;if(m.dataset.single){al.textContent=v;close();return}const s=chosen[n]||(chosen[n]=new Set());s.has(v)?s.delete(v):s.add(v);o.classList.toggle('sel');chips();return}
+ if(t.closest('[data-clear]')){chosen[m.dataset.name]=new Set();chips();menu(m.dataset.name);return}
+ if(t.closest('[data-x]')||!t.closest('.pop'))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+chips();
+</script>
+</body>
+</html>

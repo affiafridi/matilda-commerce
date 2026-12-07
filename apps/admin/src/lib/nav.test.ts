@@ -1,50 +1,72 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type NavGroup, NAV, visibleNav } from './nav.ts';
+import { type Nav, NAV, activeNav, visibleNav } from './nav.ts';
 
-const sample: NavGroup[] = [
-  {
-    id: 'g',
-    label: 'G',
-    items: [
-      { id: 'a', label: 'A', href: '/a', icon: 'brands', permission: 'brands.view', built: true },
-      { id: 'b', label: 'B', href: '/b', icon: 'roles', permission: 'roles.view', built: true },
-      { id: 'c', label: 'C', href: '/c', icon: 'audit', permission: 'audit.view', built: false },
-      { id: 'd', label: 'D', href: '/d', icon: 'home', built: true },
-    ],
-  },
-  {
-    id: 'empty',
-    label: 'E',
-    items: [{ id: 'x', label: 'X', href: '/x', icon: 'home', permission: 'x.view', built: true }],
-  },
-];
+const sample: Nav = {
+  sections: [
+    {
+      id: 's',
+      label: 'S',
+      icon: 'home',
+      items: [
+        { id: 'a', label: 'A', href: '/a', permission: 'brands.view' },
+        { id: 'b', label: 'B', href: '/b', permission: 'roles.view' },
+        { id: 'd', label: 'D', href: '/d' },
+      ],
+    },
+    {
+      id: 'empty',
+      label: 'E',
+      icon: 'home',
+      items: [{ id: 'x', label: 'X', href: '/x', permission: 'x.view' }],
+    },
+  ],
+  settings: [
+    { id: 'g', label: 'G', items: [{ id: 'y', label: 'Y', href: '/y', permission: 'y.view' }] },
+  ],
+};
 
-test('shows only built items the person holds, and drops empty groups', () => {
-  const nav = visibleNav(new Set(['brands.view', 'audit.view']), sample);
+test('shows only the items the person holds, and drops empty sections and groups', () => {
+  const nav = visibleNav(new Set(['brands.view']), sample);
   assert.deepEqual(
-    nav.map((g) => g.id),
-    ['g'],
+    nav.sections.map((s) => s.id),
+    ['s'],
   );
   assert.deepEqual(
-    nav[0]?.items.map((i) => i.id),
+    nav.sections[0]?.items.map((i) => i.id),
     ['a', 'd'],
-  ); // c is unbuilt, b not held
+  );
+  assert.deepEqual(nav.settings, []);
 });
 
-test('a person with no permissions still gets the ungated items', () => {
-  const nav = visibleNav(new Set(), sample);
+test('a person with no permissions still reaches Home and their own security page', () => {
+  const nav = visibleNav(new Set());
   assert.deepEqual(
-    nav.flatMap((g) => g.items.map((i) => i.id)),
-    ['d'],
+    [...nav.sections, ...nav.settings].flatMap((g) => g.items.map((i) => i.href)),
+    ['/', '/account/security'],
   );
 });
 
-test('the real catalog only references permissions that exist as view keys', () => {
-  // Refunds have no view key: the list is open to anyone who may request refunds.
-  for (const item of NAV.flatMap((g) => g.items)) {
-    if (item.permission) {
-      assert.match(item.permission, /^([a-z]+\.(view|manage)|refunds\.create)$/);
+test('the most specific address decides what is highlighted', () => {
+  assert.deepEqual(activeNav('/'), { sectionId: 'home', itemId: 'home' });
+  assert.deepEqual(activeNav('/orders/new'), { sectionId: 'orders', itemId: 'new-order' });
+  assert.deepEqual(activeNav('/orders/123'), { sectionId: 'orders', itemId: 'orders' });
+  assert.deepEqual(activeNav('/deliveries'), { sectionId: 'orders', itemId: 'deliveries' });
+  assert.deepEqual(activeNav('/delivery/zones'), {
+    sectionId: 'settings',
+    itemId: 'delivery-zones',
+  });
+  assert.deepEqual(activeNav('/settings'), { sectionId: 'settings', itemId: null });
+});
+
+test('every page has one entry, behind a permission key that exists', () => {
+  const items = [...NAV.sections, ...NAV.settings].flatMap((g) => g.items);
+  assert.equal(new Set(items.map((i) => i.href)).size, items.length);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length);
+  for (const i of items) {
+    // Creating pages and refunds are gated by their "create" key.
+    if (i.permission) {
+      assert.match(i.permission, /^([a-z]+\.(view|manage)|(refunds|orders)\.create)$/);
     }
   }
 });

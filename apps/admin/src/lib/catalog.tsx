@@ -35,6 +35,7 @@ export interface Taxon {
   status: CatalogStatus;
   sortOrder: number;
   parentId?: string | null;
+  productCount?: number;
   translations: TextTranslation[];
 }
 
@@ -59,18 +60,26 @@ export interface Product {
   tagIds: string[];
   marketIds: string[];
   branchIds: string[];
+  /** Present in the list only. */
+  imageId?: string | null;
+  variationCount?: number;
+  colours?: Array<{ key: string; hex: string }>;
+  categoryName?: string | null;
+  price?: { currency: string; minMinor: number; maxMinor: number } | null;
 }
 
 export interface Attribute {
   id: string;
   key: string;
   kind: 'TEXT' | 'COLOR' | 'NUMBER';
+  productCount?: number;
   translations: LabelTranslation[];
   values: Array<{
     id: string;
     key: string;
     colorHex: string | null;
     sortOrder: number;
+    productCount?: number;
     translations: LabelTranslation[];
   }>;
 }
@@ -85,6 +94,7 @@ export interface MediaAsset {
   status: string;
   alt: Array<{ language: string; altText: string }>;
   variants: Array<{ kind: string; width: number; height: number }>;
+  usedOn?: Array<{ id: string; name: string }>;
 }
 
 /** Lists come back either as a bare array or as `{items}`; the screens accept both. */

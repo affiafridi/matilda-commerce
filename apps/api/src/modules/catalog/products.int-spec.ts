@@ -320,6 +320,22 @@ describe('catalog products (permission, scope, rules, audit)', () => {
       const paged = await viewer.call('get', P('?pageSize=1&page=2'));
       expect(paged.body.items).toHaveLength(1);
       expect(paged.body.total).toBe(2);
+
+      // The list carries what the staff table shows, and counts for its tabs.
+      const sorted = await viewer.call('get', P('?sort=name'));
+      expect(sorted.body.items.map((i: { sku: string | null }) => i.sku)).toEqual([
+        null,
+        'FL-ROSE',
+      ]);
+      expect(sorted.body.items[0]).toMatchObject({
+        imageId: null,
+        variationCount: 0,
+        colours: [],
+        categoryName: null,
+        price: null,
+      });
+      expect(sorted.body.counts).toEqual({ all: 2, published: 0, draft: 2, noPrice: 2 });
+      expect((await viewer.call('get', P('?noPrice=true'))).body.total).toBe(2);
     });
 
     it('edits operational fields and handles type and SKU together', async () => {

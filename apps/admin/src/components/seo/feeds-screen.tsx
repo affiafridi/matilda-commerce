@@ -89,10 +89,7 @@ function Feeds({ brandId }: { brandId: string }) {
     `${markets.find((m) => m.id === f.marketId)?.country.name ?? 'Market'}, ${languageName(f.language)}`;
 
   return (
-    <Section
-      title="Google product feed"
-      description="One file per market and language, rebuilt every 6 hours. Products missing something it needs are left out and listed."
-    >
+    <Section title="Google product feed">
       {error && (
         <Alert tone="danger" className="mb-3">
           {error}

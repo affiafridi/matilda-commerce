@@ -28,7 +28,7 @@ test('sign in with two-factor, then sign out', async ({ page }) => {
 
   await page.getByRole('textbox', { name: 'Authentication code' }).fill(nextCode(user.secret));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('heading', { name: new RegExp(user.fullName) })).toBeVisible();
+  await expect(page.getByRole('button', { name: user.fullName })).toBeVisible();
 
   await page.getByRole('button', { name: user.fullName }).click();
   await page.getByRole('button', { name: /sign out/i }).click();

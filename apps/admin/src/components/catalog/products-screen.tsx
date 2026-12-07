@@ -1,22 +1,32 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image as ImageIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
+  BulkBar,
   DataTable,
+  FilterBar,
   PageHeader,
   Pager,
   SearchBox,
   SelectField,
   StatusTag,
-  Toolbar,
+  ViewTabs,
 } from '@/components/ui/kit';
+import { FilterMenu } from '@/components/ui/filters';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import {
+  type Attribute,
   NeedsBrand,
+  type Taxon,
+  fromMinor,
+  itemsOf,
+  labelIn,
+  mediaUrl,
   type Product,
   type ProductType,
   nameIn,
@@ -25,30 +35,108 @@ import {
 } from '@/lib/catalog';
 
 const PAGE_SIZE = 25;
-const TYPE_LABEL: Record<ProductType, string> = {
-  SIMPLE: 'Simple',
-  VARIABLE: 'With variations',
-  BUNDLE: 'Bundle',
-};
+const TYPES = [
+  { id: 'SIMPLE', label: 'Simple' },
+  { id: 'VARIABLE', label: 'With variations' },
+  { id: 'BUNDLE', label: 'Bundle' },
+];
+
+/** "AED 214 – 682": whole amounts without decimals, as the list in the design shows them. */
+function priceRange(price: NonNullable<Product['price']>): string {
+  const show = (minor: number) => fromMinor(minor, price.currency).replace(/\.0+$/, '');
+  const from = show(price.minMinor);
+  const to = show(price.maxMinor);
+  return `${price.currency} ${from === to ? from : `${from} – ${to}`}`;
+}
+
+const NO_FILTERS = { search: '', categoryId: '', valueId: '', collectionId: '', type: '' };
 
 export function ProductsScreen() {
   const { brandId, ready, api } = useCatalog();
   const canCreate = useCan('products.create');
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [type, setType] = useState('');
+  const canPublish = useCan('products.publish');
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [view, setView] = useState('all');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState('name');
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [problem, setProblem] = useState<string | null>(null);
+  const reset = () => {
+    setPage(1);
+    setSelected(new Set());
+  };
+  const set = (patch: Partial<typeof NO_FILTERS>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    reset();
+  };
+
   const list = useQuery({
-    queryKey: ['catalog', brandId, 'products', { search, status, type, page }],
+    queryKey: ['catalog', brandId, 'products', { view, filters, sort, page }],
     enabled: !!brandId,
     queryFn: () => {
       const q = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-      if (search) q.set('search', search);
-      if (status) q.set('status', status);
-      if (type) q.set('type', type);
-      return api.get<{ items: Product[]; total: number }>(`products?${q}`);
+      for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v);
+      if (view === 'noPrice') q.set('noPrice', 'true');
+      else if (view !== 'all') q.set('status', view);
+      if (sort === 'name') q.set('sort', 'name');
+      return api.get<{
+        items: Product[];
+        total: number;
+        counts?: { all: number; published: number; draft: number; noPrice: number };
+      }>(`products?${q}`);
     },
   });
+  const taxon = (kind: 'categories' | 'collections') => ({
+    queryKey: ['catalog', brandId, kind, 'filter'],
+    enabled: !!brandId,
+    queryFn: async () =>
+      itemsOf(await api.get<Taxon[] | { items: Taxon[] }>(`${kind}?pageSize=100`)),
+  });
+  const categories = useQuery(taxon('categories'));
+  const collections = useQuery(taxon('collections'));
+  const attributes = useQuery({
+    queryKey: ['catalog', brandId, 'attributes'],
+    enabled: !!brandId,
+    queryFn: async () =>
+      itemsOf(await api.get<Attribute[] | { items: Attribute[] }>('attributes?pageSize=200')),
+  });
+  const colourOptions = (attributes.data ?? [])
+    .flatMap((x) => x.values)
+    .filter((v) => v.colorHex)
+    .map((v) => ({ id: v.id, label: labelIn(v.translations) }));
+  const named = (rows: Taxon[] | undefined) =>
+    (rows ?? []).map((t) => ({ id: t.id, label: nameIn(t.translations) }));
+
+  const bulk = useMutation({
+    mutationFn: async (action: 'publish' | 'unpublish' | 'archive') => {
+      // One call each, so every product is checked and audited by the server on its own.
+      let failed = 0;
+      for (const id of selected) {
+        await api.post(`products/${id}/${action}`).catch(() => (failed += 1));
+      }
+      return failed;
+    },
+    onSuccess: async (failed) => {
+      setProblem(
+        failed
+          ? `${failed} of ${selected.size} could not be changed. Open them to see why (a price or market may be missing).`
+          : null,
+      );
+      setSelected(new Set());
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId] });
+    },
+  });
+
+  const counts = list.data?.counts;
+  const views = [
+    { id: 'all', label: 'All', count: counts?.all },
+    { id: 'PUBLISHED', label: 'Published', count: counts?.published },
+    { id: 'DRAFT', label: 'Drafts', count: counts?.draft },
+    { id: 'noPrice', label: 'Needs attention', count: counts?.noPrice },
+    { id: 'ARCHIVED', label: 'Archived' },
+  ];
 
   return (
     <>
@@ -61,7 +149,7 @@ export function ProductsScreen() {
               href="/products/new"
               className="inline-flex h-9 items-center rounded-md border border-action bg-action px-3.5 text-sm font-medium text-action-ink hover:bg-action-hover"
             >
-              New product
+              Add product
             </Link>
           )
         }
@@ -70,84 +158,180 @@ export function ProductsScreen() {
         <NeedsBrand ready={ready} />
       ) : (
         <>
-          <Toolbar>
-            <SearchBox
-              label="Search products"
-              placeholder="Search by name or SKU"
-              onSearch={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-            />
-            <SelectField
-              compact
-              hideLabel
-              label="Filter by status"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="PUBLISHED">Published</option>
-              <option value="ARCHIVED">Archived</option>
-            </SelectField>
-            <SelectField
-              compact
-              hideLabel
-              label="Filter by type"
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All types</option>
-              <option value="SIMPLE">Simple</option>
-              <option value="VARIABLE">With variations</option>
-              <option value="BUNDLE">Bundle</option>
-            </SelectField>
-          </Toolbar>
+          {problem && (
+            <Alert tone="warn" className="mb-3">
+              {problem}
+            </Alert>
+          )}
           <DataTable
             caption="Products"
+            toolbar={
+              <>
+                <ViewTabs
+                  label="Product views"
+                  views={views}
+                  value={view}
+                  onChange={(v) => {
+                    setView(v);
+                    reset();
+                  }}
+                />
+                <FilterBar>
+                  <SearchBox
+                    label="Search products"
+                    placeholder="Name or SKU"
+                    onSearch={(v) => v !== filters.search && set({ search: v })}
+                  />
+                  <FilterMenu
+                    label="Category"
+                    value={filters.categoryId}
+                    options={named(categories.data)}
+                    onChange={(categoryId) => set({ categoryId })}
+                  />
+                  <FilterMenu
+                    label="Colour"
+                    value={filters.valueId}
+                    options={colourOptions}
+                    onChange={(valueId) => set({ valueId })}
+                  />
+                  <FilterMenu
+                    label="Collection"
+                    value={filters.collectionId}
+                    options={named(collections.data)}
+                    onChange={(collectionId) => set({ collectionId })}
+                  />
+                  <FilterMenu
+                    label="Type"
+                    value={filters.type}
+                    options={TYPES}
+                    onChange={(type) => set({ type })}
+                  />
+                  <label className="ms-auto flex items-center gap-1 text-[13px] font-medium">
+                    Sort:
+                    <select
+                      value={sort}
+                      onChange={(e) => {
+                        setSort(e.target.value);
+                        reset();
+                      }}
+                      className="rounded-sm bg-transparent py-1"
+                    >
+                      <option value="name">Name A–Z</option>
+                      <option value="newest">Newest</option>
+                    </select>
+                  </label>
+                </FilterBar>
+              </>
+            }
+            footer={
+              <div className="px-3">
+                <Pager
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={list.data?.total ?? 0}
+                  onPage={setPage}
+                />
+              </div>
+            }
+            selection={
+              canPublish
+                ? { selected, onChange: setSelected, label: (x: Product) => nameIn(x.translations) }
+                : undefined
+            }
+            onRowClick={(x) => router.push(`/products/${x.id}`)}
             rows={list.data?.items}
-            rowKey={(p) => p.id}
+            rowKey={(x) => x.id}
             loading={list.isPending}
             error={list.isError ? errorMessage(list.error, 'We could not load products.') : null}
             onRetry={() => void list.refetch()}
-            empty={
-              search || status || type ? 'No products match these filters.' : 'No products yet.'
-            }
+            empty="No products match."
             columns={[
               {
                 id: 'name',
                 header: 'Product',
-                cell: (p) => (
-                  <Link
-                    href={`/products/${p.id}`}
-                    className="font-medium underline-offset-2 hover:underline"
-                  >
-                    {nameIn(p.translations) || 'Untitled'}
-                  </Link>
+                cell: (x) => (
+                  <span className="flex items-center gap-3">
+                    {x.imageId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={mediaUrl(brandId, x.imageId, 'thumbnail')}
+                        alt=""
+                        className="size-9 shrink-0 rounded-md border border-line object-cover"
+                      />
+                    ) : (
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-sunken text-muted">
+                        <ImageIcon size={14} aria-hidden />
+                      </span>
+                    )}
+                    <Link href={`/products/${x.id}`} className="font-medium hover:underline">
+                      {nameIn(x.translations) || 'Untitled'}
+                    </Link>
+                  </span>
                 ),
-              },
-              { id: 'type', header: 'Type', cell: (p) => TYPE_LABEL[p.type] },
-              {
-                id: 'sku',
-                header: 'SKU',
-                cell: (p) => p.sku ?? <span className="text-muted">Per variation</span>,
               },
               {
                 id: 'status',
                 header: 'Status',
-                cell: (p) => <StatusTag value={p.status} label={visibilityLabel[p.visibility]} />,
+                cell: (x) => <StatusTag value={x.status} label={visibilityLabel[x.visibility]} />,
               },
-              { id: 'markets', header: 'Markets', cell: (p) => p.marketIds.length },
+              {
+                id: 'sizes',
+                header: 'Sizes',
+                className: 'text-muted',
+                cell: (x) =>
+                  x.type === 'VARIABLE'
+                    ? `${x.variationCount ?? 0} ${x.variationCount === 1 ? 'size' : 'sizes'}`
+                    : x.type === 'BUNDLE'
+                      ? 'Bundle'
+                      : '1 piece',
+              },
+              {
+                id: 'colours',
+                header: 'Colours',
+                cell: (x) =>
+                  x.colours?.length ? (
+                    <span className="flex">
+                      <span className="sr-only">{x.colours.map((c) => c.key).join(', ')}</span>
+                      {x.colours.map((c) => (
+                        <span
+                          key={c.key}
+                          aria-hidden
+                          title={c.key}
+                          className="-me-1 size-3.5 rounded-full border border-line-strong"
+                          style={{ background: c.hex }}
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  ),
+              },
+              {
+                id: 'category',
+                header: 'Category',
+                className: 'text-muted',
+                cell: (x) => x.categoryName ?? '—',
+              },
+              {
+                id: 'price',
+                header: 'Price',
+                className: 'text-end whitespace-nowrap',
+                cell: (x) =>
+                  x.price ? priceRange(x.price) : <StatusTag value="PENDING" label="No price" />,
+              },
             ]}
           />
-          <Pager page={page} pageSize={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />
+          <BulkBar count={selected.size} noun="products" onClear={() => setSelected(new Set())}>
+            <Button size="sm" busy={bulk.isPending} onClick={() => bulk.mutate('publish')}>
+              Publish
+            </Button>
+            <Button size="sm" onClick={() => bulk.mutate('unpublish')}>
+              Move to draft
+            </Button>
+            <Button size="sm" onClick={() => bulk.mutate('archive')}>
+              Archive
+            </Button>
+          </BulkBar>
         </>
       )}
     </>

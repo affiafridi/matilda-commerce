@@ -10,27 +10,47 @@ import {
   useState,
 } from 'react';
 
+/** Shared look of text inputs and selects: one border, a focus ring drawn as a second border. */
+export const FIELD_CONTROL =
+  'h-[34px] w-full rounded-md border bg-surface px-2.5 text-sm text-ink placeholder:text-muted hover:border-[#a9a9b0] focus:border-focus focus:shadow-[0_0_0_1px_var(--focus)] focus:outline-none disabled:bg-sunken disabled:text-muted';
+
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
 type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
+type ButtonSize = 'md' | 'sm';
+
 const BUTTON_BASE =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON_SIZE: Record<ButtonSize, string> = {
+  md: 'h-8 px-3 text-sm',
+  sm: 'h-7 px-2.5 text-[13px]',
+};
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-action bg-action text-action-ink hover:bg-action-hover',
-  secondary: 'border-line-strong bg-surface text-ink hover:bg-sunken',
-  quiet: 'border-transparent bg-transparent text-ink-2 hover:bg-sunken',
-  danger: 'border-line-strong bg-surface text-danger hover:bg-danger-bg',
+  primary: 'border-action bg-action text-action-ink shadow-btn hover:bg-action-hover',
+  secondary: 'border-line-strong bg-surface text-ink shadow-btn hover:bg-hover',
+  quiet: 'border-transparent bg-transparent text-ink-2 hover:bg-sunken hover:text-ink',
+  danger: 'border-line-strong bg-surface text-danger shadow-btn hover:bg-danger-bg',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   /** Shows a busy state and blocks repeat submits while a request is in flight. */
   busy?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', busy = false, className, disabled, children, type = 'button', ...rest },
+  {
+    variant = 'secondary',
+    size = 'md',
+    busy = false,
+    className,
+    disabled,
+    children,
+    type = 'button',
+    ...rest
+  },
   ref,
 ) {
   return (
@@ -39,7 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cx(BUTTON_BASE, BUTTON_VARIANT[variant], className)}
+      className={cx(BUTTON_BASE, BUTTON_SIZE[size], BUTTON_VARIANT[variant], className)}
       {...rest}
     >
       {children}
@@ -77,8 +97,10 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={cx(
-            'h-9 w-full rounded-md border bg-surface px-3 text-sm text-ink placeholder:text-muted disabled:bg-sunken disabled:text-muted',
-            error ? 'border-danger' : 'border-line-strong',
+            FIELD_CONTROL,
+            error
+              ? 'border-danger focus:border-danger focus:shadow-[0_0_0_1px_var(--danger)]'
+              : 'border-line-strong',
             isPassword && 'pe-10',
             className,
           )}
@@ -115,7 +137,7 @@ const ALERT_TONE: Record<AlertTone, string> = {
   danger: 'border-danger bg-danger-bg text-danger',
   warn: 'border-warn bg-warn-bg text-warn',
   ok: 'border-ok bg-ok-bg text-ok',
-  info: 'border-line-strong bg-sunken text-ink-2',
+  info: 'border-info bg-info-bg text-ink-2',
 };
 
 /** Inline message. Errors are announced immediately; everything else politely. */
@@ -131,7 +153,11 @@ export function Alert({
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cx('rounded-md border-s-4 px-3 py-2 text-[13px]', ALERT_TONE[tone], className)}
+      className={cx(
+        'rounded-md border-s-[3px] px-3 py-2.5 text-[13px]',
+        ALERT_TONE[tone],
+        className,
+      )}
     >
       {children}
     </div>
@@ -160,7 +186,7 @@ export const CodeField = forwardRef<
 export function PageTitle({ title, lede }: { title: string; lede?: string }) {
   return (
     <div className="mb-5">
-      <h1 className="text-lg font-semibold text-ink">{title}</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
       {lede && <p className="mt-1 text-[13px] text-muted">{lede}</p>}
     </div>
   );

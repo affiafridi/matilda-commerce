@@ -62,11 +62,6 @@ export default function RolesPage() {
       )}
       {roles.data && permissions.data && (
         <>
-          <p className="mb-3 max-w-2xl text-[13px] text-ink-2">
-            Each column is a role and each row a permission. A filled square means the role grants
-            it. System roles are fixed; clone one to adjust it. Permissions marked sensitive ask for
-            a fresh two-factor code before they are used.
-          </p>
           <div className="max-h-[70vh] overflow-auto rounded-md border border-line bg-surface">
             <table className="w-full border-collapse text-[13px]">
               <caption className="sr-only">Permissions granted by each role</caption>

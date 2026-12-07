@@ -99,11 +99,6 @@ export function PaymentSettingsScreen() {
         <NeedsBrand ready={ready} what="Payment settings" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            Each brand and market has its own payment methods. Saving a method creates a new version
-            and switches the previous one off; payments already made keep the version they were
-            taken with. Credentials are encrypted and cannot be read back.
-          </p>
           {error && (
             <Alert tone="danger" className="mb-3">
               {error}

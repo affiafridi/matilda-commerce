@@ -74,10 +74,7 @@ export function MenusScreen() {
   });
   return (
     <>
-      <PageHeader
-        title="Menus and footer"
-        lede="A market without a menu of its own uses the one for all markets."
-      />
+      <PageHeader title="Menus and footer" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Menus" />
       ) : (

@@ -1,9 +1,25 @@
 # Progress
 
-Last updated: 2026-12-04
+Last updated: 2026-12-07
 
 
-## Phase 7 status (2026-12-04): steps 7.1 to 7.13 done, AWAITING THE OWNER'S REVIEW
+## 2026-12-07 — Admin design match and popups (awaiting owner review)
+
+Built; code checks and admin unit tests pass. All 44 browser tests pass (2026-12-07). **Still to run:** database integration tests (stopped at the owner's request).
+
+## Phase 7 status: complete, approved by the owner on 2026-12-07
+
+- 2026-12-07: Real flower products imported into the development shop (not production). Photos (199 attachments on 73 products, 191 files, 83 MB) were added with the owner's permission. Still open: colours were set from the photos and approved by the owner on 2026-12-07 (73 products, with Peach added; kept in the database and the untracked `data/import/colour-suggestions.json`, so a production load must carry them over), same-named products to merge, one product without prices, Arabic texts.
+- 2026-12-07: Real branches from the owner entered in the development database (Al Quoz and International City in Dubai, Khalifa City in Abu Dhabi, Muwaileh Commercial in Sharjah) with delivery cities per brand. The test branch and test product were removed. Ajman is served by Muwaileh Commercial (confirmed by the owner). Still missing: addresses, phones, opening hours, delivery charges, methods and time slots.
+- 2026-12-07: Customer account page designs (sign in, create account, forgot password, new password, with confirmation, expired-link and error states, English and Arabic) approved by the owner: `docs/design/storefront-mockups/account.html`. Design only; building them belongs to Phase 8. The Arabic wording still needs a native speaker.
+- 2026-12-07: Admin redesign mockup approved by the owner (`docs/design/admin-mockups/admin.html`); not built yet. Owner decision: Arabic and right-to-left only on the customer side; the admin stays English, left to right.
+- Admin rebuild step A.2 (shell): dark top bar with one brand/market/branch switcher, Ctrl K search over orders, products and customers, eight-section sidebar, Settings hub (`/settings`), phone menu. The collapse-sidebar button is gone (not in the approved design) and the mockup's "Sales channels" link is not built (there is no storefront to open yet). 22 unit and 41 browser tests pass.
+- 2026-12-07: Admin rebuild steps A.3 to A.9: Home with real figures (new read-only overview API), order list views with delivery time and area, two-column order page, product list views and price table, one-panel lists, Settings breadcrumb, stacked phone rows for orders, production and deliveries, accessibility test over every screen. Known limits in [ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md) section 9. Awaiting the owner's final review.
+- 2026-12-07: Admin rebuild plan approved ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)). Step A.1 (foundations) done: refined colour tokens; restyled buttons, inputs, selects, alerts, page headers, panels, drawers and tables; new shared pieces (list views, filter chips, row selection with a bulk-action bar, save bar for unsaved changes, empty state, two-column layout); status colours moved to `src/lib/status-tone.ts` with a test that every order, payment, delivery, production and refund status has one. Screens keep their logic; they adopt the new pieces in steps A.4 to A.8. No right-to-left handling had to be removed: the admin frame was already left to right, and the `dir="rtl"` on Arabic content fields stays so editors can type Arabic product and page text.
+
+Phase 8 (Matilda Flower Storefront) needs its own plan and explicit owner approval before any build work. Storefront design mockups made on 2026-12-07 are in `docs/design/storefront-mockups/refined.html` (home, collection, product, checkout, mega menu, search, mini cart); the owner said the direction "looks good". They are design only.
+
+Added before Phase 8 at the owner's request (2026-12-07): product filtering by attribute values (colour, stem count) and price range, and a list of available filters (API only; the buttons come with the storefront). Not built: filtering by delivery date and area. Filtering by price or attribute ranks products in memory, like price sorting; it has not been measured on a large catalog.
 
 The owner approved [PHASE-7-PLAN.md](PHASE-7-PLAN.md) (steps 7.1 to 7.13, decisions D7-01 to D7-14 as recommended).
 

@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { readState, stepUpIfAsked } from './support-ui';
+import { chooseBrand, readState, stepUpIfAsked } from './support-ui';
 
 /** Content, search and marketing screens (Phase 7 steps 7.11 and 7.12). */
 
@@ -8,9 +8,7 @@ const run = state.runId.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 async function chooseFlower(page: Page): Promise<void> {
   await page.goto('/products');
-  await page
-    .getByRole('combobox', { name: 'Brand', exact: true })
-    .selectOption({ label: 'Matilda Flower' });
+  await chooseBrand(page, 'Matilda Flower');
 }
 
 async function open(page: Page, path: string, heading: string): Promise<void> {
@@ -118,6 +116,8 @@ test.describe('Super Admin', () => {
     await expect(page.getByRole('button', { name: `/old-${run}` })).toBeVisible();
     const looping = await add(`/new-${run}`, `/old-${run}`);
     await expect(looping.getByRole('alert')).toContainText(/itself|redirect/i);
+    // A refused change also says so in a popup, which is closed first.
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Go back and fix' }).click();
     await looping.getByRole('button', { name: 'Cancel' }).click();
 
     await open(page, '/seo/settings', 'Search settings');
@@ -172,7 +172,9 @@ test.describe('Catalog Manager', () => {
     await page.goto('/');
     const nav = page.getByRole('navigation').first();
     await expect(nav.getByRole('link', { name: 'Products' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Tracking' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Campaigns' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Marketing' })).toHaveCount(0);
+    await page.goto('/settings');
+    await expect(page.getByRole('link', { name: 'Your account and security' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tracking and cookies' })).toHaveCount(0);
   });
 });

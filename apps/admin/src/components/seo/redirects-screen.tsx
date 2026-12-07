@@ -71,7 +71,6 @@ export function RedirectsScreen() {
     <>
       <PageHeader
         title="Redirects"
-        lede="Old addresses that lead to new ones. Changing a published address adds one by itself."
         actions={
           canEdit &&
           brandId && (
@@ -139,10 +138,7 @@ export function RedirectsScreen() {
           <Pager page={page} pageSize={PAGE_SIZE} total={list.data?.total ?? 0} onPage={setPage} />
 
           <div className="mt-6">
-            <Section
-              title="Missing addresses"
-              description="Addresses visitors asked for that had nothing to show."
-            >
+            <Section title="Missing addresses">
               <DataTable
                 caption="Missing addresses"
                 rows={missing.data?.items}

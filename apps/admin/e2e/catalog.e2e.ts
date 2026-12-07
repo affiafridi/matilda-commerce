@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readState, stepUpIfAsked } from './support-ui';
+import { chooseBrand, openStoreSwitcher, readState, stepUpIfAsked } from './support-ui';
 
 const state = readState();
 
@@ -17,9 +17,7 @@ test.describe('Super Admin', () => {
     const product = `E2E product ${state.runId}`;
 
     await page.goto('/tags');
-    await page
-      .getByRole('combobox', { name: 'Brand', exact: true })
-      .selectOption({ label: 'Matilda Flower' });
+    await chooseBrand(page, 'Matilda Flower');
     await page.getByRole('button', { name: 'New tag' }).click();
     const drawer = page.getByRole('dialog');
     await drawer.getByLabel('Name (English)').fill(tag);
@@ -32,12 +30,12 @@ test.describe('Super Admin', () => {
     await page.getByRole('button', { name: 'Create product' }).click();
     await stepUpIfAsked(page);
     await expect(page.getByRole('heading', { name: product, level: 1 })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Product sections' })).toBeVisible();
-    for (const name of ['Details', 'Content', 'Organise', 'Pricing', 'Media']) {
-      await expect(page.getByRole('tab', { name })).toBeVisible();
+    for (const name of ['Photos', 'Sizes and prices', 'Status', 'Organisation']) {
+      await expect(page.getByRole('heading', { name })).toBeVisible();
     }
     // A draft with no market or price cannot be published.
-    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('radio', { name: 'Published' }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await stepUpIfAsked(page);
     await expect(page.getByRole('alert').first()).toBeVisible();
 
@@ -52,15 +50,24 @@ test.describe('Catalog Manager', () => {
 
   test('works in one brand only and sees the catalog menu', async ({ page }) => {
     await page.goto('/products');
-    const brand = page.getByRole('combobox', { name: 'Brand', exact: true });
+    const switcher = await openStoreSwitcher(page);
+    const brand = switcher.getByRole('radio', { name: 'Matilda Flower' });
+    await expect(brand).toBeChecked();
     await expect(brand).toBeDisabled();
-    await expect(brand).toHaveValue(state.brandId);
+    await page.keyboard.press('Escape');
     const nav = page.getByRole('navigation').first();
-    for (const name of ['Products', 'Categories', 'Collections', 'Tags', 'Attributes']) {
+    for (const name of [
+      'Products',
+      'All products',
+      'Categories',
+      'Collections',
+      'Tags',
+      'Attributes',
+    ]) {
       await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(nav.getByRole('link', { name: 'Media library' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'New product' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add product' }).first()).toBeVisible();
   });
 
   test('cannot read another brand through the API', async ({ page }) => {

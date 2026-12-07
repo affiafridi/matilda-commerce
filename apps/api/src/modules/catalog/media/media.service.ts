@@ -17,7 +17,18 @@ import { MEDIA_STORAGE, type MediaStorage } from './storage';
 export const mediaListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+  /** File name or alt text. */
+  search: z.string().trim().max(100).optional(),
+  filter: z.enum(['all', 'noAlt', 'noProduct']).default('all'),
+  sort: z.enum(['newest', 'oldest', 'name', 'largest']).default('newest'),
 });
+
+const MEDIA_ORDER = {
+  newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  name: [{ originalFilename: 'asc' }, { id: 'asc' }],
+  largest: [{ byteSize: 'desc' }, { id: 'desc' }],
+} as const;
 
 export const putAltBody = z.object({
   translations: z
@@ -149,17 +160,42 @@ export class MediaService {
 
   list(actor: AdminActor, brandId: string, q: z.infer<typeof mediaListQuery>) {
     return this.access.run(actor, brandId, 'media.manage', async (tx) => {
-      const [total, rows] = await Promise.all([
-        tx.mediaAsset.count({ where: { brandId } }),
+      const noAlt = { translations: { none: { language: REQUIRED_LANGUAGE } } };
+      const noProduct = {
+        ProductMediaMediaAssetRel1: { none: { product: { deletedAt: null } } },
+        VariationMediaAssetRel1: { none: { deletedAt: null } },
+      };
+      const text = q.search && { contains: q.search, mode: 'insensitive' as const };
+      const where = {
+        brandId,
+        ...(q.filter === 'noAlt' && noAlt),
+        ...(q.filter === 'noProduct' && noProduct),
+        ...(text && {
+          OR: [{ originalFilename: text }, { translations: { some: { altText: text } } }],
+        }),
+      };
+      const [total, rows, all, missingAlt, offProduct] = await Promise.all([
+        tx.mediaAsset.count({ where }),
         tx.mediaAsset.findMany({
-          where: { brandId },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          where,
+          orderBy: [...MEDIA_ORDER[q.sort]],
           take: q.limit,
           skip: q.offset,
           include: { translations: true, variants: true },
         }),
+        tx.mediaAsset.count({ where: { brandId } }),
+        tx.mediaAsset.count({ where: { brandId, ...noAlt } }),
+        tx.mediaAsset.count({ where: { brandId, ...noProduct } }),
       ]);
-      return { total, items: rows.map((r) => this.shape(r)) };
+      const usedOn = await this.productsUsing(
+        tx,
+        rows.map((r) => r.id),
+      );
+      return {
+        total,
+        counts: { all, noAlt: missingAlt, noProduct: offProduct },
+        items: rows.map((r) => ({ ...this.shape(r), usedOn: usedOn.get(r.id) ?? [] })),
+      };
     });
   }
 
@@ -372,6 +408,35 @@ export class MediaService {
     });
     if (!row) throw notFound('Media');
     return this.shape(row);
+  }
+
+  /** The products that show each picture, in their gallery or on one of their variations. */
+  private async productsUsing(tx: Tx, ids: string[]) {
+    const product = {
+      select: {
+        id: true,
+        translations: { where: { language: REQUIRED_LANGUAGE }, select: { name: true } },
+      },
+    };
+    const [gallery, variations] = await Promise.all([
+      tx.productMedia.findMany({
+        where: { mediaAssetId: { in: ids }, product: { deletedAt: null } },
+        select: { mediaAssetId: true, product },
+      }),
+      tx.variation.findMany({
+        where: { mediaAssetId: { in: ids }, deletedAt: null },
+        select: { mediaAssetId: true, product },
+      }),
+    ]);
+    const used = new Map<string, Array<{ id: string; name: string }>>();
+    for (const link of [...gallery, ...variations]) {
+      const list = used.get(link.mediaAssetId!) ?? [];
+      if (!list.some((p) => p.id === link.product.id)) {
+        list.push({ id: link.product.id, name: link.product.translations[0]?.name ?? 'Untitled' });
+      }
+      used.set(link.mediaAssetId!, list);
+    }
+    return used;
   }
 
   private shape(row: {

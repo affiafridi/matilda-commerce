@@ -579,6 +579,206 @@ describe('public catalog read API (host resolution, visibility, languages)', () 
     expect(JSON.stringify(detail.body)).not.toContain('CK');
   });
 
+  describe('colour, size and price filters', () => {
+    async function attribute(
+      key: string,
+      values: { key: string; colorHex?: string }[],
+      kind = 'TEXT',
+    ) {
+      const res = await manager.call('post', base(brandA, 'attributes'), {
+        key,
+        kind,
+        translations: tr(key),
+        values: values.map((v, i) => ({ ...v, sortOrder: i, translations: tr(v.key) })),
+      });
+      expect(res.status).toBe(201);
+      return res.body as { id: string; values: { id: string; key: string }[] };
+    }
+    const use = (
+      a: Awaited<ReturnType<typeof attribute>>,
+      keys: string[],
+      drivesVariations = false,
+      visible = true,
+    ) => ({
+      attributeId: a.id,
+      drivesVariations,
+      visible,
+      valueIds: a.values.filter((v) => keys.includes(v.key)).map((v) => v.id),
+    });
+
+    /** Two bouquets sold by stem count and one simple box, each with colours. */
+    async function shop() {
+      const colour = await attribute(
+        'colour',
+        [
+          { key: 'red', colorHex: '#B3122A' },
+          { key: 'pink', colorHex: '#EF9FB4' },
+          { key: 'white', colorHex: '#FBF8F2' },
+        ],
+        'COLOR',
+      );
+      const stems = await attribute(
+        'stems',
+        [{ key: '18' }, { key: '31' }, { key: '51' }],
+        'NUMBER',
+      );
+      const bouquet = async (name: string, colours: string[], prices: Record<string, number>) => {
+        const created = await manager.call('post', base(brandA, 'products'), {
+          type: 'VARIABLE',
+          translations: [en(name)],
+        });
+        const id = created.body.id as string;
+        const set = await manager.call('put', P(id, '/attributes'), {
+          attributes: [use(colour, colours), use(stems, Object.keys(prices), true)],
+        });
+        expect(set.status).toBe(200);
+        const gen = await manager.call('post', P(id, '/variations/generate'), {
+          skuPrefix: name.toUpperCase().replace(/ /g, '-'),
+        });
+        expect(gen.status).toBe(200);
+        await manager.call('put', P(id, '/availability'), { marketIds: [marketA], branchIds: [] });
+        const chosen = await asPlatform((tx) =>
+          tx.variationValue.findMany({ where: { productId: id } }),
+        );
+        const byStem = chosen.flatMap((c) => {
+          const key = stems.values.find((x) => x.id === c.attributeValueId)?.key;
+          return key ? [aed(prices[key] ?? 0, {}, c.variationId)] : [];
+        });
+        expect((await manager.call('put', P(id, '/prices'), { prices: byStem })).status).toBe(200);
+        expect((await manager.call('post', P(id, '/publish'))).status).toBe(200);
+        return id;
+      };
+      await bouquet('Rose Reverie', ['red', 'pink'], { '18': 29900, '51': 84800 });
+      await bouquet('White Charm', ['white'], { '18': 26500, '31': 46500 });
+      const box = await listed('Grace Box', 18000);
+      await manager.call('put', P(box.id, '/attributes'), { attributes: [use(colour, ['pink'])] });
+      expect((await box.publish()).status).toBe(200);
+      return { colour, stems, box: box.id };
+    }
+    type Item = { name: string; price: { amount: number; from: boolean } };
+    const names = async (query: string) => {
+      const res = await get(`/products?${query}`);
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(res.body.items.length);
+      return (res.body.items as Item[]).map((i) => i.name).sort();
+    };
+
+    it('filters by colour: any of the chosen values', async () => {
+      await shop();
+      expect(await names('attr=colour:white')).toEqual(['White Charm']);
+      expect(await names('attr=colour:pink')).toEqual(['Grace Box', 'Rose Reverie']);
+      expect(await names('attr=colour:red,white')).toEqual(['Rose Reverie', 'White Charm']);
+      expect(await names('attr=colour:blue')).toEqual([]);
+      expect(await names('attr=nothing:red')).toEqual([]);
+    });
+
+    it('needs every chosen attribute, and prices the card from the matching sizes', async () => {
+      await shop();
+      expect(await names('attr=stems:51')).toEqual(['Rose Reverie']);
+      expect(await names('attr=stems:18&attr=colour:white')).toEqual(['White Charm']);
+      expect(await names('attr=stems:51&attr=colour:white')).toEqual([]);
+      const res = await get('/products?attr=stems:31,51&sort=price_desc');
+      expect((res.body.items as Item[]).map((i) => [i.name, i.price.amount, i.price.from])).toEqual(
+        [
+          ['Rose Reverie', 84800, false],
+          ['White Charm', 46500, false],
+        ],
+      );
+    });
+
+    it('filters by price range on the price paid now, for the chosen size', async () => {
+      await shop();
+      expect(await names('maxPrice=20000')).toEqual(['Grace Box']);
+      expect(await names('minPrice=40000')).toEqual(['Rose Reverie', 'White Charm']);
+      expect(await names('minPrice=26500&maxPrice=29900')).toEqual(['Rose Reverie', 'White Charm']);
+      // The 51 stem size costs 848: a cheaper size of the same bouquet does not count.
+      expect(await names('attr=stems:51&maxPrice=30000')).toEqual([]);
+      await live('Sale Box', 50000, {
+        priceExtra: {
+          sale: 19000,
+          saleStartsAt: new Date(Date.now() - 3_600_000).toISOString(),
+          saleEndsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+      });
+      expect(await names('maxPrice=19000&limit=47')).toEqual(['Grace Box', 'Sale Box']);
+    });
+
+    it('does not offer a size that is switched off, or an attribute hidden from shoppers', async () => {
+      const { colour, box } = await shop();
+      await asPlatform(async (tx) => {
+        const big = await tx.marketPrice.findFirstOrThrow({
+          where: { regularMinor: 84800 },
+          select: { variationId: true },
+        });
+        await tx.variation.update({ where: { id: big.variationId! }, data: { active: false } });
+      });
+      await manager.call('put', P(box, '/attributes'), {
+        attributes: [use(colour, ['pink'], false, false)],
+      });
+      expect(await names('attr=stems:51')).toEqual([]);
+      expect(await names('attr=colour:pink')).toEqual(['Rose Reverie']);
+    });
+
+    it('refuses filters it cannot read', async () => {
+      for (const query of [
+        'attr=colour',
+        'attr=colour:',
+        'attr=:red',
+        'attr=Colour:RED',
+        'minPrice=-1',
+        'maxPrice=1.5',
+        'minPrice=500&maxPrice=100',
+      ]) {
+        expect([query, (await get(`/products?${query}`)).status]).toEqual([query, 400]);
+      }
+    });
+
+    it('lists the filters that have something to show, for the whole shop or one category', async () => {
+      const { box } = await shop();
+      const res = await get('/filters');
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toContain('max-age=30');
+      expect(res.body.price).toEqual({ currency: 'AED', min: 18000, max: 84800 });
+      expect(res.body.attributes).toEqual([
+        {
+          key: 'colour',
+          label: 'colour',
+          kind: 'COLOR',
+          values: [
+            { key: 'red', label: 'red', colorHex: '#B3122A', count: 1 },
+            { key: 'pink', label: 'pink', colorHex: '#EF9FB4', count: 2 },
+            { key: 'white', label: 'white', colorHex: '#FBF8F2', count: 1 },
+          ],
+        },
+        {
+          key: 'stems',
+          label: 'stems',
+          kind: 'NUMBER',
+          values: [
+            { key: '18', label: '18', colorHex: null, count: 2 },
+            { key: '31', label: '31', colorHex: null, count: 1 },
+            { key: '51', label: '51', colorHex: null, count: 1 },
+          ],
+        },
+      ]);
+      const cat = await manager.call('post', base(brandA, 'categories'), {
+        translations: [en('Boxes')],
+        status: 'PUBLISHED',
+      });
+      await manager.call('put', P(box, '/taxonomy'), {
+        primaryCategoryId: null,
+        categoryIds: [cat.body.id],
+        collectionIds: [],
+        tagIds: [],
+      });
+      const inBoxes = await get('/filters?category=boxes');
+      expect(inBoxes.body.price).toEqual({ currency: 'AED', min: 18000, max: 18000 });
+      expect(inBoxes.body.attributes.map((a: { key: string }) => a.key)).toEqual(['colour']);
+      const beta = await get('/filters', 'beta.test');
+      expect(beta.body).toMatchObject({ price: null, attributes: [] });
+    });
+  });
+
   it('shows bundle components', async () => {
     const rose = await live('Rose', 5000);
     const gift = await listed('Gift Set', 12000, { type: 'BUNDLE' });

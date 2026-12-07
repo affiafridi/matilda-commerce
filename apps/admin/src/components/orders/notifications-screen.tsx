@@ -68,9 +68,6 @@ interface LogRow {
   sentAt: string | null;
 }
 
-const tone = (s: string) =>
-  ['FAILED', 'DEAD'].includes(s) ? 'FAILED' : s === 'SENT' ? 'ACTIVE' : 'DRAFT';
-
 /** The words of the messages customers receive, per event, channel and language, and a log of what was sent. */
 export function NotificationsScreen() {
   const { brandId, ready, api } = useBrandApi('notifications');
@@ -109,18 +106,12 @@ export function NotificationsScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Messages"
-        lede="The emails and in-app messages customers receive about their orders. Until you write your own, a plain built-in wording is used."
-      />
+      <PageHeader title="Messages" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Messages" />
       ) : (
         <>
-          <Section
-            title="Wording"
-            description="A new version replaces the live one and earlier versions are kept, so every sent message can be traced. WhatsApp and SMS arrive when a provider is chosen."
-          >
+          <Section title="Wording">
             <Toolbar>
               <SelectField
                 compact
@@ -170,10 +161,7 @@ export function NotificationsScreen() {
             />
           </Section>
 
-          <Section
-            title="What was sent"
-            description="Recipients are partly hidden. Messages are kept for 30 days."
-          >
+          <Section title="What was sent">
             <Toolbar>
               <SelectField
                 compact
@@ -206,7 +194,7 @@ export function NotificationsScreen() {
                   header: 'Status',
                   cell: (r) => (
                     <>
-                      <StatusTag value={tone(r.status)} label={words(r.status)} />
+                      <StatusTag value={r.status} label={words(r.status)} />
                       {r.lastError && (
                         <span className="block text-xs text-muted">{r.lastError}</span>
                       )}

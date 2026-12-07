@@ -36,10 +36,7 @@ export function CalendarScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Branch calendar"
-        lede="Set when each branch is open and which days it is closed. The delivery times offered to customers follow these hours."
-      />
+      <PageHeader title="Branch calendar" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="The branch calendar" />
       ) : branches.length === 0 ? (
@@ -117,12 +114,8 @@ function HoursEditor({ branchId }: { branchId: string }) {
     },
   });
 
-  const zone = hours.data ? ` Time zone: ${hours.data.timezone}.` : '';
   return (
-    <Section
-      title="Opening hours"
-      description={`When this branch is open each week. Orders are only prepared and handed over while it is open. Need a lunch break? Add a second time range.${zone}`}
-    >
+    <Section title={hours.data ? `Opening hours (${hours.data.timezone})` : 'Opening hours'}>
       {hours.isError && (
         <Alert tone="danger">{errorMessage(hours.error, 'We could not load the hours.')}</Alert>
       )}
@@ -281,10 +274,7 @@ function Closures({
   });
 
   return (
-    <Section
-      title="Closed dates"
-      description="Holidays and other days with no deliveries. A closed date stops orders for that day even when the weekly hours say open."
-    >
+    <Section title="Closed dates">
       {error && (
         <Alert tone="danger" className="mb-3">
           {error}

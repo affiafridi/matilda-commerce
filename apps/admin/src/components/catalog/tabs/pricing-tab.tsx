@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useScope } from '@/components/scope-context';
 import { SelectField } from '@/components/ui/kit';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { Alert, Button, cx, FIELD_CONTROL, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import {
   type Attribute,
@@ -183,54 +183,73 @@ export function PricingTab({ product, canEdit, refresh }: TabProps) {
         </Alert>
       )}
       {prices.isError && <Alert tone="danger">{errorMessage(prices.error)}</Alert>}
-      {targets.map((t) =>
-        soldIn.map((m) =>
-          m.currencies.map((c) => {
-            const k = key(t.id, m.id, c.currencyCode);
-            const cell = cells[k] ?? EMPTY;
-            const where = `${t.label} ${m.code.toUpperCase()} ${c.currencyCode}`;
-            return (
-              <fieldset key={k} className="mt-4 rounded-md border border-line p-3">
-                <legend className="px-1 text-[13px] font-medium">
-                  {product.type === 'VARIABLE' ? `${t.label} · ` : ''}
-                  {m.code.toUpperCase()} · {c.currencyCode}
-                </legend>
-                <div className="grid gap-x-3 sm:grid-cols-2">
-                  <TextField
-                    label={`Regular price ${where}`}
-                    inputMode="decimal"
-                    disabled={!editable}
-                    value={cell.regular}
-                    onChange={(e) => setCell(k, { regular: e.target.value })}
-                    help={`In ${c.currencyCode}, e.g. 150.00. Leave empty for no price.`}
-                  />
-                  <TextField
-                    label={`Sale price ${where}`}
-                    inputMode="decimal"
-                    disabled={!editable}
-                    value={cell.sale}
-                    onChange={(e) => setCell(k, { sale: e.target.value })}
-                    help="Optional, below the regular price."
-                  />
-                  <TextField
-                    label={`Sale starts ${where}`}
-                    type="datetime-local"
-                    disabled={!editable}
-                    value={cell.starts}
-                    onChange={(e) => setCell(k, { starts: e.target.value })}
-                  />
-                  <TextField
-                    label={`Sale ends ${where}`}
-                    type="datetime-local"
-                    disabled={!editable}
-                    value={cell.ends}
-                    onChange={(e) => setCell(k, { ends: e.target.value })}
-                  />
-                </div>
-              </fieldset>
-            );
-          }),
-        ),
+      {soldIn.length > 0 && targets.length > 0 && (
+        <div className="relative mt-3 overflow-x-auto rounded-lg border border-line bg-surface">
+          <table className="w-full min-w-[40rem] text-[13px]">
+            <caption className="sr-only">Prices</caption>
+            <thead>
+              <tr className="border-b border-line bg-raised text-xs text-muted">
+                {['Item', 'Regular price', 'Sale price', 'Sale starts', 'Sale ends'].map((h) => (
+                  <th key={h} scope="col" className="px-3 py-2 text-start font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {targets.flatMap((t) =>
+                soldIn.flatMap((m) =>
+                  m.currencies.map((c) => {
+                    const k = key(t.id, m.id, c.currencyCode);
+                    const cell = cells[k] ?? EMPTY;
+                    const where = `${t.label} ${m.code.toUpperCase()} ${c.currencyCode}`;
+                    const input = (
+                      name: string,
+                      field: keyof Cell,
+                      type: 'text' | 'datetime-local' = 'text',
+                    ) => (
+                      <td className="px-3 py-2">
+                        <input
+                          aria-label={`${name} ${where}`}
+                          type={type}
+                          inputMode={type === 'text' ? 'decimal' : undefined}
+                          disabled={!editable}
+                          value={cell[field]}
+                          onChange={(e) => setCell(k, { [field]: e.target.value })}
+                          className={cx(
+                            FIELD_CONTROL,
+                            'h-8 border-line-strong',
+                            type === 'text' ? 'w-28 text-end tabular' : 'w-48',
+                          )}
+                        />
+                      </td>
+                    );
+                    return (
+                      <tr key={k} className="border-b border-line last:border-b-0">
+                        <th scope="row" className="px-3 py-2 text-start font-medium">
+                          {t.label}
+                          <span className="block text-xs font-normal text-muted">
+                            {m.code.toUpperCase()} · {c.currencyCode}
+                          </span>
+                        </th>
+                        {input('Regular price', 'regular')}
+                        {input('Sale price', 'sale')}
+                        {input('Sale starts', 'starts', 'datetime-local')}
+                        {input('Sale ends', 'ends', 'datetime-local')}
+                      </tr>
+                    );
+                  }),
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {soldIn.length > 0 && targets.length > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          Leave a regular price empty for no price. A sale price is optional and lower than the
+          regular price.
+        </p>
       )}
       {editable && soldIn.length > 0 && targets.length > 0 && (
         <SaveBar

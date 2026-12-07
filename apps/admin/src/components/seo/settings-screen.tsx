@@ -51,10 +51,7 @@ export function SeoSettingsScreen() {
   const current = settings.data?.find((s) => s.language === language);
   return (
     <>
-      <PageHeader
-        title="Search settings"
-        lede="Saved settings apply to the site straight away. A market without its own uses those for all markets."
-      />
+      <PageHeader title="Search settings" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Search settings" />
       ) : (
@@ -153,10 +150,7 @@ function SettingsForm({
           {error}
         </Alert>
       )}
-      <Section
-        title="Title patterns"
-        description="Used where an item has no search title of its own. Leave empty to use the usual pattern."
-      >
+      <Section title="Title patterns">
         {SEO_PAGE_TYPES.map((type) => (
           <TextField
             key={type}
@@ -175,10 +169,7 @@ function SettingsForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </Section>
-      <Section
-        title="About the business"
-        description="Shared with search engines as structured data. Nothing is shown unless you enter it."
-      >
+      <Section title="About the business">
         <TextField
           label="Business name"
           disabled={!canEdit}

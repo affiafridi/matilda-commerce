@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { SESSION_KEY, errorMessage } from '@/lib/auth';
 import { handlers, http } from '@/lib/http';
+import { type Problem, ProblemDialog, problemOf } from './problem-dialog';
 import { Alert, Button, CodeField } from './ui/primitives';
 
 /**
@@ -18,10 +19,16 @@ export function Providers({ children }: { children: ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }),
   );
   const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
   useEffect(() => {
+    handlers.onProblem = (error) => setProblem(problemOf(error));
     handlers.onUnauthenticated = () => {
+      // Only someone who was signed in needs telling; a first visit just goes to sign-in.
+      if (queryClient.getQueryData(SESSION_KEY)) {
+        setProblem({ kind: 'signedOut', message: 'Sign in again to carry on where you were.' });
+      }
       http.setCsrf(null);
       queryClient.clear();
       queryClient.setQueryData(SESSION_KEY, null);
@@ -38,6 +45,7 @@ export function Providers({ children }: { children: ReactNode }) {
     return () => {
       handlers.onUnauthenticated = null;
       handlers.requestStepUp = null;
+      handlers.onProblem = null;
     };
   }, [queryClient, router]);
 
@@ -51,6 +59,14 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       {children}
       <StepUpDialog open={stepUpOpen} onDone={finishStepUp} />
+      <ProblemDialog
+        problem={problem}
+        onClose={() => setProblem(null)}
+        onRetry={() => {
+          setProblem(null);
+          void queryClient.refetchQueries({ type: 'active' });
+        }}
+      />
     </QueryClientProvider>
   );
 }
@@ -101,7 +117,7 @@ function StepUpDialog({ open, onDone }: { open: boolean; onDone: (ok: boolean) =
         e.preventDefault();
         onDone(false);
       }}
-      className="m-auto w-[min(92vw,400px)] rounded-md border border-line-strong bg-surface p-6 text-ink"
+      className="m-auto w-[min(92vw,400px)] rounded-xl border border-line bg-surface p-6 text-ink shadow-pop"
     >
       <form onSubmit={submit} noValidate>
         <h2 id="step-up-title" className="text-base font-semibold">

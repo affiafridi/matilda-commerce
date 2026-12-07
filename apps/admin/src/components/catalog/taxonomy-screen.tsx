@@ -1,34 +1,53 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { DataTable, Drawer, PageHeader, SelectField, StatusTag } from '@/components/ui/kit';
+import { Expander, toggled } from '@/components/ui/expander';
+import {
+  BulkBar,
+  type Column,
+  DataTable,
+  Drawer,
+  Fields,
+  FilterBar,
+  PageHeader,
+  SearchBox,
+  SelectField,
+  StatusTag,
+  ViewTabs,
+} from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import {
   type CatalogStatus,
   LANGUAGES,
   NeedsBrand,
+  type Product,
   type Taxon,
   itemsOf,
+  mediaUrl,
   nameIn,
   useCatalog,
 } from '@/lib/catalog';
 
 type Kind = 'categories' | 'collections' | 'tags';
-const COPY: Record<Kind, { title: string; one: string; empty: string }> = {
+const COPY: Record<Kind, { title: string; column: string; one: string; empty: string }> = {
   categories: {
     title: 'Categories',
+    column: 'Category',
     one: 'category',
     empty: 'No categories yet. Create the first one.',
   },
   collections: {
     title: 'Collections',
+    column: 'Collection',
     one: 'collection',
     empty: 'No collections yet. Create the first one.',
   },
-  tags: { title: 'Tags', one: 'tag', empty: 'No tags yet. Create the first one.' },
+  tags: { title: 'Tags', column: 'Tag', one: 'tag', empty: 'No tags yet. Create the first one.' },
 };
 
 interface Draft {
@@ -60,44 +79,187 @@ const toDraft = (t: Taxon): Draft => {
   return d;
 };
 
-/** Depth-first order so sub-categories sit under their parent. */
-function ordered(items: Taxon[]): Array<{ item: Taxon; depth: number }> {
+const english = (t: Taxon) => t.translations.find((x) => x.language === 'en');
+const languageNames = (rows: Array<{ language: string }>) =>
+  LANGUAGES.filter((l) => rows.some((r) => r.language === l.code))
+    .map((l) => l.name)
+    .join(', ');
+
+interface Row {
+  item: Taxon;
+  depth: number;
+  children: number;
+}
+
+/** Parents first, each followed by its sub-categories while it is open. */
+function treeRows(items: Taxon[], open: ReadonlySet<string>): Row[] {
+  const ids = new Set(items.map((i) => i.id));
   const byParent = new Map<string | null, Taxon[]>();
-  for (const i of items)
-    byParent.set(i.parentId ?? null, [...(byParent.get(i.parentId ?? null) ?? []), i]);
-  const out: Array<{ item: Taxon; depth: number }> = [];
+  for (const i of items) {
+    // A parent missing from the list leaves the item at the top level.
+    const parent = i.parentId && ids.has(i.parentId) ? i.parentId : null;
+    byParent.set(parent, [...(byParent.get(parent) ?? []), i]);
+  }
+  const out: Row[] = [];
   const walk = (parent: string | null, depth: number) => {
-    for (const i of byParent.get(parent) ?? []) {
-      out.push({ item: i, depth });
-      walk(i.id, depth + 1);
+    for (const item of byParent.get(parent) ?? []) {
+      out.push({ item, depth, children: byParent.get(item.id)?.length ?? 0 });
+      if (open.has(item.id)) walk(item.id, depth + 1);
     }
   };
   walk(null, 0);
-  // Anything whose parent is missing from the list still appears (at the top level).
-  for (const i of items) if (!out.some((o) => o.item.id === i.id)) out.push({ item: i, depth: 0 });
   return out;
 }
 
 export function TaxonomyScreen({ kind }: { kind: Kind }) {
   const copy = COPY[kind];
+  const tree = kind === 'categories';
   const { brandId, ready, api } = useCatalog();
   const canManage = useCan('taxonomy.manage');
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Taxon | 'new' | null>(null);
+  const [parentId, setParentId] = useState('');
   const [drawerKey, setDrawerKey] = useState(0);
+  const [view, setView] = useState('all');
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [problem, setProblem] = useState<string | null>(null);
   /** A new key remounts the drawer so its form starts from the chosen record. */
-  const openDrawer = (t: Taxon | 'new') => {
+  const openDrawer = (t: Taxon | 'new', parent = '') => {
+    setParentId(parent);
     setEditing(t);
     setDrawerKey((k) => k + 1);
   };
   const list = useQuery({
     queryKey: ['catalog', brandId, kind],
     enabled: !!brandId,
-    queryFn: async () => itemsOf(await api.get<Taxon[] | { items: Taxon[] }>(kind)),
+    queryFn: async () =>
+      itemsOf(await api.get<Taxon[] | { items: Taxon[] }>(`${kind}?pageSize=200`)),
   });
-  const rows =
-    kind === 'categories'
-      ? ordered(list.data ?? [])
-      : (list.data ?? []).map((item) => ({ item, depth: 0 }));
+  const items = list.data ?? [];
+  const needle = search.toLowerCase();
+  const filtering = view !== 'all' || needle !== '';
+  const childrenOf = (id: string) => items.filter((i) => i.parentId === id).length;
+  // While searching or on a status view, matches are listed flat so none hides in a closed parent.
+  const rows: Row[] =
+    tree && !filtering
+      ? treeRows(items, open)
+      : items
+          .filter(
+            (i) =>
+              (view === 'all' || i.status === view) &&
+              (!needle ||
+                i.translations.some(
+                  (t) => t.name.toLowerCase().includes(needle) || t.slug.includes(needle),
+                )),
+          )
+          .map((item) => ({ item, depth: 0, children: childrenOf(item.id) }));
+
+  const bulk = useMutation({
+    mutationFn: async (status: CatalogStatus) => {
+      let failed = 0;
+      for (const id of selected) {
+        await api.patch(`${kind}/${id}`, { status }).catch(() => (failed += 1));
+      }
+      return failed;
+    },
+    onSuccess: async (failed) => {
+      setProblem(failed ? `${failed} of ${selected.size} could not be changed.` : null);
+      setSelected(new Set());
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, kind] });
+    },
+  });
+
+  const count = (status: CatalogStatus) => items.filter((i) => i.status === status).length;
+  const columns: Array<Column<Row>> = [
+    {
+      id: 'name',
+      header: copy.column,
+      cell: (r) => (
+        <span
+          className="flex items-center gap-2"
+          style={{ paddingInlineStart: `${r.depth * 1.75}rem` }}
+        >
+          {tree &&
+            !filtering &&
+            (r.children > 0 ? (
+              <Expander
+                open={open.has(r.item.id)}
+                label={`Sub-categories of ${nameIn(r.item.translations)}`}
+                onToggle={() => setOpen((o) => toggled(o, r.item.id))}
+              />
+            ) : (
+              <span className="size-6 shrink-0" />
+            ))}
+          {kind === 'collections' && (
+            <Expander
+              open={open.has(r.item.id)}
+              label={`Products in ${nameIn(r.item.translations)}`}
+              onToggle={() => setOpen((o) => toggled(o, r.item.id))}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => openDrawer(r.item)}
+            className="text-start font-medium underline-offset-2 hover:underline"
+          >
+            {nameIn(r.item.translations)}
+          </button>
+        </span>
+      ),
+    },
+    { id: 'status', header: 'Status', cell: (r) => <StatusTag value={r.item.status} /> },
+    ...(tree
+      ? [
+          {
+            id: 'children',
+            header: 'Sub-categories',
+            className: 'text-muted',
+            cell: (r: Row) => r.children || '—',
+          },
+        ]
+      : []),
+    {
+      id: 'slug',
+      header: 'Web address',
+      className: 'text-muted',
+      cell: (r) => english(r.item)?.slug,
+    },
+    {
+      id: 'languages',
+      header: 'Languages',
+      className: 'text-muted',
+      cell: (r) => languageNames(r.item.translations),
+    },
+    {
+      id: 'products',
+      header: 'Products',
+      className: 'text-end',
+      cell: (r) => r.item.productCount ?? 0,
+    },
+    ...(tree && canManage
+      ? [
+          {
+            id: 'add',
+            header: 'Actions',
+            hideHeader: true,
+            className: 'w-12 text-end',
+            cell: (r: Row) => (
+              <button
+                type="button"
+                title="Add sub-category"
+                aria-label={`Add a sub-category to ${nameIn(r.item.translations)}`}
+                onClick={() => openDrawer('new', r.item.id)}
+                className="grid size-7 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink"
+              >
+                <Plus size={15} aria-hidden />
+              </button>
+            ),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -115,58 +277,131 @@ export function TaxonomyScreen({ kind }: { kind: Kind }) {
       {!brandId ? (
         <NeedsBrand ready={ready} />
       ) : (
-        <DataTable
-          caption={copy.title}
-          rows={rows}
-          rowKey={(r) => r.item.id}
-          loading={list.isPending}
-          error={list.isError ? errorMessage(list.error, `We could not load ${kind}.`) : null}
-          onRetry={() => void list.refetch()}
-          empty={copy.empty}
-          columns={[
-            {
-              id: 'name',
-              header: 'Name',
-              cell: (r) => (
-                <button
-                  type="button"
-                  onClick={() => openDrawer(r.item)}
-                  style={{ paddingInlineStart: `${r.depth * 1.25}rem` }}
-                  className="text-start font-medium underline-offset-2 hover:underline"
-                >
-                  {nameIn(r.item.translations)}
-                </button>
-              ),
-            },
-            {
-              id: 'slug',
-              header: 'Address (English)',
-              cell: (r) => (
-                <span className="text-muted">
-                  {r.item.translations.find((t) => t.language === 'en')?.slug}
-                </span>
-              ),
-            },
-            {
-              id: 'langs',
-              header: 'Languages',
-              cell: (r) => r.item.translations.map((t) => t.language.toUpperCase()).join(', '),
-            },
-            { id: 'status', header: 'Status', cell: (r) => <StatusTag value={r.item.status} /> },
-          ]}
-        />
-      )}
-      {brandId && (
-        <TaxonDrawer
-          key={drawerKey}
-          kind={kind}
-          target={editing}
-          all={list.data ?? []}
-          canManage={canManage}
-          onClose={() => setEditing(null)}
-        />
+        <>
+          {problem && (
+            <Alert tone="warn" className="mb-3">
+              {problem}
+            </Alert>
+          )}
+          <DataTable
+            caption={copy.title}
+            rows={list.data && rows}
+            rowKey={(r) => r.item.id}
+            loading={list.isPending}
+            error={list.isError ? errorMessage(list.error, `We could not load ${kind}.`) : null}
+            onRetry={() => void list.refetch()}
+            empty={filtering ? `No ${kind} match.` : copy.empty}
+            selection={
+              canManage
+                ? { selected, onChange: setSelected, label: (r) => nameIn(r.item.translations) }
+                : undefined
+            }
+            expanded={
+              kind === 'collections'
+                ? (r) => (open.has(r.item.id) ? <CollectionProducts id={r.item.id} /> : null)
+                : undefined
+            }
+            toolbar={
+              <>
+                <ViewTabs
+                  label={`${copy.title} views`}
+                  views={[
+                    { id: 'all', label: 'All', count: items.length },
+                    { id: 'PUBLISHED', label: 'Published', count: count('PUBLISHED') },
+                    { id: 'DRAFT', label: 'Drafts', count: count('DRAFT') },
+                    { id: 'ARCHIVED', label: 'Archived', count: count('ARCHIVED') },
+                  ]}
+                  value={view}
+                  onChange={(v) => {
+                    setView(v);
+                    setSelected(new Set());
+                  }}
+                />
+                <FilterBar>
+                  <SearchBox
+                    label={`Search ${kind}`}
+                    placeholder="Name or web address"
+                    onSearch={setSearch}
+                  />
+                  {tree && !filtering && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        className="ms-auto"
+                        onClick={() => setOpen(new Set(items.map((i) => i.id)))}
+                      >
+                        Expand all
+                      </Button>
+                      <Button size="sm" variant="quiet" onClick={() => setOpen(new Set())}>
+                        Collapse all
+                      </Button>
+                    </>
+                  )}
+                </FilterBar>
+              </>
+            }
+            columns={columns}
+          />
+          <BulkBar count={selected.size} noun={kind} onClear={() => setSelected(new Set())}>
+            <Button size="sm" busy={bulk.isPending} onClick={() => bulk.mutate('PUBLISHED')}>
+              Publish
+            </Button>
+            <Button size="sm" onClick={() => bulk.mutate('DRAFT')}>
+              Move to draft
+            </Button>
+            <Button size="sm" onClick={() => bulk.mutate('ARCHIVED')}>
+              Archive
+            </Button>
+          </BulkBar>
+          <TaxonDrawer
+            key={drawerKey}
+            kind={kind}
+            target={editing}
+            parentId={parentId}
+            all={items}
+            canManage={canManage}
+            onClose={() => setEditing(null)}
+          />
+        </>
       )}
     </>
+  );
+}
+
+/** The first few products of an opened collection. */
+function CollectionProducts({ id }: { id: string }) {
+  const { brandId, api } = useCatalog();
+  const products = useQuery({
+    queryKey: ['catalog', brandId, 'products', 'collection', id],
+    queryFn: () =>
+      api.get<{ items: Product[]; total: number }>(`products?collectionId=${id}&pageSize=8`),
+  });
+  if (products.isError) return <p className="text-danger">We could not load the products.</p>;
+  if (!products.data) return <p className="text-muted">Loading…</p>;
+  if (products.data.total === 0)
+    return <p className="text-muted">No products in this collection.</p>;
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {products.data.items.map((p) => (
+        <li key={p.id} className="flex items-center gap-2">
+          {p.imageId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={mediaUrl(brandId!, p.imageId, 'thumbnail')}
+              alt=""
+              className="size-9 rounded-md border border-line object-cover"
+            />
+          )}
+          <Link href={`/products/${p.id}`} className="hover:underline">
+            {nameIn(p.translations) || 'Untitled'}
+          </Link>
+        </li>
+      ))}
+      {products.data.total > products.data.items.length && (
+        <li className="text-muted">and {products.data.total - products.data.items.length} more</li>
+      )}
+    </ul>
   );
 }
 
@@ -174,9 +409,12 @@ function TaxonDrawer({
   kind,
   target,
   all,
+  parentId,
   canManage,
   onClose,
 }: {
+  /** Preset when adding a sub-category. */
+  parentId: string;
   kind: Kind;
   target: Taxon | 'new' | null;
   all: Taxon[];
@@ -187,7 +425,7 @@ function TaxonDrawer({
   const { brandId, api } = useCatalog();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() =>
-    target && target !== 'new' ? toDraft(target) : emptyDraft(),
+    target && target !== 'new' ? toDraft(target) : { ...emptyDraft(), parentId },
   );
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -260,6 +498,7 @@ function TaxonDrawer({
   return (
     <>
       <Drawer
+        wide
         open={target !== null}
         title={creating ? `New ${copy.one}` : `Edit ${copy.one}`}
         onClose={onClose}
@@ -284,68 +523,67 @@ function TaxonDrawer({
             {error}
           </Alert>
         )}
-        <SelectField
-          label="Status"
-          disabled={!canManage}
-          value={draft.status}
-          onChange={(e) => setDraft({ ...draft, status: e.target.value as CatalogStatus })}
-          help="Only published items appear on the storefront."
-        >
-          <option value="DRAFT">Draft</option>
-          <option value="PUBLISHED">Published</option>
-          <option value="ARCHIVED">Archived</option>
-        </SelectField>
-        {kind === 'categories' && (
+        <Fields>
           <SelectField
-            label="Parent category"
+            label="Status"
             disabled={!canManage}
-            value={draft.parentId}
-            onChange={(e) => setDraft({ ...draft, parentId: e.target.value })}
+            value={draft.status}
+            onChange={(e) => setDraft({ ...draft, status: e.target.value as CatalogStatus })}
           >
-            <option value="">None (top level)</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {nameIn(p.translations)}
-              </option>
-            ))}
+            <option value="DRAFT">Draft</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="ARCHIVED">Archived</option>
           </SelectField>
-        )}
-        <TextField
-          label="Sort order"
-          inputMode="numeric"
-          disabled={!canManage}
-          value={draft.sortOrder}
-          onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })}
-        />
-        {LANGUAGES.map((l) => (
-          <fieldset key={l.code} className="mt-6 border-t border-line pt-4">
-            <legend className="px-1 text-[13px] font-semibold">
-              {l.name}
-              {l.required ? '' : ' (optional)'}
-            </legend>
-            <TextField
-              label={`Name (${l.name})`}
+          {kind === 'categories' && (
+            <SelectField
+              label="Parent category"
               disabled={!canManage}
-              dir={l.code === 'ar' ? 'rtl' : undefined}
-              value={draft.text[l.code]!.name}
-              onChange={(e) => setText(l.code, 'name', e.target.value)}
-            />
-            <TextField
-              label={`Address (${l.name})`}
-              disabled={!canManage}
-              help="Leave empty to build it from the name."
-              value={draft.text[l.code]!.slug}
-              onChange={(e) => setText(l.code, 'slug', e.target.value)}
-            />
-            <TextField
-              label={`Description (${l.name})`}
-              disabled={!canManage}
-              dir={l.code === 'ar' ? 'rtl' : undefined}
-              value={draft.text[l.code]!.description}
-              onChange={(e) => setText(l.code, 'description', e.target.value)}
-            />
-          </fieldset>
-        ))}
+              value={draft.parentId}
+              onChange={(e) => setDraft({ ...draft, parentId: e.target.value })}
+            >
+              <option value="">None (top level)</option>
+              {parents.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {nameIn(p.translations)}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          <TextField
+            label="Sort order"
+            inputMode="numeric"
+            disabled={!canManage}
+            value={draft.sortOrder}
+            onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })}
+          />
+        </Fields>
+        <div className="mt-5 grid gap-x-3 gap-y-5 border-t border-line pt-4 sm:grid-cols-2">
+          {LANGUAGES.map((l) => (
+            <div key={l.code}>
+              <TextField
+                label={`Name (${l.name})`}
+                disabled={!canManage}
+                dir={l.code === 'ar' ? 'rtl' : undefined}
+                value={draft.text[l.code]!.name}
+                onChange={(e) => setText(l.code, 'name', e.target.value)}
+              />
+              <TextField
+                label={`Web address (${l.name})`}
+                disabled={!canManage}
+                placeholder="Built from the name"
+                value={draft.text[l.code]!.slug}
+                onChange={(e) => setText(l.code, 'slug', e.target.value)}
+              />
+              <TextField
+                label={`Description (${l.name})`}
+                disabled={!canManage}
+                dir={l.code === 'ar' ? 'rtl' : undefined}
+                value={draft.text[l.code]!.description}
+                onChange={(e) => setText(l.code, 'description', e.target.value)}
+              />
+            </div>
+          ))}
+        </div>
       </Drawer>
       <ConfirmDialog
         open={confirmDelete}

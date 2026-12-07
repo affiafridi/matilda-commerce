@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matilda Flower — refined direction</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap">
+<style>
+/* One typeface, few headings, photographs do the talking. */
+:root{--green:#144B3C;--cream:#F7F3EE;--sand:#EDE6DD;--ink:#1F1E1C;--muted:#6B665F;--line:#E2DBD2;--pad:clamp(20px,4vw,64px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 15px/1.6 Jost,system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;width:100%;object-fit:cover;background:#8a878b}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+h1,h2{font-weight:300;line-height:1.15;letter-spacing:-.01em}
+h1{font-size:clamp(2rem,3.6vw,3rem)}h2{font-size:clamp(1.4rem,2vw,1.75rem)}
+.muted{color:var(--muted)}
+.u{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:10px;background:var(--green);color:#fff;border:0;padding:15px 32px;font-weight:500;cursor:pointer}
+.btn:hover{background:#0f3b2f}.btn.wide{width:100%}
+.btn.line{background:none;color:var(--ink);border:1px solid var(--ink)}
+.page{display:none}.page.on{display:block}
+
+.mock{background:#111;color:#aaa;font-size:12px;padding:7px var(--pad);display:flex;gap:18px;flex-wrap:wrap}
+.mock a[aria-current]{color:#fff;text-decoration:underline;text-underline-offset:4px}
+
+.notice{background:var(--green);color:#EDE9E2;text-align:center;font-size:13px;padding:8px 16px}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px var(--pad);border-bottom:1px solid var(--line)}
+header nav{display:flex;gap:28px;white-space:nowrap}
+header nav a:hover,.tools a:hover{color:var(--green)}
+.logo{width:58px;height:63px;object-fit:contain;background:none}
+.tools{justify-self:end;display:flex;gap:24px}
+.menu{display:none;background:none;border:0;cursor:pointer}
+
+/* home */
+.hero{position:relative;height:min(82vh,780px);min-height:440px;background:#77747a}
+.hero img{height:100%;object-position:62% 55%}
+.hero .copy{position:absolute;left:var(--pad);bottom:clamp(28px,6vw,72px);max-width:440px;background:#fff;padding:32px 34px}
+.hero p{margin:12px 0 24px}
+.find{display:grid;grid-template-columns:1fr 1fr auto;gap:0;border-bottom:1px solid var(--line)}
+.find label{padding:16px var(--pad);border-right:1px solid var(--line);display:flex;align-items:center;gap:14px}
+.find span{color:var(--muted);white-space:nowrap}
+.find select,.find input{border:0;background:none;width:100%;font-size:16px;min-height:28px}
+.find .btn{padding-inline:48px}
+section{padding:clamp(56px,7vw,104px) var(--pad)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:28px}
+.occ{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.occ img{aspect-ratio:3/4;margin-bottom:12px;transition:opacity .3s}
+.occ a:hover img{opacity:.88}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:40px 16px}
+.p img{aspect-ratio:4/5;margin-bottom:12px;transition:opacity .3s}
+.p:hover img{opacity:.88}
+.p div{display:flex;justify-content:space-between;gap:12px}
+.feature{display:grid;grid-template-columns:1fr 1fr;background:var(--cream)}
+.feature img{aspect-ratio:1/1;height:100%}
+.feature div{align-self:center;padding:var(--pad);max-width:520px}
+.feature p{margin:14px 0 26px}
+.cream{background:var(--cream)}
+
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:min(74vh,720px);min-height:420px}
+.tri a{position:relative;overflow:hidden;background:#77747a}
+.tri img{height:100%;object-position:50% 55%;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.tri a:hover img{transform:scale(1.03)}
+.tri span{position:absolute;left:20px;bottom:16px;color:#fff;font-size:14px}
+/* delivery finder */
+.finder{display:grid;grid-template-columns:minmax(260px,.8fr) 2fr;gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(48px,6vw,80px) var(--pad);background:var(--cream)}
+.finder h1{font-size:clamp(1.9rem,3vw,2.6rem)}
+.finder .fhead p{margin-top:10px}
+.ffields{display:grid;grid-template-columns:1fr 1.6fr auto;gap:12px;align-items:end}
+.fl>label,.fl legend{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;float:none;width:auto}
+.fl{border:0;min-width:0}
+.selectwrap{position:relative}
+.selectwrap select{appearance:none;width:100%;height:58px;border:1px solid #cfc6ba;background:#fff;padding:0 40px 0 16px;font-size:16px;cursor:pointer}
+.selectwrap svg{position:absolute;inset-inline-end:16px;top:50%;transform:translateY(-50%);pointer-events:none}
+.days{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #cfc6ba;background:#fff;height:58px}
+.days label{position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 14px;cursor:pointer;line-height:1.25;border-inline-start:1px solid var(--line)}
+.days label:first-child{border:0}
+.days input{position:absolute;opacity:0}
+.days small{color:var(--muted);font-size:12px}
+.days label:has(input:checked){background:var(--green);color:#fff}.days label:has(input:checked) small{color:#cfe0d8}
+.days label:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px}
+.ffields .btn{height:58px;padding-inline:28px;white-space:nowrap}
+.pickdate{grid-column:2;margin-top:-2px}
+.pickdate input{height:46px;border:1px solid #cfc6ba;background:#fff;padding:0 12px;width:100%}
+.fnote{grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.fnote i{width:7px;height:7px;border-radius:50%;background:#3f8a5f;display:inline-block}
+
+[hidden]{display:none!important}
+[dir=rtl] body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+/* utility bar: branch and language */
+.util{position:relative;display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--green);color:#EDE9E2;font-size:13px;padding:5px var(--pad)}
+.util button{background:none;border:0;color:inherit;cursor:pointer;padding:4px 0}
+.util .caret{display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin-inline-start:8px;position:relative;top:-3px}
+.lang{display:flex;gap:16px}.lang [aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
+.pop{position:absolute;inset-inline-start:var(--pad);top:100%;margin-top:6px;background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 40px -20px rgba(0,0,0,.35);padding:18px 20px;width:320px;z-index:30;font-size:15px}
+.pop p{color:var(--muted);font-size:13px;margin-bottom:8px}
+.pop label{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pop label:last-of-type{border:0}
+.pop input{accent-color:var(--green);width:17px;height:17px}
+.pop small{margin-inline-start:auto;color:var(--muted)}
+.tools button{background:none;border:0;cursor:pointer;padding:0}
+.tools button:hover{color:var(--green)}
+/* banners */
+.banners{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:clamp(56px,7vw,96px) var(--pad) 0}
+.banner{display:block}
+.banner figure{position:relative;overflow:hidden;height:clamp(320px,40vw,580px);background:#6e6b70}
+.banner img{height:100%;transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}
+.banner:hover img{transform:scale(1.035)}
+.flag{position:absolute;top:18px;inset-inline-start:18px;background:#fff;color:var(--ink);font-size:13px;padding:5px 10px}
+.banner .txt{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0;border-bottom:1px solid var(--line)}
+.banner h2{font-size:clamp(1.35rem,2vw,1.7rem)}
+.banner p{margin-top:2px;color:var(--muted)}
+.go{flex:none;width:48px;height:48px;border:1px solid var(--ink);display:grid;place-items:center;transition:background .25s,color .25s}
+.banner:hover .go{background:var(--green);border-color:var(--green);color:#fff}
+[dir=rtl] .flip{transform:scaleX(-1)}
+
+/* categories with images */
+.cats{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.cats figure{overflow:hidden;margin-bottom:10px;aspect-ratio:1;background:#77747a}
+.cats img{height:100%;transform:scale(var(--z,2));transform-origin:var(--o,50% 30%);transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.cats a:hover img{transform:scale(calc(var(--z,2) * 1.05))}
+.cats small{display:block;color:var(--muted)}
+/* search */
+.scrim{position:fixed;inset:0;background:rgba(25,24,22,.4);z-index:25}
+.search{position:fixed;inset:0 0 auto 0;background:#fff;z-index:30;padding:22px var(--pad) 36px;max-height:88vh;overflow:auto;box-shadow:0 20px 40px -30px rgba(0,0,0,.4)}
+.sbar{display:flex;gap:16px;align-items:center;border-bottom:1px solid var(--ink);padding-bottom:10px;max-width:1100px;margin:0 auto}
+.sbar svg{flex:none}
+.sbar input{border:0;font-size:clamp(1.2rem,2vw,1.6rem);font-weight:300;flex:1;min-width:0;background:none}
+.sbar input:focus-visible{outline:none}
+.sbar button{background:none;border:0;cursor:pointer;color:var(--muted)}
+.sres{display:grid;grid-template-columns:1fr 2fr;gap:clamp(24px,4vw,56px);margin:24px auto 0;max-width:1100px}
+.sres h3{font-weight:400;font-size:13px;color:var(--muted);margin-bottom:8px}
+.terms a{display:block;padding:7px 0}.terms a:hover{color:var(--green)}
+.hits{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.hit{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:8px}
+.hit img{aspect-ratio:1}
+.hit small{display:block;color:var(--muted)}
+.hit[aria-selected=true],.hit:hover{background:var(--cream)}
+mark{background:none;color:var(--green);font-weight:500}
+.sempty{color:var(--muted);grid-column:1/-1}
+/* mini cart */
+.drawer{position:fixed;inset-block:0;inset-inline-end:0;width:min(420px,100%);background:#fff;z-index:30;display:flex;flex-direction:column;box-shadow:-20px 0 40px -30px rgba(0,0,0,.4)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--line)}
+.dhead h2{font-size:1.25rem;font-weight:400}
+.dhead button,.cline button{background:none;border:0;cursor:pointer}
+.added{background:var(--cream);padding:10px 24px;font-size:14px}
+.lines{flex:1;overflow:auto;padding:4px 24px;list-style:none}
+.cline{display:grid;grid-template-columns:76px 1fr auto;gap:14px;padding:18px 0;border-bottom:1px solid var(--line)}
+.cline img{aspect-ratio:4/5}
+.cline small{display:block;color:var(--muted)}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);margin-top:10px}
+.qty button{width:32px;height:32px}.qty span{min-width:24px;text-align:center}
+.cline .rm{color:var(--muted);text-decoration:underline;text-underline-offset:4px;font-size:13px;margin-inline-start:12px}
+.dfoot{padding:20px 24px 24px;border-top:1px solid var(--line)}
+.dfoot .row{font-size:1.05rem}
+.dfoot .btn{margin-top:12px}
+.cempty{padding:40px 24px;color:var(--muted)}
+
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* header icons */
+header{position:relative;z-index:21;background:#fff}
+.tools{gap:6px;align-items:center}
+.ico{position:relative;display:grid;place-items:center;width:42px;height:42px;background:none;border:0;cursor:pointer;color:var(--ink)}
+.ico:hover{color:var(--green)}
+.menu.ico{display:none}
+.badge{position:absolute;top:4px;inset-inline-end:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--green);color:#fff;font-size:11px;line-height:17px;text-align:center}
+/* mega menu */
+header nav{gap:4px}
+.mm-btn{background:none;border:0;cursor:pointer;padding:12px 12px;display:inline-flex;gap:7px;align-items:center;position:relative}
+.mm-btn::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:1px;background:var(--ink);transform:scaleX(0);transition:transform .25s}
+.mm-btn[aria-expanded=true]::after,.mm-btn:hover::after{transform:scaleX(1)}
+.mm-btn svg{transition:transform .25s}.mm-btn[aria-expanded=true] svg{transform:rotate(180deg)}
+.mega{position:absolute;left:0;right:0;top:100%;background:#fff;border-top:1px solid var(--line);box-shadow:0 30px 50px -40px rgba(0,0,0,.45);padding:36px var(--pad) 40px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.25fr);gap:clamp(24px,3vw,48px);animation:drop .22s ease-out}
+@keyframes drop{from{transform:translateY(-6px)}}
+.mega h3{font-size:13px;font-weight:400;color:var(--muted);margin-bottom:12px}
+.mega ul{list-style:none}
+.mega li a{display:flex;align-items:center;gap:10px;padding:6px 0}
+.mega li a:hover{color:var(--green)}
+.mega .all{display:inline-flex;gap:8px;align-items:center;margin-top:14px;font-weight:500}
+.sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
+.mfeat{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mfeat a{display:block}
+.mfeat figure{overflow:hidden;aspect-ratio:4/5;background:#77747a;margin-bottom:8px}
+.mfeat img{height:100%;transition:transform .8s}.mfeat a:hover img{transform:scale(1.04)}
+.mfeat small{display:block;color:var(--muted)}
+.mscrim{position:fixed;inset:0;background:rgba(25,24,22,.25);z-index:20}
+/* phone menu */
+.mnav{position:fixed;inset-block:0;inset-inline-start:0;width:min(380px,90%);background:#fff;z-index:30;overflow:auto;padding:8px 24px 32px}
+.mnav .dhead{padding:12px 0}
+.mnav details{border-top:1px solid var(--line)}.mnav details:last-of-type{border-bottom:1px solid var(--line)}
+.mnav summary{padding:16px 0;font-size:17px}
+.mnav ul{list-style:none;padding:0 0 14px}.mnav li a{display:block;padding:8px 0;color:var(--muted)}
+.mnav .plain{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+/* footer */
+.foot{display:block;background:var(--green);color:#E6E1D8;padding:0}
+.foot a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.fnews{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(40px,5vw,64px) var(--pad);border-bottom:1px solid rgba(255,255,255,.14)}
+.fnews h2{color:#fff}
+.fnews p{color:#C9D3CC;margin-top:6px;max-width:44ch}
+.fform{display:grid;grid-template-columns:1fr auto;gap:0}
+.fform input[type=email]{height:54px;border:1px solid rgba(255,255,255,.4);border-inline-end:0;background:transparent;color:#fff;padding:0 16px;font-size:16px}
+.fform input::placeholder{color:#AEBDB4}
+.fform .btn{height:54px;background:#F7F3EE;color:var(--green)}
+.fform .btn:hover{background:#fff}
+.fconsent{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#C9D3CC;margin-top:12px}
+.fconsent input{margin-top:3px;accent-color:#F7F3EE}
+.fcols{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:32px;padding:clamp(40px,5vw,64px) var(--pad)}
+.fcols h3{font-size:14px;font-weight:500;color:#fff;margin-bottom:14px}
+.fcols ul{list-style:none}.fcols li{padding:4px 0;color:#C9D3CC}
+.fmark{font-size:1.6rem;font-weight:300;color:#fff}
+.fbrand p{color:#C9D3CC;margin:10px 0 18px;max-width:32ch}
+.social{display:flex;gap:6px}
+.social a{width:40px;height:40px;border:1px solid rgba(255,255,255,.3);display:grid;place-items:center}
+.social a:hover{background:rgba(255,255,255,.08);text-decoration:none}
+.fbottom{display:flex;justify-content:space-between;align-items:center;gap:16px 32px;flex-wrap:wrap;padding:20px var(--pad);border-top:1px solid rgba(255,255,255,.14);font-size:13px;color:#AEBDB4}
+.fbottom nav{display:flex;gap:20px;flex-wrap:wrap}
+.pay{display:flex;gap:6px}.pay span{border:1px solid rgba(255,255,255,.3);padding:3px 8px;font-size:12px;color:#E6E1D8}
+
+/* list */
+.crumbs{padding:20px var(--pad) 0;font-size:13px}
+.lhead{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:24px var(--pad) 20px;flex-wrap:wrap}
+.filters{display:flex;gap:8px;flex-wrap:wrap;padding:0 var(--pad) 28px;border-bottom:1px solid var(--line)}
+.filters button{background:none;border:1px solid var(--line);padding:7px 16px;cursor:pointer}
+.filters button[aria-pressed=true]{border-color:var(--ink)}
+.lhead select{border:0;border-bottom:1px solid var(--ink);background:none;padding:4px 0}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+
+/* product */
+.pdp{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(24px,4vw,64px);padding:20px var(--pad) 72px;align-items:start}
+.photos{display:grid;gap:8px}
+.photos img{aspect-ratio:4/5}
+.buy{position:sticky;top:20px}
+.price{font-size:1.25rem;margin:8px 0 18px}
+.part{border-top:1px solid var(--line);padding:20px 0}
+.part>p,.part legend{margin-bottom:12px}
+fieldset{border:0;border-top:1px solid var(--line);min-width:0}
+legend{float:left;width:100%;padding:0}legend+*{clear:both}
+.sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.opt{position:relative}.opt input{position:absolute;opacity:0}
+.opt span{display:block;border:1px solid var(--line);padding:11px 4px;text-align:center;cursor:pointer;line-height:1.35}
+.opt small{display:block;color:var(--muted)}
+.opt input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt input:focus-visible+span{outline:2px solid var(--green);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input,.field select,textarea{width:100%;border:1px solid #b9b1a6;background:#fff;padding:11px 12px;min-height:46px}
+textarea{min-height:88px;resize:vertical}
+.check{display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer}
+.check input{width:17px;height:17px;accent-color:var(--green)}
+.check em{margin-left:auto;font-style:normal;color:var(--muted)}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{padding:15px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+"}details[open] summary::after{content:"−"}
+details p{padding-bottom:16px;color:var(--muted)}
+.mbar{display:none}
+
+/* checkout */
+.co{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(24px,5vw,80px);padding:40px var(--pad) 96px;max-width:1320px}
+.co h1{margin-bottom:24px}
+.co form h2{font-size:1.2rem;font-weight:400;margin-bottom:16px}
+.co .part{padding:26px 0}
+.full{grid-column:1/-1}
+.sum{background:var(--cream);padding:32px;position:sticky;top:20px}
+.item{display:grid;grid-template-columns:72px 1fr auto;gap:16px;margin:20px 0}.item img{aspect-ratio:4/5}
+.row{display:flex;justify-content:space-between;padding:6px 0}
+.total{border-top:1px solid var(--line);margin-top:10px;padding-top:14px;font-size:1.15rem;font-weight:500}
+.note{font-size:13px;color:var(--muted);margin-top:12px}
+
+footer{background:var(--cream);padding:56px var(--pad) 32px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:28px}
+footer p{color:var(--muted);line-height:2}
+footer b{font-weight:500;display:block;margin-bottom:6px}
+
+@media (max-width:1100px){.ffields{grid-template-columns:1fr 1.6fr}.ffields .btn{grid-column:1/-1}.finder{grid-template-columns:1fr}.pickdate{grid-column:2}}
+@media (max-width:980px){
+  .mega{display:none!important}
+  .fnews{grid-template-columns:1fr}.fcols{grid-template-columns:1fr 1fr}.fbrand{grid-column:1/-1}
+  .banners{grid-template-columns:1fr;gap:32px}
+  .cats{grid-template-columns:repeat(6,42%);overflow-x:auto;scroll-snap-type:x mandatory;margin-inline-end:calc(var(--pad)*-1)}.cats a{scroll-snap-align:start}
+  .sres{grid-template-columns:1fr}.hits{grid-template-columns:1fr}
+  header{grid-template-columns:auto 1fr auto}header nav{display:none}.menu.ico{display:grid}
+  .logo{grid-column:2;justify-self:center}
+  .grid{grid-template-columns:repeat(2,1fr);gap:32px 12px}.grid.three{grid-template-columns:repeat(2,1fr)}
+  .occ{grid-template-columns:repeat(5,64%);overflow-x:auto;scroll-snap-type:x mandatory;margin-right:calc(var(--pad)*-1)}.occ a{scroll-snap-align:start}
+  .feature,.pdp,.co{grid-template-columns:1fr}
+  .photos{grid-auto-flow:column;grid-auto-columns:88%;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(var(--pad)*-1);padding:0 var(--pad)}.photos img{scroll-snap-align:center}
+  .buy,.sum{position:static}.sum{order:-1}
+  .mbar{display:block;position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);padding:10px var(--pad);z-index:2}
+  #product{padding-bottom:70px}
+  footer{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  .ffields{grid-template-columns:1fr}.pickdate{grid-column:1}
+  .days label{padding:0 10px}
+  .banners{gap:28px}
+  .util .note-t{display:none}
+  .tri{grid-template-columns:82% 82% 82%;overflow-x:auto;scroll-snap-type:x mandatory;height:60vh}.tri a{scroll-snap-align:start}
+  .when{flex-direction:column}.when select,.when input{width:100%}
+  .occlinks{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+  .tools .hide{display:none}
+  .hero{height:72vh}.hero .copy{left:0;right:0;bottom:0;max-width:none;padding:24px var(--pad)}
+  .find{grid-template-columns:1fr}.find label{border-right:0;border-bottom:1px solid var(--line)}
+  .two{grid-template-columns:1fr}.sizes{grid-template-columns:repeat(2,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="mock"><a href="#home">Home</a><a href="#list">Collection</a><a href="#product">Product</a><a href="#checkout">Checkout</a><a href="account.html#login">Account</a><span style="margin-left:auto">Design mockup, not a working shop</span></div>
+<div class="util">
+  <button type="button" id="branchbtn" aria-haspopup="true" aria-expanded="false" aria-controls="branchbox"><span data-t="from">Delivering from</span> <b id="branchname">Al Quoz</b><i class="caret" aria-hidden="true"></i></button>
+  <span class="note-t" data-t="sameday">Same-day delivery, order by 3 pm</span>
+  <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">English</button><button type="button" data-lang="ar" lang="ar" aria-pressed="false">العربية</button></div>
+  <div class="pop" id="branchbox" hidden>
+    <p data-t="choose">Choose the branch that delivers your order. Prices and delivery times follow the branch.</p>
+    <label><input type="radio" name="br" value="Al Quoz" checked>Al Quoz<small>Dubai</small></label>
+    <label><input type="radio" name="br" value="International City">International City<small>Dubai</small></label>
+  </div>
+</div>
+<header>
+  <button class="menu ico" id="menubtn" aria-label="Menu" data-ta="menu"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h17M3.5 12h17M3.5 17h17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+  <nav aria-label="Shop">
+    <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-occ"><span data-t="occasions">Occasions</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-flo"><span data-t="flowers">Flowers</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button type="button" class="mm-btn" aria-expanded="false" aria-controls="mm-col"><span data-t="collections">Collections</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <a class="mm-btn" href="#list"><span data-t="gifts">Gifts &amp; add-ons</span></a>
+  </nav>
+  <a href="#home"><img class="logo" alt="Matilda Flower" src="https://matildaflower.com/wp-content/uploads/2025/09/matilda-flowers-logo-01-e1757671571849.png"></a>
+  <div class="tools">
+    <button type="button" class="ico" id="searchbtn" aria-label="Search" data-ta="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+    <a class="ico hide" href="account.html#login" aria-label="Account" data-ta="account"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 20.5c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
+    <button type="button" class="ico" id="bagbtn" aria-controls="cart" aria-label="Bag, 1 item" data-ta="bag"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12.5H6L5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="badge" data-count>1</span></button>
+  </div>
+
+  <div class="mega" id="mm-occ" hidden>
+    <div><h3>Celebrate</h3><ul><li><a href="#list">Birthday</a></li><li><a href="#list">Anniversary</a></li><li><a href="#list">Congratulations</a></li><li><a href="#list">Graduation</a></li><li><a href="#list">New Born</a></li><li><a href="#list">Wedding</a></li></ul></div>
+    <div><h3>Say it with flowers</h3><ul><li><a href="#list">Love &amp; Romance</a></li><li><a href="#list">Thank You</a></li><li><a href="#list">Get Well Soon</a></li><li><a href="#list">Sympathy</a></li><li><a href="#list">Friendship</a></li></ul></div>
+    <div><h3>For whom</h3><ul><li><a href="#list">For her</a></li><li><a href="#list">For him</a></li><li><a href="#list">For mum</a></li><li><a href="#list">For friends</a></li><li><a href="#list">For kids</a></li></ul><a class="all" href="#list">All occasions <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+    <div class="mfeat">
+      <a href="#list"><figure><img alt="" data-img="1409"></figure>Birthday favourites<small>From AED 265</small></a>
+      <a href="#list"><figure><img alt="" data-img="1114"></figure>Love &amp; Romance<small>From AED 280</small></a>
+    </div>
+  </div>
+  <div class="mega" id="mm-flo" hidden>
+    <div><h3>By flower</h3><ul><li><a href="#list">Roses</a></li><li><a href="#list">Lilies</a></li><li><a href="#list">Orchids</a></li><li><a href="#list">Hydrangeas</a></li><li><a href="#list">Mixed bouquets</a></li><li><a href="#list">Flower boxes</a></li></ul></div>
+    <div><h3>By colour</h3><ul>
+      <li><a href="#list"><i class="sw" style="background:#b3122a"></i>Red</a></li><li><a href="#list"><i class="sw" style="background:#ef9fb4"></i>Pink</a></li><li><a href="#list"><i class="sw" style="background:#fbf8f2"></i>White</a></li><li><a href="#list"><i class="sw" style="background:#f3d9c9"></i>Pastel</a></li><li><a href="#list"><i class="sw" style="background:#f1b357"></i>Yellow &amp; orange</a></li></ul></div>
+    <div><h3>By size</h3><ul><li><a href="#list">Petite, up to 15 stems</a></li><li><a href="#list">Classic, 16 to 30 stems</a></li><li><a href="#list">Grand, 31 stems and more</a></li></ul><a class="all" href="#list">All flowers <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+    <div class="mfeat">
+      <a href="#list"><figure><img alt="" src="https://matildaflower.com/wp-content/uploads/2025/10/IMG_9722-768x763.jpg"></figure>Flower boxes<small>From AED 180</small></a>
+      <a href="#list"><figure><img alt="" data-img="0996"></figure>White roses<small>From AED 265</small></a>
+    </div>
+  </div>
+  <div class="mega" id="mm-col" hidden>
+    <div><h3>Collections</h3><ul><li><a href="#list">Signature</a></li><li><a href="#list">New arrivals</a></li><li><a href="#list">Best sellers</a></li><li><a href="#list">Zodiac Blooms</a></li></ul></div>
+    <div><h3>Seasons</h3><ul><li><a href="#list">Spring</a></li><li><a href="#list">Summer</a></li><li><a href="#list">Autumn</a></li><li><a href="#list">Winter</a></li></ul></div>
+    <div><h3>Offers</h3><ul><li><a href="#list">Holiday collections</a></li><li><a href="#list">Festive offers</a></li><li><a href="#list">Limited-time offers</a></li></ul><a class="all" href="#list">All collections <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+    <div class="mfeat">
+      <a href="#product"><figure><img alt="" data-img="0876"></figure>The Signature edit<small>9 compositions</small></a>
+      <a href="#list"><figure><img alt="" data-img="1344"></figure>New arrivals<small>This month</small></a>
+    </div>
+  </div>
+</header>
+<div class="mscrim" id="mscrim" hidden></div>
+
+<main>
+<div class="page" id="home">
+  <!-- Each studio photo appears once on this page. -->
+  <div class="tri">
+    <a href="#product"><img alt="Rosé Reverie" data-img="1409"><span>Rosé Reverie</span></a>
+    <a href="#product"><img alt="Morning Mist" data-img="1344"><span>Morning Mist</span></a>
+    <a href="#product"><img alt="Eternal Flame" data-img="1114"><span>Eternal Flame</span></a>
+  </div>
+  <section class="finder" aria-labelledby="fh">
+    <div class="fhead"><h1 id="fh" data-t="headline">Hand-tied in Dubai, delivered today</h1><p class="muted">Tell us where and when, and we'll show only what can arrive on time.</p></div>
+    <form class="ffields" onsubmit="location.hash='list';return false">
+      <div class="fl"><label for="farea">Deliver to</label><div class="selectwrap"><select id="farea"><option value="">Choose an area</option><option>Dubai Marina</option><option>Downtown Dubai</option><option>Business Bay</option><option>Jumeirah</option><option>Palm Jumeirah</option><option>Al Barsha</option></select><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></div></div>
+      <fieldset class="fl"><legend>Delivery day</legend><div class="days">
+        <label><input type="radio" name="fday" value="today" checked>Today<small>Order by 3 pm</small></label>
+        <label><input type="radio" name="fday" value="tomorrow">Tomorrow<small id="tmr"></small></label>
+        <label><input type="radio" name="fday" value="pick">Another day<small id="pickedlabel">Pick a date</small></label>
+      </div></fieldset>
+      <button class="btn"><span data-t="shop">Show bouquets</span> <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="pickdate" id="pickdate" hidden><label class="vh" for="fdate">Delivery date</label><input id="fdate" type="date"></div>
+      <p class="fnote"><i aria-hidden="true"></i>Same-day delivery is open in Dubai right now.</p>
+    </form>
+  </section>
+  <div class="banners">
+    <a class="banner" href="#list"><figure><img alt="The Grace Box, flowers arranged in a gift box" src="https://matildaflower.com/wp-content/uploads/2025/10/IMG_9722-scaled.jpg" onerror="this.src='https://matildaflower.com/wp-content/uploads/2025/10/IMG_9722-768x763.jpg'"><span class="flag">From AED 180</span></figure><div class="txt"><div><h2>Flower boxes</h2><p>Arranged to open like a present.</p></div><span class="go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></a>
+    <a class="banner" href="#product"><figure><img alt="The Matilda Elegance bouquet" data-img="0996" style="object-position:50% 60%"><span class="flag">New season</span></figure><div class="txt"><div><h2>The Signature edit</h2><p>Compositions designed in our studio.</p></div><span class="go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="flip"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></a>
+  </div>
+  <section>
+    <div class="top"><h2 data-t="cats">Shop by flower</h2><a class="u" href="#list" data-t="viewall">View all</a></div>
+    <div class="cats">
+      <a href="#list"><figure><img alt="" data-img="1114" style="--o:50% 22%;--z:2.4"></figure>Roses<small>42 bouquets</small></a>
+      <a href="#list"><figure><img alt="" data-img="0876" style="--o:50% 28%;--z:2.2"></figure>Mixed bouquets<small>36 bouquets</small></a>
+      <a href="#list"><figure><img alt="" src="https://matildaflower.com/wp-content/uploads/2025/10/IMG_9722-768x763.jpg" style="--o:50% 45%;--z:1.3"></figure>Flower boxes<small>12 boxes</small></a>
+      <a href="#list"><figure><img alt="" data-img="1344" style="--o:50% 25%;--z:2.3"></figure>Pastels<small>18 bouquets</small></a>
+      <a href="#list"><figure><img alt="" data-img="0996" style="--o:48% 28%;--z:2.1"></figure>White flowers<small>15 bouquets</small></a>
+      <a href="#list"><figure><img alt="" data-img="1409" style="--o:50% 30%;--z:2.2"></figure>Signature<small>9 bouquets</small></a>
+    </div>
+  </section>
+  <section style="padding-top:0">
+    <div class="top"><h2 data-t="new">New arrivals</h2><a class="u" href="#list" data-t="viewall">View all</a></div>
+    <div class="grid three" data-products="3,4,5"></div>
+  </section>
+</div>
+
+<div class="page" id="list">
+  <p class="crumbs muted"><a href="#home">Home</a> / Occasions</p>
+  <div class="lhead"><h1>Birthday</h1><label class="muted">Sort by <select><option>Newest</option><option>Price, low to high</option><option>Price, high to low</option></select></label></div>
+  <div class="filters" role="group" aria-label="Filter">
+    <button aria-pressed="true">All</button><button aria-pressed="false">Roses</button><button aria-pressed="false">Mixed</button><button aria-pressed="false">Lilies</button><button aria-pressed="false">Boxes</button><button aria-pressed="false">Under AED 300</button>
+  </div>
+  <section style="padding-top:32px"><div class="grid three" data-products="0,1,2,3,4,5"></div></section>
+</div>
+
+<div class="page" id="product">
+  <p class="crumbs muted"><a href="#home">Home</a> / <a href="#list">Birthday</a></p>
+  <div class="pdp">
+    <div class="photos">
+      <img alt="Rosé Reverie, pink and red hand-tied bouquet" data-img="1409">
+    </div>
+    <form class="buy" id="buy" onsubmit="addToBag();return false">
+      <h1>Rosé Reverie</h1>
+      <p class="price" data-price>AED 299</p>
+      <p class="muted">Roses and carnations in pink and red, hand-tied and wrapped in soft pastel.</p>
+      <fieldset class="part" style="margin-top:22px"><legend>Size</legend>
+        <div class="sizes">
+          <label class="opt"><input type="radio" name="s" value="299" checked><span>18 stems<small>AED 299</small></span></label>
+          <label class="opt"><input type="radio" name="s" value="349"><span>21 stems<small>AED 349</small></span></label>
+          <label class="opt"><input type="radio" name="s" value="515"><span>31 stems<small>AED 515</small></span></label>
+          <label class="opt"><input type="radio" name="s" value="848"><span>51 stems<small>AED 848</small></span></label>
+        </div>
+      </fieldset>
+      <div class="part two">
+        <div class="field"><label for="pa">Deliver to</label><select id="pa"><option>Choose area</option></select></div>
+        <div class="field"><label for="pd">Delivery date</label><input id="pd" type="date"></div>
+      </div>
+      <fieldset class="part"><legend>Add a gift</legend>
+        <label class="check"><input type="checkbox" value="140">Pink balloons, 10 pcs<em>AED 140</em></label>
+        <label class="check"><input type="checkbox" value="140">Lavender balloons, 10 pcs<em>AED 140</em></label>
+        <label class="check"><input type="checkbox" value="160">Gold balloons, 10 pcs<em>AED 160</em></label>
+      </fieldset>
+      <div class="part field"><label for="msg">Card message (optional)</label><textarea id="msg" maxlength="200"></textarea></div>
+      <button class="btn wide">Add to bag · <span data-price>AED 299</span></button>
+      <div style="margin-top:24px">
+        <details><summary>Details</summary><p>Roses and carnations, hand-tied, pastel wrap and ribbon. Blooms may vary with the season.</p></details>
+        <details><summary>Delivery</summary><p>Times and fees depend on the area you choose.</p></details>
+      </div>
+    </form>
+  </div>
+  <div class="mbar"><button class="btn wide" form="buy">Add to bag · <span data-price>AED 299</span></button></div>
+  <section class="cream"><div class="top"><h2>You may also like</h2></div><div class="grid" data-products="1,2,3,4"></div></section>
+</div>
+
+<div class="page" id="checkout">
+  <div class="co">
+    <form onsubmit="return false">
+      <h1>Checkout</h1>
+      <div class="part"><h2>Recipient</h2><div class="two">
+        <div class="field"><label for="rn">Name</label><input id="rn"></div>
+        <div class="field"><label for="rp">Mobile</label><input id="rp" type="tel"></div>
+        <div class="field"><label for="ra">Area</label><select id="ra"><option>Choose area</option></select></div>
+        <div class="field"><label for="rb">Building, flat or villa</label><input id="rb"></div>
+      </div><label class="check" style="margin-top:8px"><input type="checkbox">Don't show my name on the card</label></div>
+      <div class="part"><h2>Delivery time</h2><div class="two">
+        <div class="field"><label for="dd">Date</label><input id="dd" type="date"></div>
+        <div class="field"><label for="ts">Time slot</label><select id="ts"><option>Choose a slot</option></select></div>
+      </div></div>
+      <div class="part"><h2>Your details</h2><div class="two">
+        <div class="field"><label for="yn">Name</label><input id="yn" autocomplete="name"></div>
+        <div class="field"><label for="ym">Mobile</label><input id="ym" type="tel" autocomplete="tel"></div>
+        <div class="field full"><label for="ye">Email</label><input id="ye" type="email" autocomplete="email"></div>
+      </div></div>
+      <button class="btn wide">Continue to payment</button>
+      <p class="note">You'll pay on the payment provider's secure page.</p>
+    </form>
+    <aside class="sum" aria-label="Order summary">
+      <p>Your order</p>
+      <div class="item"><img alt="" data-img="1409"><div>Rosé Reverie<br><span class="muted">18 stems</span><br><a class="u muted" href="#product">Edit</a></div><span>AED 299</span></div>
+      <div class="field"><label for="cp">Gift code</label><div style="display:flex;gap:8px"><input id="cp"><button class="btn line" type="button" style="padding-inline:18px">Apply</button></div></div>
+      <div style="margin-top:18px">
+        <div class="row"><span>Subtotal</span><span>AED 299</span></div>
+        <div class="row"><span class="muted">Delivery</span><span class="muted">Calculated by area</span></div>
+        <div class="row total"><span>Total</span><span>AED 299</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="search" id="search" role="dialog" aria-modal="true" aria-label="Search" hidden>
+  <div class="sbar">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6.5" fill="none" stroke="currentColor"/><path d="M13.5 13.5 19 19" stroke="currentColor"/></svg>
+    <input id="sq" type="search" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list" autocomplete="off" placeholder="Search bouquets, flowers or occasions">
+    <button type="button" data-close>Close</button>
+  </div>
+  <p class="vh" id="sstatus" aria-live="polite"></p>
+  <div class="sres">
+    <div class="terms"><h3 id="termsh">Popular searches</h3><div id="terms"></div></div>
+    <div><h3 id="hitsh">New arrivals</h3><ul class="hits" id="hits" role="listbox" aria-labelledby="hitsh"></ul></div>
+  </div>
+</div>
+
+<aside class="drawer" id="cart" role="dialog" aria-modal="true" aria-labelledby="carth" hidden>
+  <div class="dhead"><h2 id="carth">Your bag (<span data-count>1</span>)</h2><button type="button" data-close>Close</button></div>
+  <p class="added" id="added" hidden></p>
+  <ul class="lines" id="lines"></ul>
+  <div class="dfoot" id="cfoot">
+    <div class="row"><span>Subtotal</span><span id="csub">AED 299</span></div>
+    <p class="note">Delivery is added at checkout, based on the area.</p>
+    <a class="btn wide" href="#checkout" data-close>Checkout</a>
+    <button type="button" class="btn line wide" data-close>Continue shopping</button>
+  </div>
+</aside>
+
+<footer class="foot">
+  <div class="fnews">
+    <div><h2>New collections, first</h2><p>One email when a new collection or seasonal edit arrives. Never daily.</p></div>
+    <form class="fform" onsubmit="return false">
+      <label class="vh" for="fe">Email address</label><input id="fe" type="email" autocomplete="email" placeholder="Your email address">
+      <button class="btn">Subscribe</button>
+      <label class="fconsent"><input type="checkbox" required>I agree to receive emails from Matilda Flower. Unsubscribe at any time.</label>
+    </form>
+  </div>
+  <div class="fcols">
+    <div class="fbrand"><p class="fmark">Matilda Flower</p><p>Bouquets hand-tied in our Dubai studio and delivered across Dubai.</p>
+      <div class="social"><a href="#" aria-label="Instagram"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor"/></svg></a><a href="#" aria-label="Facebook"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5V7c0-.8.5-1.3 1.3-1.3H17V2.8h-2.6C11.9 2.8 11 4.5 11 6.6v1.9H8.5v3H11v9.7h3v-9.7h2.6l.4-3H14Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></a><a href="#" aria-label="TikTok"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a3.5 3.5 0 1 1-3-3.46M14 3c.4 2.6 2.2 4.4 5 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a><a href="#" aria-label="WhatsApp"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7L4 20Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.6l1.2-1.2 1.6.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></a></div></div>
+    <div><h3>Shop</h3><ul><li><a href="#list">Occasions</a></li><li><a href="#list">Flowers</a></li><li><a href="#list">Collections</a></li><li><a href="#list">Gifts &amp; add-ons</a></li><li><a href="#list">New arrivals</a></li></ul></div>
+    <div><h3>Help</h3><ul><li><a href="#home">Track an order</a></li><li><a href="#home">Delivery areas and times</a></li><li><a href="#home">Questions and answers</a></li><li><a href="#home">Flower care</a></li><li><a href="#home">Contact us</a></li></ul></div>
+    <div><h3>Matilda</h3><ul><li><a href="#home">Our story</a></li><li><a href="#home">Journal</a></li><li><a href="#home">Corporate orders</a></li><li><a href="https://matildacake.com">Matilda Cake</a></li><li><a href="https://cookiesbymatilda.com">Cookies by Matilda</a></li></ul></div>
+    <div><h3>Talk to us</h3><ul><li><a href="tel:+971507946622">+971 50 794 6622</a></li><li><a href="#">WhatsApp us</a></li><li>Dubai, United Arab Emirates</li></ul></div>
+  </div>
+  <div class="fbottom">
+    <span>© 2026 Matilda Flower</span>
+    <nav aria-label="Legal"><a href="#home">Privacy policy</a><a href="#home">Terms of sale</a><a href="#home">Delivery policy</a><a href="#home">Cookie settings</a></nav>
+    <div class="pay" aria-label="Payment methods"><span>Visa</span><span>Mastercard</span><span>Apple Pay</span></div>
+  </div>
+</footer>
+<nav class="mnav" id="mnav" aria-label="Menu" hidden>
+  <div class="dhead"><img class="logo" alt="Matilda Flower" src="https://matildaflower.com/wp-content/uploads/2025/09/matilda-flowers-logo-01-e1757671571849.png" style="width:44px;height:48px"><button type="button" data-close class="ico" aria-label="Close menu">✕</button></div>
+  <details><summary>Occasions</summary><ul><li><a href="#list">Birthday</a></li><li><a href="#list">Anniversary</a></li><li><a href="#list">Love &amp; Romance</a></li><li><a href="#list">New Born</a></li><li><a href="#list">Thank You</a></li><li><a href="#list">Get Well Soon</a></li><li><a href="#list">All occasions</a></li></ul></details>
+  <details><summary>Flowers</summary><ul><li><a href="#list">Roses</a></li><li><a href="#list">Lilies</a></li><li><a href="#list">Orchids</a></li><li><a href="#list">Mixed bouquets</a></li><li><a href="#list">Flower boxes</a></li></ul></details>
+  <details><summary>Collections</summary><ul><li><a href="#list">Signature</a></li><li><a href="#list">New arrivals</a></li><li><a href="#list">Best sellers</a></li><li><a href="#list">Seasons</a></li></ul></details>
+  <a class="plain" href="#list">Gifts &amp; add-ons</a>
+  <a class="plain" href="account.html#login">Account</a>
+  <a class="plain" href="#home">Track an order</a>
+</nav>
+
+<script>
+const src=id=>'https://matildaflower.com/wp-content/uploads/2025/10/DSC_'+id+(id==='0996'||id==='0876'?'_MADE':'_DONE')+'-scaled.jpg';
+document.querySelectorAll('[data-img]').forEach(i=>i.src=src(i.dataset.img));
+const P=[['Rosé Reverie',299,src('1409')],['Morning Mist',290,src('1344')],['Eternal Flame',280,src('1114')],['The Matilda Elegance',265,src('0996')],['The Matilda Charm',295,src('0876')],['The Grace Box',180,'https://matildaflower.com/wp-content/uploads/2025/10/IMG_9722-768x763.jpg']];
+document.querySelectorAll('[data-products]').forEach(g=>g.innerHTML=g.dataset.products.split(',').map(i=>{const[n,p,s]=P[i];return `<a class="p" href="#product"><img loading="lazy" alt="" src="${s}"><div><span>${n}</span><span class="muted">AED ${p}</span></div></a>`}).join(''));
+const total=()=>{let t=+document.querySelector('[name=s]:checked').value;document.querySelectorAll('.check input[value]:checked').forEach(c=>t+=+c.value);document.querySelectorAll('[data-price]').forEach(e=>e.textContent='AED '+t)};
+document.querySelectorAll('[name=s],.check input[value]').forEach(i=>i.onchange=total);
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+function show(){const id=location.hash.slice(1)||'home';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));document.querySelectorAll('.mock a').forEach(a=>a.getAttribute('href')==='#'+id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0)}
+addEventListener('hashchange',show);show();
+
+const $=q=>document.querySelector(q);
+const T=['roses carnations pink red birthday love','roses spray white green pastel new born','red roses love romance','white roses signature elegance','mixed roses pink peach congratulations','box gift roses pastel'];
+const aed=n=>'AED '+n.toLocaleString('en');
+
+/* panels: one open at a time, Escape closes, focus returns to the button that opened it */
+let openPanel=null,opener=null;
+function openP(el,from){closeP();openPanel=el;opener=from;el.hidden=false;$('#scrim').hidden=el.id==='branchbox';if(el.id==='branchbox')from.setAttribute('aria-expanded','true');(el.querySelector('input,button,a')).focus()}
+function closeP(){if(!openPanel)return;openPanel.hidden=true;$('#scrim').hidden=true;$('#branchbtn').setAttribute('aria-expanded','false');opener&&opener.focus();openPanel=null}
+addEventListener('keydown',e=>{if(e.key==='Escape')closeP()});
+$('#scrim').onclick=closeP;
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeP));
+document.addEventListener('click',e=>{if(openPanel&&openPanel.id==='branchbox'&&!openPanel.contains(e.target)&&!$('#branchbtn').contains(e.target))closeP()});
+
+/* branch */
+$('#branchbtn').onclick=e=>openPanel?.id==='branchbox'?closeP():openP($('#branchbox'),e.currentTarget);
+document.querySelectorAll('[name=br]').forEach(r=>r.onchange=()=>{$('#branchname').textContent=r.value;closeP()});
+
+/* live search: results update as you type, arrow keys move through them */
+const sq=$('#sq'),hits=$('#hits');let act=-1,timer;
+const popular=['Roses','Birthday','Flower boxes','Love & Romance','White flowers'];
+$('#searchbtn').onclick=e=>{openP($('#search'),e.currentTarget);sq.value='';run()};
+function mark(t,q){if(!q)return t;const i=t.toLowerCase().indexOf(q);return i<0?t:t.slice(0,i)+'<mark>'+t.slice(i,i+q.length)+'</mark>'+t.slice(i+q.length)}
+function run(){const q=sq.value.trim().toLowerCase();act=-1;sq.removeAttribute('aria-activedescendant');
+  const found=P.map((p,i)=>[p,i]).filter(([p,i])=>!q||(p[0]+' '+T[i]).toLowerCase().includes(q));
+  const list=q?found:found.slice(0,4);
+  $('#hitsh').textContent=q?(list.length?list.length+' bouquets':'No bouquets'):'New arrivals';
+  $('#termsh').textContent=q?'Suggestions':'Popular searches';
+  const terms=q?popular.filter(t=>t.toLowerCase().includes(q)):popular;
+  $('#terms').innerHTML=(terms.length?terms:popular.slice(0,3)).map(t=>'<a href="#list">'+mark(t,q)+'</a>').join('');
+  hits.innerHTML=list.length?list.map(([p,i],k)=>'<li><a class="hit" role="option" id="h'+k+'" aria-selected="false" href="#product"><img alt="" src="'+p[2]+'"><span>'+mark(p[0],q)+'<small>'+T[i].split(' ').slice(0,2).join(', ')+'</small></span><span>'+aed(p[1])+'</span></a></li>').join(''):'<li class="sempty">Nothing matches "'+sq.value+'". Try roses, birthday or boxes.</li>';
+  hits.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeP));$('#terms').querySelectorAll('a').forEach(a=>a.addEventListener('click',closeP));
+  $('#sstatus').textContent=q?list.length+' results':''}
+sq.oninput=()=>{clearTimeout(timer);timer=setTimeout(run,120)};
+sq.onkeydown=e=>{const opts=[...hits.querySelectorAll('[role=option]')];if(!opts.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();act=(act+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;opts.forEach((o,k)=>o.setAttribute('aria-selected',k===act));sq.setAttribute('aria-activedescendant',opts[act].id);opts[act].scrollIntoView({block:'nearest'})}
+  if(e.key==='Enter'&&act>=0){e.preventDefault();opts[act].click();location.hash='product'}};
+
+/* mini cart */
+let cart=[{n:'Rosé Reverie',v:'18 stems',p:299,q:1,s:P[0][2]}];
+function renderCart(){const n=cart.reduce((a,l)=>a+l.q,0);$('#bagbtn').setAttribute('aria-label','Bag, '+n+(n===1?' item':' items'));document.querySelectorAll('[data-count]').forEach(e=>e.textContent=n);
+  $('#lines').innerHTML=cart.map((l,i)=>'<li class="cline"><img alt="" src="'+l.s+'"><div>'+l.n+'<small>'+l.v+'</small><span class="qty"><button type="button" aria-label="One fewer" data-q="'+i+'" data-d="-1">−</button><span aria-label="Quantity">'+l.q+'</span><button type="button" aria-label="One more" data-q="'+i+'" data-d="1">+</button></span><button type="button" class="rm" data-rm="'+i+'">Remove</button></div><span>'+aed(l.p*l.q)+'</span></li>').join('');
+  if(!cart.length)$('#lines').innerHTML='<li class="cempty">Your bag is empty.</li>';
+  $('#cfoot').hidden=!cart.length;$('#csub').textContent=aed(cart.reduce((a,l)=>a+l.p*l.q,0))}
+$('#lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm!==undefined)cart.splice(+b.dataset.rm,1);else{const l=cart[+b.dataset.q];l.q=Math.max(1,l.q+ +b.dataset.d)}renderCart()};
+$('#bagbtn').onclick=e=>{$('#added').hidden=true;openP($('#cart'),e.currentTarget)};
+function addToBag(){const size=document.querySelector('[name=s]:checked');const extras=[...document.querySelectorAll('.check input[value]:checked')].map(c=>c.parentElement.textContent.split(',')[0].trim());
+  cart.push({n:'Rosé Reverie',v:size.parentElement.querySelector('span').firstChild.textContent+(extras.length?' · '+extras.join(', '):''),p:+$('[data-price]').textContent.replace(/\D/g,''),q:1,s:P[0][2]});
+  renderCart();$('#added').textContent='Added to your bag.';$('#added').hidden=false;openP($('#cart'),document.activeElement)}
+renderCart();
+
+/* mega menu: opens on click, or on hover with a short delay; Escape or moving away closes it */
+const mmBtns=[...document.querySelectorAll('button.mm-btn')],mscrim=$('#mscrim');let mmT;
+function mmOpen(b){mmBtns.forEach(x=>{const on=x===b;x.setAttribute('aria-expanded',on);document.getElementById(x.getAttribute('aria-controls')).hidden=!on});mscrim.hidden=!b}
+mmBtns.forEach(b=>{b.onclick=()=>mmOpen(b.getAttribute('aria-expanded')==='true'?null:b);b.onmouseenter=()=>{clearTimeout(mmT);mmT=setTimeout(()=>mmOpen(b),120)}});
+$('header').onmouseleave=()=>{clearTimeout(mmT);mmT=setTimeout(()=>mmOpen(null),200)};
+$('header').onmouseenter=()=>clearTimeout(mmT);
+document.querySelectorAll('header .mega, header a').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('a'))mmOpen(null)}));
+mscrim.onclick=()=>mmOpen(null);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&mmBtns.some(b=>b.getAttribute('aria-expanded')==='true')){const b=mmBtns.find(b=>b.getAttribute('aria-expanded')==='true');mmOpen(null);b.focus()}});
+$('#menubtn').onclick=e=>openP($('#mnav'),e.currentTarget);
+document.querySelectorAll('#mnav a').forEach(a=>a.addEventListener('click',closeP));
+
+/* delivery finder */
+$('#tmr').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'}).format(new Date(Date.now()+864e5));
+document.querySelectorAll('[name=fday]').forEach(r=>r.onchange=()=>{$('#pickdate').hidden=r.value!=='pick';if(r.value==='pick')$('#fdate').focus()});
+$('#fdate').onchange=e=>{if(e.target.value)$('#pickedlabel').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'}).format(new Date(e.target.value))};
+
+/* language: switches text and the whole layout to right-to-left */
+const AR={from:'التوصيل من',sameday:'توصيل في نفس اليوم عند الطلب قبل ٣ مساءً',choose:'اختر الفرع الذي يوصل طلبك. الأسعار ومواعيد التوصيل حسب الفرع.',occasions:'المناسبات',flowers:'الزهور',collections:'المجموعات',gifts:'الهدايا والإضافات',seasons:'المواسم',emotions:'المشاعر',signature:'التشكيلة المميزة',search:'بحث',account:'حسابي',bag:'الحقيبة',headline:'منسّقة يدوياً في دبي، تصل اليوم',shop:'اعرض الباقات',cats:'تسوّق حسب الزهرة',viewall:'عرض الكل',new:'وصل حديثاً'};
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{const ar=b.dataset.lang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
+  document.querySelectorAll('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.querySelectorAll('[data-t]').forEach(el=>{el.dataset.en??=el.textContent;el.textContent=ar?AR[el.dataset.t]:el.dataset.en})});
+</script>
+</body>
+</html>

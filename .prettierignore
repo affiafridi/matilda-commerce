@@ -9,3 +9,7 @@ apps/api/src/generated
 test-results
 playwright-report
 apps/admin/e2e/.tmp
+
+# Design mockups are throwaway previews, not source
+docs/design/
+data/

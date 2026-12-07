@@ -245,6 +245,25 @@ const adapters: Record<TaxonomyKind, Adapter> = {
   },
 };
 
+/** How many live products sit directly in each category, collection or tag. */
+async function productCounts(tx: Tx, brandId: string, kind: TaxonomyKind) {
+  const where = { brandId, product: { deletedAt: null } };
+  const _count = { productId: true } as const;
+  const rows =
+    kind === 'categories'
+      ? (await tx.productCategory.groupBy({ by: ['categoryId'], where, _count })).map(
+          (r) => [r.categoryId, r._count.productId] as const,
+        )
+      : kind === 'collections'
+        ? (await tx.productCollection.groupBy({ by: ['collectionId'], where, _count })).map(
+            (r) => [r.collectionId, r._count.productId] as const,
+          )
+        : (await tx.productTag.groupBy({ by: ['tagId'], where, _count })).map(
+            (r) => [r.tagId, r._count.productId] as const,
+          );
+  return new Map(rows);
+}
+
 function toRow(language: string, body: TaxonomyTranslationBody): TranslationRow {
   const slug = body.slug ?? slugify(body.name);
   if (!slug) {
@@ -288,7 +307,12 @@ export class TaxonomyService {
               (t) => t.name.toLowerCase().includes(needle) || t.slug.includes(needle),
             )),
       );
-      return paginate(all, query.page, query.pageSize);
+      const page = paginate(all, query.page, query.pageSize);
+      const counts = await productCounts(tx, brandId, kind);
+      return {
+        ...page,
+        items: page.items.map((r) => ({ ...r, productCount: counts.get(r.id) ?? 0 })),
+      };
     });
   }
 

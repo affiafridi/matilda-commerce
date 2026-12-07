@@ -16,6 +16,8 @@ export interface HttpDeps {
   onUnauthenticated?: () => void;
   /** Ask the person for a fresh 2FA code; resolves true once the step-up succeeded. */
   requestStepUp?: () => Promise<boolean>;
+  /** Told about failures worth a popup: no answer, a server fault, or a refused change. */
+  onProblem?: (problem: unknown, method: Method) => void;
 }
 
 /** Routes that run before a session (or before a CSRF token exists) and are protected by Origin only. */
@@ -88,7 +90,13 @@ export function createHttp(deps: HttpDeps = {}) {
       }
     }
     for (;;) {
-      const res = await send(method, path, body, options.headers);
+      let res: Response;
+      try {
+        res = await send(method, path, body, options.headers);
+      } catch (error) {
+        deps.onProblem?.(error, method);
+        throw error;
+      }
       if (res.ok) {
         if (res.status === 204) return undefined as T;
         return (await res.json()) as T;
@@ -110,6 +118,14 @@ export function createHttp(deps: HttpDeps = {}) {
         if (await deps.requestStepUp()) continue;
       }
       if (res.status === 401 && redirect) deps.onUnauthenticated?.();
+      // Sign-in screens (redirect off) and cancelled code prompts explain themselves in place.
+      else if (
+        redirect &&
+        code !== 'STEP_UP_REQUIRED' &&
+        (res.status >= 500 || (method !== 'GET' && !error.body?.errors?.length))
+      ) {
+        deps.onProblem?.(error, method);
+      }
       throw error;
     }
   }

@@ -1,13 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { readState } from './support-ui';
+import { chooseBrand, readState } from './support-ui';
 
 const state = readState();
 
 async function chooseFlower(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/products');
-  await page
-    .getByRole('combobox', { name: 'Brand', exact: true })
-    .selectOption({ label: 'Matilda Flower' });
+  await chooseBrand(page, 'Matilda Flower');
 }
 
 const SCREENS = [
@@ -21,7 +19,7 @@ test.describe('Super Admin', () => {
   test.use({ storageState: state.personas.admin.storageState });
 
   test('shows the order management screens in the menu', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/orders');
     const nav = page.getByRole('navigation').first();
     for (const [, label] of SCREENS) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
@@ -61,7 +59,13 @@ test.describe('Super Admin', () => {
     await expect(drawer.getByRole('alert').first()).toBeVisible();
 
     await page.goto('/orders');
-    for (const label of ['Order status', 'Payment status', 'Delivery status', 'Source']) {
+    for (const label of [
+      'Filter by status',
+      'Filter by payment',
+      'Filter by delivery status',
+      'Filter by channel',
+      'Filter by origin',
+    ]) {
       await expect(page.getByLabel(label).first()).toBeVisible();
     }
   });

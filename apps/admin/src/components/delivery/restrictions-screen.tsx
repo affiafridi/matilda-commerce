@@ -129,11 +129,6 @@ export function RestrictionsScreen() {
         <NeedsBrand ready={ready} what="Delivery restrictions" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            A restriction holds a product, a category or a collection back from delivery when its
-            condition matches: for example, no fresh cakes to a far area, or no delivery of a
-            product during a holiday.
-          </p>
           <Toolbar>
             <MarketSelect markets={markets} value={marketId} onChange={setMarketId} />
           </Toolbar>

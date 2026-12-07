@@ -2,6 +2,10 @@
 
 Architectural decisions are not changed without discussing with the owner. New entries are appended; superseded entries are marked, not deleted.
 
+## 2026-12-07 — Order origin (owner approved)
+
+Stored on the order (`origin_channel`, `attribution`), frozen with it. The server decides the channel; query strings and full referrer addresses are not kept. The storefront must send `attribution` at checkout **only when the shopper accepted analytics cookies**; staff-created and older orders show "Not recorded".
+
 ## Approved decisions
 
 | ID | Decision | Reasoning | Alternatives rejected |
@@ -71,6 +75,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 ## Phase 8 inputs from the owner
 
 - **Matilda Flower branding source (2026-12-05):** logo and branding are to be taken from the existing site http://matildaflower.com/. This does not start Phase 8.
+- **Customer account pages (2026-12-07):** the owner approved `docs/design/storefront-mockups/account.html` (sign in, create account, forgot and new password).
+- **Admin redesign (2026-12-07):** the owner approved `docs/design/admin-mockups/admin.html`: 8 main menu sections with sub-pages under them, setup screens moved into one Settings page, one brand and branch switcher, the Home work queue, and the order, product and settings layouts. It keeps the neutral admin colours of D2-21. Not built yet.
+- **Arabic and right-to-left only for customers (2026-12-07):** Arabic and right-to-left layout are required on the customer side (storefront and customer account) only. The staff admin is English only, left to right. This narrows the earlier "full RTL" rule for the admin.
+- **Admin rebuild plan (2026-12-07):** approved with DA-01 to DA-07 as recommended ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)): keep each screen's data and form logic and rebuild the layout; the navigation map as proposed; Home sales figures for staff with `orders.view`, limited to their branches; keep dark mode; built-in list views only; no notification bell yet; bulk order actions only where the API already supports them.
 
 ## Proposed decisions awaiting review
 

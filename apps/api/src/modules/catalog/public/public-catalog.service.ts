@@ -12,17 +12,64 @@ export const publicContextQuery = z.object({
   market: z.string().trim().min(1).max(40).optional(),
 });
 
-export const publicProductListQuery = publicContextQuery.extend({
+/** Which products a list or its filters are about. */
+const scopeFields = {
   category: z.string().trim().min(1).max(160).optional(),
   collection: z.string().trim().min(1).max(160).optional(),
   tag: z.string().trim().min(1).max(160).optional(),
   q: z.string().trim().min(1).max(100).optional(),
-  sort: z.enum(['featured', 'newest', 'price_asc', 'price_desc']).default('featured'),
-  page: z.coerce.number().int().min(1).max(1000).default(1),
-  limit: z.coerce.number().int().min(1).max(48).default(24),
-});
+};
+
+export const publicFilterQuery = publicContextQuery.extend(scopeFields);
+
+const TERM_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * `attr=colour:red,pink&attr=stems:18`: any of the values of one attribute, and every attribute
+ * named. The result is sorted, so the same choice always has the same cache entry.
+ */
+const attributeFilters = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((raw, ctx) => {
+    const wanted = new Map<string, Set<string>>();
+    for (const item of raw === undefined ? [] : [raw].flat()) {
+      const [key = '', list = '', ...rest] = item.split(':');
+      const values = list.split(',');
+      if (rest.length || ![key, ...values].every((v) => v.length <= 60 && TERM_KEY.test(v))) {
+        ctx.addIssue({ code: 'custom', message: 'Write each filter as attribute:value,value' });
+        return z.NEVER;
+      }
+      wanted.set(key, new Set([...(wanted.get(key) ?? []), ...values]));
+    }
+    if (wanted.size > 8 || [...wanted.values()].some((v) => v.size > 30)) {
+      ctx.addIssue({ code: 'custom', message: 'Too many filters' });
+      return z.NEVER;
+    }
+    return [...wanted.keys()].sort().map((key) => ({ key, values: [...wanted.get(key)!].sort() }));
+  });
+
+/** A price in the currency's minor units (fils for AED), as everywhere else. */
+const priceBound = z.coerce.number().int().min(0).max(1_000_000_000).optional();
+
+export const publicProductListQuery = publicFilterQuery
+  .extend({
+    attr: attributeFilters,
+    minPrice: priceBound,
+    maxPrice: priceBound,
+    sort: z.enum(['featured', 'newest', 'price_asc', 'price_desc']).default('featured'),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    limit: z.coerce.number().int().min(1).max(48).default(24),
+  })
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+    path: ['maxPrice'],
+    message: 'The highest price is below the lowest',
+  });
 type Ctx = StorefrontCtx;
 type ListQuery = z.infer<typeof publicProductListQuery>;
+type FilterQuery = z.infer<typeof publicFilterQuery>;
+/** What narrows the sizes of a product that count, and so its card price. */
+type OfferMatch = Pick<ListQuery, 'attr' | 'minPrice' | 'maxPrice'>;
 type ContextQuery = z.infer<typeof publicContextQuery>;
 
 /** Who is asking: brand and market from the host, the language and currency of the answer. */
@@ -150,74 +197,40 @@ export class PublicCatalogService {
   }
 
   products(tenant: ResolvedTenant, query: ListQuery) {
-    const { language: _l, market: _m, page, limit, ...filters } = query;
-    return this.cached(tenant, query, 'products', { ...filters, page, limit }, async (tx, ctx) => {
-      const and: object[] = [];
-      if (query.category) {
-        const ids = await this.categoryIds(tx, ctx, query.category);
-        and.push({ categoryLinks: { some: { categoryId: { in: ids } } } });
-      }
-      if (query.collection) {
-        const rows = await tx.collectionTranslation.findMany({
-          where: {
-            brandId: ctx.brandId,
-            slug: query.collection,
-            OR: [
-              { language: ctx.language, collection: LIVE_TERM },
-              {
-                language: REQUIRED_LANGUAGE,
-                collection: { ...LIVE_TERM, ...untranslated(ctx.language) },
-              },
-            ],
-          },
-          select: { collectionId: true, language: true },
-        });
-        const found = pick(rows, ctx.language);
-        if (!found) throw notFound('COLLECTION_NOT_FOUND', 'Collection not found');
-        and.push({ collectionLinks: { some: { collectionId: found.collectionId } } });
-      }
-      if (query.tag) {
-        const rows = await tx.tagTranslation.findMany({
-          where: {
-            brandId: ctx.brandId,
-            slug: query.tag,
-            OR: [
-              { language: ctx.language, tag: LIVE_TERM },
-              { language: REQUIRED_LANGUAGE, tag: { ...LIVE_TERM, ...untranslated(ctx.language) } },
-            ],
-          },
-          select: { tagId: true, language: true },
-        });
-        const found = pick(rows, ctx.language);
-        if (!found) throw notFound('TAG_NOT_FOUND', 'Tag not found');
-        and.push({ tagLinks: { some: { tagId: found.tagId } } });
-      }
-      if (query.q) {
+    const { language: _l, market: _m, attr, ...rest } = query;
+    const params = { ...rest, attr: attr.map((a) => `${a.key}:${a.values.join(',')}`).join(';') };
+    return this.cached(tenant, query, 'products', params, async (tx, ctx) => {
+      const { page, limit } = query;
+      const and = await this.scopeWhere(tx, ctx, query);
+      for (const a of attr) {
         and.push({
-          translations: {
+          ProductAttributeProductRel0: {
             some: {
-              language: { in: [ctx.language, REQUIRED_LANGUAGE] },
-              OR: [
-                { name: { contains: query.q, mode: 'insensitive' } },
-                { shortDescription: { contains: query.q, mode: 'insensitive' } },
-              ],
+              attribute: { key: a.key, productId: null, deletedAt: null },
+              // An attribute hidden from shoppers cannot be filtered on, unless it is a size choice.
+              OR: [{ visible: true }, { drivesVariations: true }],
+              ProductAttributeValueProductRel0: {
+                some: { attributeValue: { key: { in: a.values } } },
+              },
             },
           },
         });
       }
       const where = this.liveWhere(ctx, and);
+      const orderBy =
+        query.sort === 'newest'
+          ? [{ createdAt: 'desc' as const }, { id: 'asc' as const }]
+          : [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
       const byPrice = query.sort === 'price_asc' || query.sort === 'price_desc';
-      if (!byPrice) {
+      const narrowed = attr.length > 0 || (query.minPrice ?? query.maxPrice) !== undefined;
+      if (!byPrice && !narrowed) {
         // Featured and newest are plain column orders: the database pages, and only the products on
         // this page are priced and decorated (a large catalog never loads whole into memory).
         const [total, rows] = await Promise.all([
           tx.product.count({ where }),
           tx.product.findMany({
             where,
-            orderBy:
-              query.sort === 'newest'
-                ? [{ createdAt: 'desc' }, { id: 'asc' }]
-                : [{ sortOrder: 'asc' }, { id: 'asc' }],
+            orderBy,
             skip: (page - 1) * limit,
             take: limit,
             include: { translations: true },
@@ -231,25 +244,262 @@ export class PublicCatalogService {
           items: await this.cards(tx, ctx, rows),
         };
       }
-      // Price orders need every candidate's effective price, so they still rank in memory.
-      const rows = await tx.product.findMany({
-        where,
-        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-        include: { translations: true },
-      });
-      const cards = await this.cards(tx, ctx, rows);
-      const sorted = cards.slice();
-      const dir = query.sort === 'price_asc' ? 1 : -1;
-      sorted.sort((a, b) => dir * (a.price.amount - b.price.amount));
+      // Price orders and size or price filters need every candidate's effective price, so they
+      // still work in memory.
+      const rows = await tx.product.findMany({ where, orderBy, include: { translations: true } });
+      const cards = await this.cards(tx, ctx, rows, query);
+      if (byPrice) {
+        const dir = query.sort === 'price_asc' ? 1 : -1;
+        cards.sort((a, b) => dir * (a.price.amount - b.price.amount));
+      }
       const start = (page - 1) * limit;
       return {
         language: ctx.language,
-        total: sorted.length,
+        total: cards.length,
         page,
         limit,
-        items: sorted.slice(start, start + limit),
+        items: cards.slice(start, start + limit),
       };
     });
+  }
+
+  /**
+   * What a list can be narrowed by: the price range and the attribute values actually on sale in
+   * this market, within a category, collection, tag or search.
+   */
+  filters(tenant: ResolvedTenant, query: FilterQuery) {
+    const { language: _l, market: _m, ...params } = query;
+    return this.cached(tenant, query, 'filters', params, async (tx, ctx) => {
+      const products = await tx.product.findMany({
+        where: this.liveWhere(ctx, await this.scopeWhere(tx, ctx, query)),
+        select: { id: true, type: true },
+      });
+      const offers = await this.offers(tx, ctx, products);
+      const sold = [...offers.keys()];
+      const amounts = [...offers.values()].flatMap((list) => list.map((o) => o.money.amount));
+      const price = amounts.length
+        ? {
+            currency: ctx.currency,
+            min: amounts.reduce((a, b) => Math.min(a, b)),
+            max: amounts.reduce((a, b) => Math.max(a, b)),
+          }
+        : null;
+
+      const links = await tx.productAttribute.findMany({
+        where: {
+          productId: { in: sold },
+          attribute: { productId: null, deletedAt: null },
+          OR: [{ visible: true }, { drivesVariations: true }],
+        },
+        select: { productId: true, attributeId: true, drivesVariations: true },
+      });
+      const [chosen, sizes] = await Promise.all([
+        tx.productAttributeValue.findMany({
+          where: { productId: { in: sold } },
+          select: { productId: true, attributeId: true, attributeValueId: true },
+        }),
+        tx.variationValue.findMany({
+          where: {
+            variationId: {
+              in: [...offers.values()].flatMap((l) => l.flatMap((o) => o.variationId ?? [])),
+            },
+          },
+          select: { productId: true, attributeId: true, attributeValueId: true },
+        }),
+      ]);
+      // Which products have each value: for a size choice, only sizes that can be bought.
+      const holders = new Map<string, Set<string>>();
+      for (const link of links) {
+        for (const row of link.drivesVariations ? sizes : chosen) {
+          if (row.productId !== link.productId || row.attributeId !== link.attributeId) continue;
+          const set = holders.get(row.attributeValueId) ?? new Set<string>();
+          holders.set(row.attributeValueId, set.add(row.productId));
+        }
+      }
+      const defs = await tx.attribute.findMany({
+        where: { id: { in: links.map((l) => l.attributeId) } },
+        orderBy: { key: 'asc' },
+        include: {
+          translations: true,
+          values: {
+            orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+            include: { translations: true },
+          },
+        },
+      });
+      return {
+        language: ctx.language,
+        price,
+        attributes: defs.flatMap((def) => {
+          const label = pick(def.translations, ctx.language)?.label;
+          const values = def.values.flatMap((v) => {
+            const count = holders.get(v.id)?.size ?? 0;
+            return count
+              ? [
+                  {
+                    key: v.key,
+                    label: pick(v.translations, ctx.language)?.label ?? v.key,
+                    colorHex: v.colorHex,
+                    count,
+                  },
+                ]
+              : [];
+          });
+          return label && values.length ? [{ key: def.key, label, kind: def.kind, values }] : [];
+        }),
+      };
+    });
+  }
+
+  /** The category, collection, tag and search conditions. */
+  private async scopeWhere(tx: Tx, ctx: Ctx, query: FilterQuery): Promise<object[]> {
+    const and: object[] = [];
+    if (query.category) {
+      const ids = await this.categoryIds(tx, ctx, query.category);
+      and.push({ categoryLinks: { some: { categoryId: { in: ids } } } });
+    }
+    if (query.collection) {
+      const rows = await tx.collectionTranslation.findMany({
+        where: {
+          brandId: ctx.brandId,
+          slug: query.collection,
+          OR: [
+            { language: ctx.language, collection: LIVE_TERM },
+            {
+              language: REQUIRED_LANGUAGE,
+              collection: { ...LIVE_TERM, ...untranslated(ctx.language) },
+            },
+          ],
+        },
+        select: { collectionId: true, language: true },
+      });
+      const found = pick(rows, ctx.language);
+      if (!found) throw notFound('COLLECTION_NOT_FOUND', 'Collection not found');
+      and.push({ collectionLinks: { some: { collectionId: found.collectionId } } });
+    }
+    if (query.tag) {
+      const rows = await tx.tagTranslation.findMany({
+        where: {
+          brandId: ctx.brandId,
+          slug: query.tag,
+          OR: [
+            { language: ctx.language, tag: LIVE_TERM },
+            { language: REQUIRED_LANGUAGE, tag: { ...LIVE_TERM, ...untranslated(ctx.language) } },
+          ],
+        },
+        select: { tagId: true, language: true },
+      });
+      const found = pick(rows, ctx.language);
+      if (!found) throw notFound('TAG_NOT_FOUND', 'Tag not found');
+      and.push({ tagLinks: { some: { tagId: found.tagId } } });
+    }
+    if (query.q) {
+      and.push({
+        translations: {
+          some: {
+            language: { in: [ctx.language, REQUIRED_LANGUAGE] },
+            OR: [
+              { name: { contains: query.q, mode: 'insensitive' } },
+              { shortDescription: { contains: query.q, mode: 'insensitive' } },
+            ],
+          },
+        },
+      });
+    }
+    return and;
+  }
+
+  /**
+   * What can be bought of each product here: one price for a simple product, one per active size
+   * for a variable one. With a match, only the sizes with the chosen values inside the price range.
+   * Products with nothing left are not in the result.
+   */
+  private async offers(
+    tx: Tx,
+    ctx: Ctx,
+    products: { id: string; type: string }[],
+    match?: OfferMatch,
+  ) {
+    const out = new Map<
+      string,
+      { variationId: string | null; money: ReturnType<PublicCatalogService['money']> }[]
+    >();
+    if (products.length === 0) return out;
+    const ids = products.map((p) => p.id);
+    let variations = await tx.variation.findMany({
+      where: { productId: { in: ids }, active: true, deletedAt: null },
+      select: { id: true, productId: true },
+    });
+    if (match?.attr.length) variations = await this.matchingSizes(tx, ids, variations, match.attr);
+    const prices = await this.priceRows(
+      tx,
+      ctx,
+      ids,
+      variations.map((v) => v.id),
+    );
+    const byProduct = new Map<string, PriceRow>();
+    const byVariation = new Map<string, PriceRow>();
+    for (const r of prices) {
+      if (r.variationId) byVariation.set(r.variationId, r);
+      else if (r.productId) byProduct.set(r.productId, r);
+    }
+    const sizes = new Map<string, string[]>();
+    for (const v of variations) sizes.set(v.productId, [...(sizes.get(v.productId) ?? []), v.id]);
+    for (const p of products) {
+      const rows =
+        p.type === 'VARIABLE'
+          ? (sizes.get(p.id) ?? []).map((id) => [id, byVariation.get(id)] as const)
+          : [[null, byProduct.get(p.id)] as const];
+      const list = rows.flatMap(([variationId, row]) => {
+        if (!row) return [];
+        const money = this.money(ctx, row);
+        const outside =
+          money.amount < (match?.minPrice ?? 0) || money.amount > (match?.maxPrice ?? Infinity);
+        return outside ? [] : [{ variationId, money }];
+      });
+      if (list.length) out.set(p.id, list);
+    }
+    return out;
+  }
+
+  /** The sizes that have a chosen value of every filtered attribute their product varies by. */
+  private async matchingSizes<T extends { id: string; productId: string }>(
+    tx: Tx,
+    productIds: string[],
+    variations: T[],
+    attr: OfferMatch['attr'],
+  ): Promise<T[]> {
+    const drivers = await tx.productAttribute.findMany({
+      where: {
+        productId: { in: productIds },
+        drivesVariations: true,
+        attribute: { key: { in: attr.map((a) => a.key) }, productId: null, deletedAt: null },
+      },
+      select: { productId: true, attributeId: true },
+    });
+    if (drivers.length === 0) return variations;
+    const allowed = await tx.attributeValue.findMany({
+      where: {
+        attributeId: { in: [...new Set(drivers.map((d) => d.attributeId))] },
+        OR: attr.map((a) => ({ attribute: { key: a.key }, key: { in: a.values } })),
+      },
+      select: { id: true },
+    });
+    const chosen = await tx.variationValue.findMany({
+      where: {
+        productId: { in: productIds },
+        attributeValueId: { in: allowed.map((v) => v.id) },
+      },
+      select: { variationId: true, attributeId: true },
+    });
+    const has = new Set(chosen.map((c) => `${c.variationId}|${c.attributeId}`));
+    const required = new Map<string, string[]>();
+    for (const d of drivers) {
+      required.set(d.productId, [...(required.get(d.productId) ?? []), d.attributeId]);
+    }
+    return variations.filter((v) =>
+      (required.get(v.productId) ?? []).every((a) => has.has(`${v.id}|${a}`)),
+    );
   }
 
   product(tenant: ResolvedTenant, slug: string, query: ContextQuery) {
@@ -467,19 +717,11 @@ export class PublicCatalogService {
         shortDescription: string | null;
       }[];
     }[],
+    match?: OfferMatch,
   ) {
     if (products.length === 0) return [];
     const ids = products.map((p) => p.id);
-    const variations = await tx.variation.findMany({
-      where: { productId: { in: ids }, active: true, deletedAt: null },
-      select: { id: true, productId: true },
-    });
-    const prices = await this.priceRows(
-      tx,
-      ctx,
-      ids,
-      variations.map((v) => v.id),
-    );
+    const offers = await this.offers(tx, ctx, products, match);
     const media = await tx.productMedia.findMany({
       where: { productId: { in: ids } },
       orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
@@ -492,14 +734,8 @@ export class PublicCatalogService {
     );
     return products.flatMap((p) => {
       const t = pick(p.translations, ctx.language);
-      const own =
-        p.type === 'VARIABLE'
-          ? variations
-              .filter((v) => v.productId === p.id)
-              .flatMap((v) => prices.filter((r) => r.variationId === v.id))
-          : prices.filter((r) => r.productId === p.id);
-      if (!t || own.length === 0) return []; // nothing to sell in this market yet
-      const money = own.map((r) => this.money(ctx, r));
+      const money = (offers.get(p.id) ?? []).map((o) => o.money);
+      if (!t || money.length === 0) return []; // nothing (matching) to sell in this market
       const lowest = money.reduce((a, b) => (b.amount < a.amount ? b : a));
       const mainAsset = media.find((m) => m.productId === p.id)?.mediaAssetId;
       return [

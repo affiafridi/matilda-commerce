@@ -2,6 +2,41 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-07 — Catalog pages, media library and less page text
+
+- Categories open and close as a tree; collections show their products; attributes show and add values. Product counts, select boxes and bulk actions on these lists.
+- Media library: several pictures at once (or drop them on the page), search, views, sort, and where each picture is used.
+- Admin pages no longer carry introduction paragraphs or panel descriptions, and use narrower side padding (`docs/design/admin-mockups/catalog-library.html`).
+
+## 2026-12-07 — Order origin, new filters and dropdowns
+
+- Orders record how a website shopper arrived (migration `order_origin`, additive). Shown as the last column of the orders list, as a filter, on the order page and on Home.
+- Several choices per order filter, a date-range calendar, and dropdown lists in the admin's style (Chrome and Edge).
+- Code checks and all 44 browser tests pass. Database tests have not been run to completion on these changes.
+
+## 2026-12-07 — Admin matched to the approved designs
+
+- Product list and product page, store switcher, sidebar, Settings, Home, orders list, order page and empty tables follow the static designs. Advanced product settings open in popups.
+- Popups open in the centre (`docs/design/admin-mockups/popups.html`); server problems and refused changes show a small popup. Settings has icon cards and search.
+- API: product list filters, thumbnails and counts; order list views, counts, sort and phone search; Home comparison with last week; photos on order lines and best sellers.
+- Not built (no backend): import, export, duplicate, storefront preview, notifications, order tags.
+- Verification: code checks, builds and admin unit tests passed. The full browser tests and database tests have not been re-run since these changes.
+
+## 2026-12-07 — Product filters for the storefront
+
+- Admin rebuild step A.2 (shell): dark top bar with one brand/market/branch switcher, Ctrl K search over orders, products and customers, eight-section sidebar, Settings hub (`/settings`), phone menu. The collapse-sidebar button is gone (not in the approved design) and the mockup's "Sales channels" link is not built (there is no storefront to open yet). 22 unit and 41 browser tests pass.
+- 2026-12-07: Admin rebuild steps A.3 to A.9: Home with real figures (new read-only overview API), order list views with delivery time and area, two-column order page, product list views and price table, one-panel lists, Settings breadcrumb, stacked phone rows for orders, production and deliveries, accessibility test over every screen. Known limits in [ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md) section 9. Awaiting the owner's final review.
+- 2026-12-07: Admin rebuild step A.1: new design foundations and shared components for the admin (docs/ADMIN-REBUILD-PLAN.md).
+
+- 2026-12-07: WooCommerce product import (`apps/api/src/cli/import-woocommerce.ts`). Loaded into the development database only: 74 flower products (54 published, 20 draft) with stem-count variations and prices; balloons and cards as add-ons. Cakes were left out at the owner's request. Photos added with `import-woocommerce-images.ts`.
+
+- The public product list filters by attribute values (such as colour or stem count) and price range; `GET /catalog/filters` lists what can be chosen.
+
+## 2026-12-07 — Phase 7 approved; storefront design mockups
+
+- The owner approved Phase 7.
+- Added design-only storefront mockups for Matilda Flower (`docs/design/storefront-mockups/refined.html`), using the logo and photos from matildaflower.com.
+
 ## 2026-12-05 — Phase 7 fixes found in a second review
 
 - Abandoned-cart reminders: carts in another language, or followed by an order, no longer keep other customers waiting.

@@ -1,63 +1,24 @@
 'use client';
 
 import {
-  Building2,
-  ChefHat,
-  Activity,
-  CornerUpRight,
-  FileSearch,
-  FileText,
-  Megaphone,
-  Rss,
-  Settings2,
-  GalleryHorizontal,
-  ListTree,
-  Newspaper,
-  StickyNote,
-  Mail,
-  PackageCheck,
-  Undo2,
-  ChevronDown,
-  ClipboardList,
   Boxes,
-  ClipboardCheck,
-  CalendarDays,
-  Ban,
-  Clock,
-  Globe2,
-  MapPinned,
-  Route,
-  ArrowRightLeft,
-  CreditCard,
-  Lock,
-  ShoppingBag,
-  Tag,
-  Truck,
-  FolderTree,
+  ChevronDown,
+  FileText,
   Home,
-  Image as ImageIcon,
+  Megaphone,
   Menu,
   Package,
-  PanelLeftClose,
-  PanelLeftOpen,
-  ShieldCheck,
-  SlidersHorizontal,
+  Search,
+  Settings,
+  ShoppingBag,
   Store,
-  UserRound,
   Users,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  type ComponentType,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   heldPermissions,
   stageRoute,
@@ -66,84 +27,25 @@ import {
   useResetAuth,
 } from '@/lib/auth';
 import { http } from '@/lib/http';
-import { type NavGroup, type NavIcon, visibleNav } from '@/lib/nav';
+import { primaryDomain, useBrandDetails } from '@/lib/brands';
+import { type Nav, type NavIcon, activeNav, visibleNav } from '@/lib/nav';
 import { Wordmark } from '../auth-card';
 import { ScopeProvider, useScope } from '../scope-context';
 import { Alert, cx } from '../ui/primitives';
+import { GlobalSearch } from './global-search';
+import { StoreSwitcher } from './store-switcher';
+import { useDismiss } from './use-dismiss';
 
 const ICONS: Record<NavIcon, ComponentType<{ size?: number; 'aria-hidden'?: boolean }>> = {
   home: Home,
-  brands: Building2,
-  markets: Globe2,
-  branches: Store,
-  customers: Users,
-  employees: UserRound,
-  roles: ShieldCheck,
-  audit: ClipboardList,
-  products: Package,
-  taxonomy: FolderTree,
-  attributes: SlidersHorizontal,
-  media: ImageIcon,
-  stock: Boxes,
-  transfers: ArrowRightLeft,
-  reservations: Lock,
   orders: ShoppingBag,
-  promotions: Tag,
-  payments: CreditCard,
-  zones: MapPinned,
-  methods: Truck,
-  slots: Clock,
-  restrictions: Ban,
-  calendar: CalendarDays,
-  assignment: Route,
-  setup: ClipboardCheck,
-  production: ChefHat,
-  deliveries: PackageCheck,
-  refunds: Undo2,
-  messages: Mail,
-  documents: FileText,
-  pages: StickyNote,
-  blog: Newspaper,
-  banners: GalleryHorizontal,
-  menus: ListTree,
-  seoChecks: FileSearch,
-  seoSettings: Settings2,
-  redirects: CornerUpRight,
-  feeds: Rss,
-  tracking: Activity,
-  campaigns: Megaphone,
+  products: Package,
+  inventory: Boxes,
+  customers: Users,
+  marketing: Megaphone,
+  content: FileText,
+  seo: Search,
 };
-
-const COLLAPSE_KEY = 'matilda-admin-nav-collapsed';
-
-const collapseListeners = new Set<() => void>();
-
-/** Remembered sidebar state: a tiny external store over localStorage (server renders expanded). */
-function useNavCollapsed(): [boolean, () => void] {
-  const collapsed = useSyncExternalStore(
-    (listener) => {
-      collapseListeners.add(listener);
-      return () => collapseListeners.delete(listener);
-    },
-    () => {
-      try {
-        return window.localStorage.getItem(COLLAPSE_KEY) === '1';
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
-  const toggle = useCallback(() => {
-    try {
-      window.localStorage.setItem(COLLAPSE_KEY, collapsed ? '0' : '1');
-    } catch {
-      // Remembering the choice is a convenience only.
-    }
-    collapseListeners.forEach((listener) => listener());
-  }, [collapsed]);
-  return [collapsed, toggle];
-}
 
 /** Gate + frame for every signed-in screen: session check, navigation, scope, account menu. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -152,7 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const session = useAuthSession();
   const verified = session.data?.stage === 'VERIFIED';
   const context = useAdminContext(verified);
-  const [collapsed, toggleCollapsed] = useNavCollapsed();
   const [mobileNav, setMobileNav] = useState(false);
 
   useEffect(() => {
@@ -178,11 +79,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const groups = visibleNav(heldPermissions(context.data));
+  const permissions = heldPermissions(context.data);
+  const nav = visibleNav(permissions);
 
   return (
     <ScopeProvider context={context.data}>
-      <div className="min-h-dvh md:flex">
+      <div className="min-h-dvh [--shell-top:52px]">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:border focus:border-line-strong focus:bg-surface focus:px-3 focus:py-2"
@@ -190,62 +92,40 @@ export function AppShell({ children }: { children: ReactNode }) {
           Skip to content
         </a>
 
-        <aside
-          className={cx(
-            'sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-line bg-surface md:flex',
-            collapsed ? 'w-14' : 'w-60',
-          )}
-        >
-          <div className="flex h-12 items-center border-b border-line px-4">
-            {collapsed ? (
-              <span className="text-sm font-semibold" aria-label="Matilda Commerce">
-                M
-              </span>
-            ) : (
-              <Wordmark />
-            )}
+        <header className="sticky top-0 z-20 grid h-[var(--shell-top)] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center bg-chrome text-chrome-ink md:grid-cols-[236px_minmax(0,1fr)_auto]">
+          <button
+            type="button"
+            onClick={() => setMobileNav(true)}
+            aria-label="Open navigation"
+            className="ms-2 flex size-8 items-center justify-center rounded-md hover:bg-chrome-2 md:hidden"
+          >
+            <Menu size={18} aria-hidden />
+          </button>
+          <StoreSwitcher />
+          <div className="grid min-w-0 md:px-4">
+            <GlobalSearch permissions={permissions} />
           </div>
-          <NavList groups={groups} collapsed={collapsed} pathname={pathname} />
-        </aside>
+          <div className="pe-3">
+            <AccountMenu name={session.data.fullName} email={session.data.email} />
+          </div>
+        </header>
 
         <MobileNav open={mobileNav} onClose={() => setMobileNav(false)}>
-          <NavList
-            groups={groups}
-            collapsed={false}
-            pathname={pathname}
-            onNavigate={() => setMobileNav(false)}
-          />
+          <Sidebar nav={nav} pathname={pathname} onNavigate={() => setMobileNav(false)} />
         </MobileNav>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-surface px-3">
-            <button
-              type="button"
-              onClick={() => setMobileNav(true)}
-              aria-label="Open navigation"
-              className="flex size-8 items-center justify-center rounded-md hover:bg-sunken md:hidden"
-            >
-              <Menu size={18} aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-              aria-expanded={!collapsed}
-              className="hidden size-8 items-center justify-center rounded-md hover:bg-sunken md:flex"
-            >
-              {collapsed ? (
-                <PanelLeftOpen size={18} aria-hidden />
-              ) : (
-                <PanelLeftClose size={18} aria-hidden />
-              )}
-            </button>
-            <ScopeSwitchers />
-            <div className="flex-1" />
-            <AccountMenu name={session.data.fullName} email={session.data.email} />
-          </header>
-
-          <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 md:px-8">
+        <div className="md:grid md:grid-cols-[236px_minmax(0,1fr)]">
+          <aside className="sticky top-[var(--shell-top)] hidden h-[calc(100dvh-var(--shell-top))] border-e border-line md:block">
+            <Sidebar nav={nav} pathname={pathname} />
+          </aside>
+          <main id="main" tabIndex={-1} className="min-w-0 px-4 py-5 md:px-5">
+            {activeNav(pathname).sectionId === 'settings' && pathname !== '/settings' && (
+              <nav aria-label="Breadcrumb" className="mb-1.5 text-[13px] text-muted">
+                <Link href="/settings" className="hover:text-ink">
+                  Settings
+                </Link>
+              </nav>
+            )}
             {children}
           </main>
         </div>
@@ -254,55 +134,136 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function NavList({
-  groups,
-  collapsed,
+const LINK = 'flex items-center gap-2.5 rounded-md px-2.5 text-[13px]';
+
+/** The sections of the work, the open section's pages, and Settings at the bottom. */
+function Sidebar({
+  nav,
   pathname,
   onNavigate,
 }: {
-  groups: NavGroup[];
-  collapsed: boolean;
+  nav: Nav;
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const active = activeNav(pathname);
+  const { scope } = useScope();
+  const domain = primaryDomain(useBrandDetails(), scope.brandId);
+  const waiting = useNotStarted(nav.sections.some((s) => s.id === 'orders'));
   return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto py-2">
-      {groups.map((group) => (
-        <div key={group.id} className="mb-1">
-          {group.label && !collapsed && (
-            <p className="px-4 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-muted">
-              {group.label}
-            </p>
-          )}
-          <ul>
-            {group.items.map((item) => {
-              const Icon = ICONS[item.icon];
-              const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={onNavigate}
-                    title={collapsed ? item.label : undefined}
-                    className={cx(
-                      'flex h-9 items-center gap-3 border-s-2 px-4 text-[13px]',
-                      active
-                        ? 'border-ink bg-sunken font-medium text-ink'
-                        : 'border-transparent text-ink-2 hover:bg-sunken',
-                    )}
+    <nav aria-label="Main" className="flex h-full flex-col overflow-y-auto px-2 py-2.5">
+      <ul className="space-y-0.5">
+        {nav.sections.map((section) => {
+          const Icon = ICONS[section.icon];
+          const open = active.sectionId === section.id;
+          const first = section.items[0];
+          if (!first) return null;
+          const single = section.items.length === 1;
+          return (
+            <li key={section.id}>
+              <Link
+                href={first.href}
+                aria-current={open ? (single ? 'page' : 'true') : undefined}
+                onClick={onNavigate}
+                className={cx(
+                  LINK,
+                  'h-8 font-medium',
+                  open
+                    ? 'bg-surface text-ink ring-1 ring-line'
+                    : 'text-ink-2 hover:bg-sunken hover:text-ink',
+                )}
+              >
+                <Icon size={16} aria-hidden />
+                {section.label}
+                {section.id === 'orders' && waiting > 0 && (
+                  <span
+                    aria-hidden
+                    title={`${waiting} not started`}
+                    className="ms-auto rounded-full bg-sunken px-1.5 text-[11px] text-muted"
                   >
-                    <Icon size={16} aria-hidden />
-                    <span className={collapsed ? 'sr-only' : undefined}>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                    {waiting}
+                  </span>
+                )}
+              </Link>
+              {open && !single && (
+                <ul className="ms-5 mt-0.5 border-s border-line pb-1.5 ps-1.5">
+                  {section.items.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        href={item.href}
+                        aria-current={active.itemId === item.id ? 'page' : undefined}
+                        onClick={onNavigate}
+                        className={cx(
+                          LINK,
+                          'h-7',
+                          active.itemId === item.id
+                            ? 'bg-sunken font-medium text-ink'
+                            : 'text-muted hover:bg-sunken hover:text-ink',
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {domain && (
+        <div className="mt-4">
+          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            Sales channels
+          </p>
+          <a
+            href={`https://${domain}`}
+            target="_blank"
+            rel="noreferrer"
+            className={cx(LINK, 'h-8 text-ink-2 hover:bg-sunken hover:text-ink')}
+          >
+            <Store size={16} aria-hidden />
+            <span className="truncate">{domain}</span>
+          </a>
         </div>
-      ))}
+      )}
+      {nav.settings.length > 0 && (
+        <div className="mt-auto border-t border-line pt-2">
+          <Link
+            href="/settings"
+            aria-current={active.sectionId === 'settings' ? 'true' : undefined}
+            onClick={onNavigate}
+            className={cx(
+              LINK,
+              'h-8 font-medium',
+              active.sectionId === 'settings'
+                ? 'bg-surface text-ink ring-1 ring-line'
+                : 'text-ink-2 hover:bg-sunken hover:text-ink',
+            )}
+          >
+            <Settings size={16} aria-hidden />
+            Settings
+          </Link>
+        </div>
+      )}
     </nav>
   );
+}
+
+/** Today's orders nobody has started, from the same overview Home uses. */
+function useNotStarted(allowed: boolean): number {
+  const { scope, key } = useScope();
+  const query = useQuery({
+    queryKey: ['nav', 'not-started', key],
+    enabled: allowed && !!scope.brandId,
+    refetchInterval: 60_000,
+    queryFn: () =>
+      http.get<{ attention: { notStarted: number } }>(
+        `/admin/brands/${scope.brandId}/overview` +
+          (scope.branchId ? `?branchId=${scope.branchId}` : ''),
+      ),
+  });
+  return query.data?.attention?.notStarted ?? 0;
 }
 
 function MobileNav({
@@ -329,7 +290,7 @@ function MobileNav({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] border-e border-line bg-surface p-0 text-ink md:hidden"
+      className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] border-e border-line bg-canvas p-0 text-ink md:hidden"
     >
       <div className="flex h-12 items-center justify-between border-b border-line px-4">
         <Wordmark />
@@ -342,88 +303,8 @@ function MobileNav({
           <X size={18} aria-hidden />
         </button>
       </div>
-      {children}
+      <div className="h-[calc(100dvh-3rem)]">{children}</div>
     </dialog>
-  );
-}
-
-/** Brand → market → branch. Each level narrows the next; locked when there is nothing to choose. */
-function ScopeSwitchers() {
-  const { scope, choices, ready, selectBrand, selectMarket, selectBranch } = useScope();
-  if (!ready) return <span className="text-[13px] text-muted">Loading access…</span>;
-  return (
-    <div role="group" aria-label="Working scope" className="flex min-w-0 items-center gap-2">
-      <ScopeSelect
-        label="Brand"
-        value={scope.brandId ?? ''}
-        locked={choices.brandLocked}
-        allLabel={choices.allowAllBrands ? 'All brands' : null}
-        options={choices.brands.map((b) => ({ id: b.id, name: b.name }))}
-        onChange={(v) => void selectBrand(v || null)}
-      />
-      <div className="hidden items-center gap-2 sm:flex">
-        <ScopeSelect
-          label="Market"
-          value={scope.marketId ?? ''}
-          locked={choices.marketLocked}
-          allLabel="All markets"
-          options={choices.markets.map((m) => ({ id: m.id, name: m.code.toUpperCase() }))}
-          onChange={(v) => selectMarket(v || null)}
-        />
-        <ScopeSelect
-          label="Branch"
-          value={scope.branchId ?? ''}
-          locked={choices.branchLocked}
-          allLabel="All branches"
-          options={choices.branches.map((b) => ({ id: b.id, name: b.name }))}
-          onChange={(v) => selectBranch(v || null)}
-        />
-      </div>
-    </div>
-  );
-}
-
-function ScopeSelect({
-  label,
-  value,
-  locked,
-  allLabel,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  locked: boolean;
-  allLabel: string | null;
-  options: Array<{ id: string; name: string }>;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-      {label}
-      <span className="relative flex items-center">
-        <select
-          value={value}
-          disabled={locked || options.length === 0}
-          title={locked ? 'Your access is limited to this selection' : undefined}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-8 max-w-[11rem] appearance-none truncate rounded-md border border-line-strong bg-surface ps-2 pe-7 text-[13px] text-ink disabled:bg-sunken disabled:text-ink-2"
-        >
-          {allLabel && <option value="">{allLabel}</option>}
-          {!allLabel && value === '' && <option value="">Select…</option>}
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          size={14}
-          className="pointer-events-none absolute end-2 text-muted"
-        />
-      </span>
-    </label>
   );
 }
 
@@ -433,24 +314,7 @@ function AccountMenu({ name, email }: { name: string; email: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const resetAuth = useResetAuth();
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useDismiss(open, root, trigger, () => setOpen(false));
 
   async function signOut() {
     try {
@@ -466,15 +330,26 @@ function AccountMenu({ name, email }: { name: string; email: string }) {
       <button
         ref={trigger}
         type="button"
+        aria-label={name}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] hover:bg-sunken"
+        className="flex h-8 items-center gap-2 rounded-md px-1.5 text-[13px] hover:bg-chrome-2"
       >
-        <span className="max-w-[10rem] truncate">{name}</span>
-        <ChevronDown size={14} aria-hidden />
+        <span
+          aria-hidden
+          className="flex size-6 items-center justify-center rounded-full bg-chrome-ink text-[11px] font-semibold text-chrome"
+        >
+          {name
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w.charAt(0).toUpperCase())
+            .join('')}
+        </span>
+        <span className="hidden max-w-[10rem] truncate md:block">{name}</span>
+        <ChevronDown size={14} aria-hidden className="hidden md:block" />
       </button>
       {open && (
-        <div className="absolute end-0 top-9 z-20 w-60 rounded-md border border-line-strong bg-surface py-1">
+        <div className="absolute end-0 top-10 z-20 w-60 rounded-lg border border-line bg-surface py-1 text-ink shadow-pop">
           <div className="border-b border-line px-3 pb-2 pt-1">
             <p className="truncate text-[13px] font-medium">{name}</p>
             <p className="truncate text-xs text-muted">{email}</p>

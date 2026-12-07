@@ -23,10 +23,7 @@ export function DocumentsScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Documents"
-        lede="Invoices, receipts and credit notes. They are issued automatically when money is received or returned, and never change afterwards. The newest 200 are listed."
-      />
+      <PageHeader title="Documents" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Documents" />
       ) : (

@@ -1,3 +1,4 @@
+import type { Tone } from './status-tone';
 import { fromMinor } from '@/lib/catalog';
 
 /** Shapes returned by the staff orders API (Phase 5 step 5.12, Phase 6). Amounts are whole minor units. */
@@ -18,7 +19,37 @@ export interface OrderRow {
   deliveryDate: string | null;
   paymentProvider: string | null;
   placedAt: string;
+  deliveryArea?: string | null;
+  slotStart?: string | null;
+  slotEnd?: string | null;
+  productionStartedAt?: string | null;
+  productionReadyAt?: string | null;
+  originChannel?: string | null;
+  originSource?: string | null;
+  originCampaign?: string | null;
 }
+
+export interface Visit {
+  channel: string;
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  landingPath: string | null;
+}
+
+const ORIGINS: Record<string, string> = {
+  DIRECT: 'Direct',
+  ORGANIC_SEARCH: 'Organic search',
+  PAID: 'Paid ads',
+  SOCIAL: 'Social',
+  EMAIL: 'Email',
+  REFERRAL: 'Referral',
+  NONE: 'Not recorded',
+};
+/** Filter choices for where an order came from. */
+export const ORIGIN_OPTIONS = Object.entries(ORIGINS);
+export const originLabel = (channel: string | null | undefined): string =>
+  ORIGINS[channel ?? 'NONE'] ?? 'Not recorded';
 
 export interface OrderDetail {
   id: string;
@@ -51,6 +82,8 @@ export interface OrderDetail {
   anonymousGift: boolean;
   instructions: string | null;
   couponCode: string | null;
+  originChannel?: string | null;
+  attribution?: (Visit & { first?: Visit & { at: string } }) | null;
   totals: {
     currency: string;
     subtotalMinor: number;
@@ -65,6 +98,12 @@ export interface OrderDetail {
     kind: string;
     name: Record<string, string>;
     sku: string | null;
+    imageId?: string | null;
+    options?: Array<{
+      optionKey?: string;
+      choiceKey?: string | null;
+      text?: string | null;
+    }>;
     quantity: number;
     unitMinor: number;
     discountMinor: number;
@@ -216,8 +255,12 @@ export interface DeliveryTrip {
 export const words = (value: string): string =>
   value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
 
-export const money = (minor: number, currency: string): string =>
-  `${currency} ${fromMinor(minor, currency)}`;
+export const money = (minor: number, currency: string): string => {
+  const [whole = '', fraction] = fromMinor(minor, currency).split('.');
+  // Thousands separators, without passing the amount through floating point.
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${currency} ${fraction === undefined ? grouped : `${grouped}.${fraction}`}`;
+};
 
 /** The English text of a translated snapshot, else the first language there is. */
 export const textOf = (value: Record<string, string> | undefined): string =>
@@ -296,3 +339,27 @@ export const canReprice = (
 
 export const isOpenOrder = (status: string): boolean =>
   !['CANCELLED', 'COMPLETED', 'DRAFT'].includes(status);
+
+/** One word for where an order stands, from its order, production and delivery states. */
+export function progress(
+  o: Pick<
+    OrderRow,
+    'status' | 'fulfillmentStatus' | 'deliveryDate' | 'productionStartedAt' | 'productionReadyAt'
+  >,
+  today: string,
+): { label: string; tone: Tone } {
+  if (o.status === 'CANCELLED') return { label: 'Cancelled', tone: 'off' };
+  if (o.status === 'ON_HOLD') return { label: 'On hold', tone: 'warn' };
+  if (o.status === 'PENDING_PAYMENT') return { label: 'Waiting for payment', tone: 'draft' };
+  if (o.fulfillmentStatus === 'DELIVERED') return { label: 'Delivered', tone: 'ok' };
+  if (o.fulfillmentStatus === 'PICKED_UP') return { label: 'Picked up', tone: 'ok' };
+  if (o.status === 'COMPLETED') return { label: 'Completed', tone: 'ok' };
+  if (o.fulfillmentStatus === 'OUT_FOR_DELIVERY')
+    return { label: 'Out for delivery', tone: 'info' };
+  if (o.fulfillmentStatus === 'PICKUP_READY' || o.productionReadyAt) {
+    return { label: 'Ready', tone: 'info' };
+  }
+  if (o.productionStartedAt) return { label: 'In production', tone: 'info' };
+  if (o.deliveryDate && o.deliveryDate <= today) return { label: 'Not started', tone: 'danger' };
+  return { label: words(o.status), tone: 'draft' };
+}

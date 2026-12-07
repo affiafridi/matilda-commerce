@@ -84,10 +84,7 @@ export function AssignmentScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Branch assignment"
-        lede="Decide which branch prepares an order when more than one could, and try a delivery to see exactly what a customer would be offered."
-      />
+      <PageHeader title="Branch assignment" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Assignment rules" />
       ) : (
@@ -147,10 +144,7 @@ function RulesEditor({ marketId }: { marketId: string }) {
   });
 
   return (
-    <Section
-      title="How a branch is chosen"
-      description="A branch can only get an order if it delivers to the address, has the stock and is open in time. When several branches can, the preferences below are applied in order. With none, the zone's branch priority decides."
-    >
+    <Section title="How a branch is chosen">
       {error && (
         <Alert tone="danger" className="mb-3">
           {error}
@@ -164,7 +158,7 @@ function RulesEditor({ marketId }: { marketId: string }) {
       {loaded.isError && (
         <Alert tone="danger">{errorMessage(loaded.error, 'We could not load the rules.')}</Alert>
       )}
-      <ol className="max-w-2xl divide-y divide-line border-y border-line">
+      <ol className="divide-y divide-line border-y border-line">
         {rules.map((r, i) => (
           <li key={r.kind} className="flex items-center gap-3 py-2 text-[13px]">
             <span className="w-5 text-muted">{i + 1}</span>
@@ -335,10 +329,7 @@ function Tester({ marketId }: { marketId: string }) {
   const [picked, setPicked] = useState<{ date: string; slotId: string } | null>(null);
 
   return (
-    <Section
-      title="Try a delivery"
-      description="Pick an address and a product to see the dates and slots a customer would be offered, and which branch would get the order. Nothing is booked or changed."
-    >
+    <Section title="Try a delivery">
       {error && (
         <Alert tone="danger" className="mb-3">
           {error}

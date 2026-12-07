@@ -90,7 +90,28 @@ export class AttributesService {
           a.key.includes(needle) ||
           a.translations.some((t) => t.label.toLowerCase().includes(needle)),
       );
-      return paginate(all, query.page, query.pageSize);
+      const page = paginate(all, query.page, query.pageSize);
+      const _count = { productId: true } as const;
+      const byAttribute = await tx.productAttribute.groupBy({
+        by: ['attributeId'],
+        where: { brandId, product: { deletedAt: null } },
+        _count,
+      });
+      const byValue = await tx.productAttributeValue.groupBy({
+        by: ['attributeValueId'],
+        where: { brandId, product: { product: { deletedAt: null } } },
+        _count,
+      });
+      const used = new Map(byAttribute.map((r) => [r.attributeId, r._count.productId]));
+      const usedValue = new Map(byValue.map((r) => [r.attributeValueId, r._count.productId]));
+      return {
+        ...page,
+        items: page.items.map((a) => ({
+          ...a,
+          productCount: used.get(a.id) ?? 0,
+          values: a.values.map((v) => ({ ...v, productCount: usedValue.get(v.id) ?? 0 })),
+        })),
+      };
     });
   }
 

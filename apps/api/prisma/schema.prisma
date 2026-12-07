@@ -2141,6 +2141,9 @@ model CustomerOrder {
   paymentMethod        String?              @map("payment_method")
   source               OrderSource          @default(WEBSITE)
   createdByStaffId     String?              @map("created_by_staff_id") @db.Uuid
+  /// How a website shopper arrived (null = not recorded). Frozen with the order.
+  originChannel        String?              @map("origin_channel")
+  attribution          Json?
   currentRevision      Int                  @default(1) @map("current_revision")
   productionStartedAt  DateTime?            @map("production_started_at") @db.Timestamptz()
   productionReadyAt    DateTime?            @map("production_ready_at") @db.Timestamptz()
@@ -2181,6 +2184,7 @@ model CustomerOrder {
   @@index([brandId, status, createdAt])
   @@index([branchId, deliveryDate])
   @@index([brandId, source, createdAt])
+  @@index([brandId, originChannel, createdAt])
   @@map("customer_order")
 }
 

@@ -12,8 +12,6 @@ import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { useStaffNames } from './shared';
 
 const STATUSES = ['ASSIGNED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'] as const;
-const tone = (s: string) => (s === 'FAILED' ? 'FAILED' : s === 'DELIVERED' ? 'ACTIVE' : 'INACTIVE');
-
 /** Dispatch view: every delivery attempt of a day, with who has it and how it went. Assigning is done on the order. */
 export function DeliveriesScreen() {
   const { brandId, ready, api } = useBrandApi('delivery');
@@ -38,10 +36,7 @@ export function DeliveriesScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Deliveries"
-        lede="Delivery attempts by day and branch. Open an order to assign or change the rider."
-      />
+      <PageHeader title="Deliveries" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Deliveries" />
       ) : (
@@ -83,6 +78,7 @@ export function DeliveriesScreen() {
             </SelectField>
           </Toolbar>
           <DataTable
+            stack
             caption="Delivery attempts"
             rows={board.data?.items}
             rowKey={(t) => t.id}
@@ -150,7 +146,7 @@ export function DeliveriesScreen() {
                 header: 'Status',
                 cell: (t) => (
                   <>
-                    <StatusTag value={tone(t.status)} label={words(t.status)} />
+                    <StatusTag value={t.status} label={words(t.status)} />
                     {t.failureReason && (
                       <span className="block text-xs text-muted">{t.failureReason}</span>
                     )}

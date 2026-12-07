@@ -382,8 +382,30 @@ export type CheckoutStartInput = z.infer<typeof checkoutStartSchema>;
  * not on the cart), the client's idempotency key, and the total the shopper was shown. The server
  * recomputes everything and refuses the order when that total no longer holds.
  */
+const visitSchema = z.object({
+  /** The page the visitor arrived from; only its host name is kept. */
+  referrer: z.string().max(2048).optional(),
+  /** The first page of the visit; the query string is dropped. */
+  landingPath: z.string().max(2048).optional(),
+  utmSource: z.string().trim().max(100).optional(),
+  utmMedium: z.string().trim().max(100).optional(),
+  utmCampaign: z.string().trim().max(150).optional(),
+  /** The arriving link carried an advertising click identifier. */
+  adClick: z.boolean().optional(),
+});
+
+/**
+ * How the shopper reached the shop. The storefront sends it only when the shopper accepted
+ * analytics cookies; the server decides which channel it counts as.
+ */
+export const attributionSchema = visitSchema.extend({
+  first: visitSchema.extend({ at: z.iso.datetime() }).optional(),
+});
+export type AttributionInput = z.infer<typeof attributionSchema>;
+
 export const placeOrderSchema = checkoutStartSchema.extend({
   idempotencyKey: idempotencyKeySchema,
   expectedTotalMinor: minorUnitsSchema,
+  attribution: attributionSchema.optional(),
 });
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;

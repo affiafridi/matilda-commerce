@@ -11,6 +11,8 @@ import { CustomerOrdersService } from './customer-orders.service';
 import { DeliveryBoardService } from './delivery-board.service';
 import { DeliveryController } from './delivery.controller';
 import { OrderManagementService } from './order-management.service';
+import { OverviewController } from './overview.controller';
+import { OverviewService } from './overview.service';
 import { AdminOrdersController } from './orders.controller';
 import { OrdersAccess, OrdersService } from './orders.service';
 
@@ -24,6 +26,7 @@ import { OrdersAccess, OrdersService } from './orders.service';
   controllers: [
     AdminOrdersController,
     DeliveryController,
+    OverviewController,
     CustomerOrdersController,
     GuestOrdersController,
   ],
@@ -32,6 +35,7 @@ import { OrdersAccess, OrdersService } from './orders.service';
     OrdersService,
     OrderManagementService,
     DeliveryBoardService,
+    OverviewService,
     CustomerOrdersService,
     CustomerSessionService,
     CustomerSessionGuard,

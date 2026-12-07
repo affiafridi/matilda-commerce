@@ -112,3 +112,20 @@ test('signals an ended session on 401, except on credential screens', async () =
   });
   assert.equal(ended, 1);
 });
+
+test('reports a popup-worthy failure for refused changes, not for reads or field errors', async () => {
+  const s = fakeServer([
+    { status: 409, body: { code: 'CONFLICT' } },
+    { status: 404, body: { code: 'NOT_FOUND' } },
+    { status: 400, body: { code: 'VALIDATION_FAILED', errors: [{ path: 'a', message: 'x' }] } },
+    { status: 500, body: { code: 'INTERNAL' } },
+  ]);
+  const seen: string[] = [];
+  const http = createHttp({ fetchImpl: s.fetchImpl, onProblem: (_, method) => seen.push(method) });
+  http.setCsrf('t');
+  await assert.rejects(http.post('/admin/things'));
+  await assert.rejects(http.get('/admin/things'));
+  await assert.rejects(http.post('/admin/things'));
+  await assert.rejects(http.get('/admin/things'));
+  assert.deepEqual(seen, ['POST', 'GET']);
+});

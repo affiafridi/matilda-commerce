@@ -18,9 +18,6 @@ import { formatDateTime } from '@/lib/forms';
 import { NeedsBrand, useBrandApi } from '@/lib/ops';
 import { ReasonDrawer, useStaffNames } from './shared';
 
-const tone = (s: string) =>
-  ['REJECTED', 'FAILED'].includes(s) ? 'FAILED' : s === 'COMPLETED' ? 'ACTIVE' : 'DRAFT';
-
 /**
  * Refund queue. Whoever asked cannot approve; above the market's threshold a second, different
  * person must approve too. The buttons only reflect this: the server enforces it.
@@ -53,10 +50,7 @@ export function RefundsScreen() {
 
   return (
     <>
-      <PageHeader
-        title="Refunds"
-        lede="Requests to return money. One person asks, a different person approves, and finance records the return."
-      />
+      <PageHeader title="Refunds" />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Refunds" />
       ) : (
@@ -124,7 +118,7 @@ export function RefundsScreen() {
                 header: 'Status',
                 cell: (r) => (
                   <>
-                    <StatusTag value={tone(r.status)} label={words(r.status)} />
+                    <StatusTag value={r.status} label={words(r.status)} />
                     {r.awaitingSecondApproval && (
                       <span className="block text-xs text-muted">Needs a second approver</span>
                     )}

@@ -68,7 +68,6 @@ export function CampaignsScreen() {
     <>
       <PageHeader
         title="Campaigns"
-        lede="Email goes only to customers who agreed to marketing, and every message has an unsubscribe link."
         actions={
           canEdit &&
           brandId && (

@@ -135,7 +135,6 @@ export function NewOrderScreen() {
       <PageHeader
         title="New order"
         crumbs={[{ label: 'Orders', href: '/orders' }, { label: 'New order' }]}
-        lede="For an order taken by phone, WhatsApp or in person. Prices, delivery fee and stock are checked by the server. The order starts unpaid; record the payment on the order."
       />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Orders" />
@@ -245,10 +244,7 @@ export function NewOrderScreen() {
             {field('couponCode', 'Coupon code')}
           </Section>
           {canOverride && (
-            <Section
-              title="Price changes"
-              description="Leave empty to charge the normal price. A change needs a reason and is recorded."
-            >
+            <Section title="Price changes">
               {field('fee', `Delivery fee (${currency})`)}
               {field('discount', `Extra discount (${currency})`)}
               {field('reason', 'Reason')}

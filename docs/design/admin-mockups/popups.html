@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin design: popups, errors, Settings</title>
+<style>
+:root{--ink:#18181b;--ink2:#3f3f46;--muted:#6b6b73;--line:#e4e4e7;--strong:#c9c9cf;--bg:#f6f6f7;--surface:#fff;--sunken:#efeff1;--link:#2557a7;--ok:#1f6a3f;--okbg:#e7f1ea;--warn:#8a5a06;--warnbg:#f8eed9;--bad:#9f2a26;--badbg:#f9e4e3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit;color:inherit}
+.pick{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:4px;background:#1b1b1f;padding:5px;border-radius:10px;white-space:nowrap}
+.pick button{background:none;border:0;color:#a6a6ad;padding:6px 11px;border-radius:7px;cursor:pointer}
+.pick button.on{background:#fff;color:#18181b;font-weight:600}
+.top{height:52px;background:#1b1b1f;color:#e9e9ec;display:flex;align-items:center;gap:10px;padding:0 12px}
+.mark{width:28px;height:28px;border-radius:6px;background:#144b3c;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff}
+.shell{display:grid;grid-template-columns:236px 1fr;min-height:calc(100vh - 52px)}
+.side{border-right:1px solid var(--line);padding:10px 8px;color:var(--ink2)}
+.side div{padding:6px 10px;border-radius:7px}
+.side .on{background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:600;color:var(--ink)}
+main{padding:28px 32px 90px;width:100%;max-width:1040px;margin:0 auto}
+h1{font-size:20px}
+.sub{color:var(--muted);margin-top:2px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:22px}
+.search{width:280px;height:34px;border:1px solid var(--strong);border-radius:8px;padding:0 11px;background:#fff}
+.group{display:grid;grid-template-columns:190px 1fr;gap:20px;padding:20px 0;border-top:1px solid var(--line)}
+.group h2{font-size:14px}
+.group>div>p{color:var(--muted);margin-top:3px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px;cursor:pointer}
+.tile:hover{border-color:var(--strong);box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.tile i{width:36px;height:36px;border-radius:8px;background:var(--sunken);display:grid;place-items:center;flex:none}
+.tile b{display:block;font-weight:600}
+.tile span{color:var(--muted);display:block}
+.tile em{margin-left:auto;color:var(--muted);font-style:normal;font-size:17px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.veil{position:fixed;inset:0;background:rgba(24,24,27,.45);display:none;place-items:center;padding:20px;z-index:5}
+.veil.on{display:grid}
+.modal{background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);width:min(520px,100%);max-height:calc(100vh - 90px);display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{width:min(760px,100%)}
+.mh{display:flex;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.mh h3{font-size:16px}
+.mh p{color:var(--muted)}
+.x{border:0;background:none;width:30px;height:30px;border-radius:7px;cursor:pointer;font-size:19px;color:var(--muted)}
+.x:hover{background:var(--sunken)}
+.mb{padding:18px 20px;overflow:auto}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--line);background:#fafafa}
+.btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--strong);background:#fff;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+label{display:block;font-weight:600;margin-bottom:5px}
+.f{margin-bottom:14px}
+.f input,.f select{width:100%;height:36px;border:1px solid var(--strong);border-radius:8px;padding:0 11px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.help{color:var(--muted);margin-top:4px}
+table{width:100%;border-collapse:collapse;border:1px solid var(--line)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{background:#fafafa;color:var(--muted);font-weight:500;font-size:12px}
+td input{height:32px;border:1px solid var(--strong);border-radius:7px;padding:0 9px;width:110px}
+.alert{width:min(380px,100%);text-align:center}
+.alert .mb{padding:26px 24px 18px}
+.ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;margin:0 auto 13px}
+.ic svg{width:22px;height:22px}
+.bad{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}.grey{background:var(--sunken);color:var(--ink2)}
+.alert h3{font-size:16px;margin-bottom:5px}
+.alert p{color:var(--muted)}
+.ref{font-size:12px;margin-top:11px}
+.alert .mf{justify-content:stretch;background:#fff;border:0;padding:0 24px 22px}
+.alert .mf .btn{flex:1}
+@media(max-width:820px){.shell{grid-template-columns:1fr}.side{display:none}.group,.tiles,.two{grid-template-columns:1fr}.head{display:block}.search{width:100%;margin-top:12px}.pick{max-width:95vw;overflow:auto}}
+</style>
+</head>
+<body>
+<div class="top"><span class="mark">MF</span><div><b>Matilda Flower</b><br><small style="color:#a6a6ad">UAE · All branches</small></div></div>
+<div class="shell">
+<nav class="side"><div>Home</div><div>Orders</div><div>Products</div><div>Inventory</div><div>Customers</div><div>Marketing</div><div>Content</div><div>Search &amp; SEO</div><div class="on">Settings</div></nav>
+<main>
+  <div class="head"><div><h1>Settings</h1><p class="sub">Matilda Flower</p></div><input class="search" placeholder="Search settings" aria-label="Search settings"></div>
+  <div id="groups"></div>
+</main>
+</div>
+
+<div class="veil" id="edit"><div class="modal" role="dialog" aria-label="Edit branch">
+  <div class="mh"><div><h3>Edit branch</h3><p>Al Quoz</p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="mb">
+    <div class="f"><label>Branch name</label><input value="Al Quoz"></div>
+    <div class="two"><div class="f"><label>City</label><select><option>Dubai</option></select></div><div class="f"><label>Phone</label><input placeholder="+971"></div></div>
+    <div class="f"><label>Address</label><input placeholder="Street and building"><p class="help">Shown on pickup orders and delivery notes.</p></div>
+  </div>
+  <div class="mf"><button class="btn" data-close>Cancel</button><button class="btn primary" data-show="e-save">Save changes</button></div>
+</div></div>
+
+<div class="veil" id="large"><div class="modal wide" role="dialog" aria-label="Sizes and prices">
+  <div class="mh"><div><h3>Sizes and prices</h3><p>Larger editors get a wider popup; the body scrolls, Save stays in view.</p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="mb"><table><tr><th>Size</th><th>SKU</th><th>Price (AED)</th><th>Sale price</th></tr>
+    <tr><td>18 stems</td><td><input value="MF-2190-18"></td><td><input value="299.00"></td><td><input placeholder="—"></td></tr>
+    <tr><td>31 stems</td><td><input value="MF-2190-31"></td><td><input value="548.00"></td><td><input placeholder="—"></td></tr>
+    <tr><td>51 stems</td><td><input value="MF-2190-51"></td><td><input value="848.00"></td><td><input placeholder="—"></td></tr></table></div>
+  <div class="mf"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Save prices</button></div>
+</div></div>
+
+<div class="veil" id="confirm"></div><div class="veil" id="e-server"></div><div class="veil" id="e-save"></div><div class="veil" id="e-access"></div><div class="veil" id="e-session"></div>
+
+<div class="pick" id="pick"></div>
+<script>
+const I={store:'M4 9l1-5h14l1 5M5 9v11h14V9M9 20v-6h6v6',globe:'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18',pin:'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 8a2 2 0 100 4 2 2 0 000-4z',card:'M3 6h18v12H3zM3 10h18',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',ban:'M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12',users:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6',shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',mail:'M3 6h18v12H3zM3 7l9 7 9-7',chart:'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3',wifi:'M3 9c5-5 13-5 18 0M6 13c3-3 9-3 12 0M9 16.5c2-1.5 4-1.5 6 0M12 20h.01',alert:'M12 4l9 16H3zM12 10v4M12 17h.01',lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'};
+const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const G=[['Store','Who you are and how you get paid',[['store','Brands and domains','Names and web addresses','large'],['globe','Markets','Country, currency, language, tax','edit'],['pin','Branches','Al Quoz, International City','edit'],['card','Payments','Payment gateway account','edit']]],
+['Delivery','Where and when you deliver',[['map','Areas and zones','Cities and areas per branch','large'],['truck','Fees and methods','Charges, free delivery, pickup','edit'],['clock','Time slots','Slots, cutoff, closed days','large'],['ban','Restrictions','What can’t go where or when','edit']]],
+['Team','Who can sign in and what they can do',[['users','Employees','Invite staff, choose locations','edit'],['shield','Roles and permissions','What each role may do','large'],['list','Audit log','Who changed what, and when','large']]],
+['Messages and tracking','What customers receive and what is measured',[['mail','Email and WhatsApp','Order and delivery messages','edit'],['chart','Tracking and cookies','Analytics tags, consent banner','edit']]]];
+groups.innerHTML=G.map(([t,d,items])=>`<section class="group"><div><h2>${t}</h2><p>${d}</p></div><div class="tiles">${items.map(([i,n,s,open])=>`<button class="tile" data-show="${open}"><i>${svg(i)}</i><div><b>${n}</b><span>${s}</span></div><em>›</em></button>`).join('')}</div></section>`).join('');
+const A=(id,icon,tone,title,text,ref,buttons)=>document.getElementById(id).innerHTML=`<div class="modal alert" role="alertdialog" aria-label="${title}"><div class="mb"><div class="ic ${tone}">${svg(icon)}</div><h3>${title}</h3><p>${text}</p>${ref?`<p class="ref">Reference ${ref}</p>`:''}</div><div class="mf">${buttons.map(([l,c])=>`<button class="btn ${c}" data-close>${l}</button>`).join('')}</div></div>`;
+A('confirm','trash','bad','Delete this product?','It is removed from the catalog. This cannot be undone.','',[['Keep it',''],['Delete','danger']]);
+A('e-server','wifi','bad','Can’t reach the server','Check your internet connection. Nothing you typed is lost.','',[['Close',''],['Try again','primary']]);
+A('e-save','alert','warn','Not saved','The sale price must be lower than the price.','7F3A-21C9',[['Go back and fix','primary']]);
+A('e-access','lock','grey','You can’t do this','Your role does not allow it. Ask an administrator for access.','',[['OK','primary']]);
+A('e-session','clock','grey','You’ve been signed out','Sign in again to continue where you were.','',[['Sign in','primary']]);
+const V=[['','Settings'],['edit','Edit popup'],['large','Wide popup'],['confirm','Confirm'],['e-server','No server'],['e-save','Not saved'],['e-access','No access'],['e-session','Signed out']];
+pick.innerHTML=V.map(([i,l])=>`<button data-show="${i}">${l}</button>`).join('');
+function show(id){document.querySelectorAll('.veil').forEach(v=>v.classList.toggle('on',v.id===id));pick.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.show===id));history.replaceState(null,'','#'+id)}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-show]');if(s)return show(s.dataset.show);if(e.target.closest('[data-close]')||e.target.classList.contains('veil'))show('')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')show('')});
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

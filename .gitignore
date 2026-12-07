@@ -42,3 +42,6 @@ test-results/
 
 # next
 next-env.d.ts
+
+# imported business data and review sheets (never commit)
+data/

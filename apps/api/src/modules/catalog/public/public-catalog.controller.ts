@@ -9,6 +9,7 @@ import { TenantGuard } from '../../tenancy/tenant.guard';
 import {
   PublicCatalogService,
   publicContextQuery,
+  publicFilterQuery,
   publicProductListQuery,
 } from './public-catalog.service';
 
@@ -55,6 +56,18 @@ export class PublicCatalogController {
     @Query(new ZodValidationPipe(publicContextQuery)) query: z.infer<typeof publicContextQuery>,
   ) {
     const out = await this.catalog.collections(req.tenant, query);
+    cacheHeaders(res, out.language);
+    return out;
+  }
+
+  @Get('filters')
+  @ApiOperation({ summary: 'Price range and attribute values a product list can be narrowed by' })
+  async filters(
+    @Req() req: TenantRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Query(new ZodValidationPipe(publicFilterQuery)) query: z.infer<typeof publicFilterQuery>,
+  ) {
+    const out = await this.catalog.filters(req.tenant, query);
     cacheHeaders(res, out.language);
     return out;
   }

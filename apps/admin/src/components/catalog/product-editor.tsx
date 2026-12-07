@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Checkbox, PageHeader, SelectField, StatusTag } from '@/components/ui/kit';
+import { Checkbox, Drawer, PageHeader, SelectField, StatusTag } from '@/components/ui/kit';
 import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
 import { useScope } from '@/components/scope-context';
 import { errorMessage, useCan } from '@/lib/auth';
@@ -20,6 +20,7 @@ import {
   useCatalog,
   visibilityLabel,
 } from '@/lib/catalog';
+import { type Panel, ProductOverview } from './product-overview';
 import { AddonsTab } from './tabs/addons-tab';
 import { MediaTab } from './tabs/media-tab';
 import { OptionsTab } from './tabs/options-tab';
@@ -69,7 +70,7 @@ export function SaveBar({
   label?: string;
 }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+    <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-canvas py-3">
       <Button variant="primary" busy={busy} onClick={onSave}>
         {label}
       </Button>
@@ -87,9 +88,6 @@ export function SaveBar({
   );
 }
 
-type TabId =
-  'details' | 'content' | 'organise' | 'variations' | 'pricing' | 'options' | 'addons' | 'media';
-
 export function ProductEditor({ productId }: { productId: string }) {
   const { brandId, ready, api } = useCatalog();
   const canEdit = useCan('products.edit');
@@ -97,7 +95,8 @@ export function ProductEditor({ productId }: { productId: string }) {
   const canDelete = useCan('products.delete');
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<TabId>('details');
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'archive' | 'delete' | null>(null);
 
@@ -156,17 +155,18 @@ export function ProductEditor({ productId }: { productId: string }) {
   const p = product.data;
   if (!p) return <PageHeader title="Product" crumbs={[{ label: 'Products', href: '/products' }]} />;
 
-  const tabs: Array<{ id: TabId; label: string }> = [
-    { id: 'details', label: 'Details' },
-    { id: 'content', label: 'Content' },
-    { id: 'organise', label: 'Organise' },
-    ...(p.type === 'VARIABLE' ? [{ id: 'variations' as const, label: 'Variations' }] : []),
-    { id: 'pricing', label: 'Pricing' },
-    { id: 'options', label: 'Options' },
-    { id: 'addons', label: p.type === 'BUNDLE' ? 'Add-ons and bundle' : 'Add-ons' },
-    { id: 'media', label: 'Media' },
-  ];
   const props: TabProps = { product: p, canEdit, refresh };
+  const panels: Record<Panel, [string, (x: TabProps) => React.ReactNode]> = {
+    details: ['Selling rules', DetailsTab],
+    content: ['Text and search listing', ContentTab],
+    organise: ['Organise', OrganiseTab],
+    variations: ['Sizes and options', VariationsTab],
+    pricing: ['Sale dates and price preview', PricingTab],
+    options: ['Customisation', OptionsTab],
+    addons: [p.type === 'BUNDLE' ? 'Add-ons and bundle' : 'Add-ons', AddonsTab],
+    media: ['Photos', MediaTab],
+  };
+  const Body = panel ? panels[panel][1] : null;
 
   return (
     <>
@@ -179,23 +179,15 @@ export function ProductEditor({ productId }: { productId: string }) {
         status={<StatusTag value={p.status} label={visibilityLabel[p.visibility]} />}
         actions={
           <>
-            {canPublish && p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && (
-              <Button variant="primary" busy={act.isPending} onClick={() => act.mutate('publish')}>
-                Publish
-              </Button>
-            )}
-            {canPublish && p.status === 'PUBLISHED' && (
-              <Button busy={act.isPending} onClick={() => act.mutate('unpublish')}>
-                Unpublish
-              </Button>
-            )}
             {canPublish && p.status === 'ARCHIVED' && (
               <Button busy={act.isPending} onClick={() => act.mutate('unpublish')}>
                 Restore as draft
               </Button>
             )}
             {canPublish && p.status !== 'ARCHIVED' && (
-              <Button onClick={() => setConfirm('archive')}>Archive</Button>
+              <Button disabled={dirty} onClick={() => setConfirm('archive')}>
+                Archive
+              </Button>
             )}
             {canDelete && (
               <Button variant="danger" onClick={() => setConfirm('delete')}>
@@ -210,46 +202,20 @@ export function ProductEditor({ productId }: { productId: string }) {
           {message}
         </Alert>
       )}
-      <div
-        role="tablist"
-        aria-label="Product sections"
-        className="mb-5 flex flex-wrap gap-1 border-b border-line"
+      {!canEdit && (
+        <Alert tone="info" className="mb-4">
+          You can view this product but not change it.
+        </Alert>
+      )}
+      <ProductOverview {...props} onOpen={setPanel} onDirty={setDirty} />
+      <Drawer
+        wide
+        open={!!panel}
+        title={panel ? panels[panel][0] : ''}
+        onClose={() => setPanel(null)}
       >
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls="tab-panel"
-            onClick={() => setTab(t.id)}
-            className={cx(
-              '-mb-px h-9 border-b-2 px-3 text-[13px] font-medium',
-              tab === t.id
-                ? 'border-action text-ink'
-                : 'border-transparent text-muted hover:text-ink',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`} className="max-w-3xl">
-        {!canEdit && (
-          <Alert tone="info" className="mb-4">
-            You can view this product but not change it.
-          </Alert>
-        )}
-        {tab === 'details' && <DetailsTab {...props} />}
-        {tab === 'content' && <ContentTab {...props} />}
-        {tab === 'organise' && <OrganiseTab {...props} />}
-        {tab === 'variations' && <VariationsTab {...props} />}
-        {tab === 'pricing' && <PricingTab {...props} />}
-        {tab === 'options' && <OptionsTab {...props} />}
-        {tab === 'addons' && <AddonsTab {...props} />}
-        {tab === 'media' && <MediaTab {...props} />}
-      </div>
+        {Body && <Body {...props} />}
+      </Drawer>
       <ConfirmDialog
         open={confirm === 'archive'}
         title="Archive this product?"

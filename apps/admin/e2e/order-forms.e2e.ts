@@ -1,6 +1,6 @@
 import { manualOrderSchema, repriceOrderSchema } from '@matilda/validation';
 import { type Page, expect, test } from '@playwright/test';
-import { readState } from './support-ui';
+import { chooseBrand, readState } from './support-ui';
 
 /**
  * The manual order form, the repricing drawer and the documents list. The catalog, area, slot and
@@ -83,9 +83,7 @@ async function stubCatalogAndDelivery(page: Page): Promise<void> {
 
 async function chooseFlower(page: Page): Promise<void> {
   await page.goto('/products');
-  await page
-    .getByRole('combobox', { name: 'Brand', exact: true })
-    .selectOption({ label: 'Matilda Flower' });
+  await chooseBrand(page, 'Matilda Flower');
 }
 
 async function fillItem(scope: ReturnType<Page['getByRole']> | Page): Promise<void> {
@@ -168,7 +166,7 @@ test.describe('Super Admin', () => {
 
     await chooseFlower(page);
     await page.goto('/orders');
-    await page.getByRole('link', { name: 'New order' }).click();
+    await page.getByRole('link', { name: 'Create order' }).click();
     await expect(page.getByRole('heading', { name: 'New order', level: 1 })).toBeVisible();
 
     await page.getByRole('button', { name: 'Create order' }).click();
@@ -197,7 +195,7 @@ test.describe('Super Admin', () => {
 
     await page.getByLabel('Reason').fill('Agreed on the phone');
     await page.getByRole('button', { name: 'Create order' }).click();
-    await expect(page.getByRole('heading', { name: 'Order E2E-000001' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'E2E-000001' })).toBeVisible();
 
     const body = manualOrderSchema.parse(sent);
     expect(body).toMatchObject({
@@ -222,6 +220,7 @@ test.describe('Super Admin', () => {
 
     await chooseFlower(page);
     await page.goto(`/orders/${ORDER}`);
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Change items' }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer.getByText(/1 × Tulip/)).toBeVisible();

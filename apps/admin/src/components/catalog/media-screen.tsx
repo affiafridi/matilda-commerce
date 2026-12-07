@@ -1,10 +1,22 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Upload } from 'lucide-react';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Drawer, PageHeader, Pager } from '@/components/ui/kit';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { toggled } from '@/components/ui/expander';
+import {
+  BulkBar,
+  Drawer,
+  FilterBar,
+  PageHeader,
+  Pager,
+  SearchBox,
+  StatusTag,
+  ViewTabs,
+} from '@/components/ui/kit';
+import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage } from '@/lib/auth';
 import { type MediaAsset, NeedsBrand, mediaUrl, useCatalog } from '@/lib/catalog';
 
@@ -100,72 +112,342 @@ export function UploadForm({ onUploaded }: { onUploaded?: (asset: MediaAsset) =>
   );
 }
 
+const ACCEPT = 'image/jpeg,image/png,image/webp';
+type MediaFilter = 'all' | 'noAlt' | 'noProduct';
+
 export function MediaScreen() {
-  const { brandId, ready } = useCatalog();
+  const { brandId, ready, api } = useCatalog();
+  const queryClient = useQueryClient();
+  const picker = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState<MediaFilter>('all');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
-  const library = useMediaLibrary(page);
-  const [selected, setSelected] = useState<MediaAsset | null>(null);
-  const [drawerKey, setDrawerKey] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [batch, setBatch] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const reset = () => {
+    setPage(1);
+    setSelected(new Set());
+  };
+
+  const library = useQuery({
+    queryKey: ['catalog', brandId, 'media', { page, filter, search, sort }],
+    enabled: !!brandId,
+    queryFn: () => {
+      const q = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+        filter,
+        sort,
+      });
+      if (search) q.set('search', search);
+      return api.get<{
+        total: number;
+        counts?: { all: number; noAlt: number; noProduct: number };
+        items: MediaAsset[];
+      }>(`media?${q}`);
+    },
+  });
+  const items = library.data?.items ?? [];
+  const counts = library.data?.counts;
+  const index = items.findIndex((a) => a.id === openId);
+
+  const choose = (list: FileList | null) => {
+    if (!list?.length) return;
+    setFiles([...list]);
+    setBatch((b) => b + 1);
+  };
+
+  const removeSelected = useMutation({
+    mutationFn: async () => {
+      let failed = 0;
+      for (const id of selected) {
+        await api.del(`media/${id}`).catch(() => (failed += 1));
+      }
+      return failed;
+    },
+    onSuccess: async (failed) => {
+      setProblem(failed ? `${failed} of ${selected.size} are in use and were kept.` : null);
+      setSelected(new Set());
+      setConfirmDelete(false);
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'media'] });
+    },
+  });
 
   return (
-    <>
-      <PageHeader title="Media library" />
+    // The whole page takes dropped files; the button does the same for keyboard users.
+    <div
+      className="min-h-[60dvh]"
+      onDragOver={(e) => {
+        if (!brandId || !e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        choose(e.dataTransfer.files);
+      }}
+    >
+      <PageHeader
+        title="Media library"
+        actions={
+          brandId && (
+            <Button variant="primary" onClick={() => picker.current?.click()}>
+              <Upload size={15} aria-hidden />
+              Upload pictures
+            </Button>
+          )
+        }
+      />
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        aria-label="Picture files"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          choose(e.target.files);
+          e.target.value = '';
+        }}
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} />
       ) : (
         <>
-          <UploadForm />
-          {library.isError && (
-            <Alert tone="danger">
-              {errorMessage(library.error, 'We could not load the library.')}
+          {problem && (
+            <Alert tone="warn" className="mb-3">
+              {problem}
             </Alert>
           )}
-          {library.data && library.data.items.length === 0 && (
-            <p className="text-[13px] text-muted">No pictures yet. Upload the first one above.</p>
-          )}
-          <ul
-            className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
-            aria-label="Pictures"
+          <div
+            className={cx(
+              'overflow-hidden rounded-lg border bg-surface',
+              dragging ? 'border-dashed border-ink' : 'border-line',
+            )}
           >
-            {library.data?.items.map((a) => (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(a);
-                    setDrawerKey((k) => k + 1);
+            <ViewTabs
+              label="Picture views"
+              views={[
+                { id: 'all', label: 'All', count: counts?.all },
+                { id: 'noAlt', label: 'Needs alt text', count: counts?.noAlt },
+                { id: 'noProduct', label: 'Not on a product', count: counts?.noProduct },
+              ]}
+              value={filter}
+              onChange={(v) => {
+                setFilter(v as MediaFilter);
+                reset();
+              }}
+            />
+            <FilterBar>
+              <SearchBox
+                label="Search pictures"
+                placeholder="File name or alt text"
+                onSearch={(v) => {
+                  if (v === search) return;
+                  setSearch(v);
+                  reset();
+                }}
+              />
+              <label className="ms-auto flex items-center gap-1 text-[13px] font-medium">
+                Sort:
+                <select
+                  value={sort}
+                  onChange={(e) => {
+                    setSort(e.target.value);
+                    reset();
                   }}
-                  className="block w-full rounded-md border border-line bg-surface p-2 text-start hover:border-line-strong"
+                  className="rounded-sm bg-transparent py-1"
                 >
-                  {/* Served by the API without sign-in; a plain image keeps the admin independent of the image optimizer. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={mediaUrl(brandId, a.id, 'thumbnail')}
-                    alt={altOf(a)}
-                    className="aspect-square w-full rounded-sm bg-sunken object-cover"
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="name">Name A–Z</option>
+                  <option value="largest">Largest</option>
+                </select>
+              </label>
+            </FilterBar>
+            {library.isError && (
+              <Alert tone="danger" className="m-3">
+                {errorMessage(library.error, 'We could not load the library.')}
+              </Alert>
+            )}
+            {library.data && items.length === 0 && (
+              <p className="px-4 py-14 text-center text-muted">
+                {search || filter !== 'all'
+                  ? 'No pictures match.'
+                  : 'No pictures yet. Drop files here or use Upload pictures.'}
+              </p>
+            )}
+            <ul
+              aria-label="Pictures"
+              className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-3 p-3 empty:hidden"
+            >
+              {items.map((a) => (
+                <li
+                  key={a.id}
+                  className={cx(
+                    'relative overflow-hidden rounded-lg border',
+                    selected.has(a.id) ? 'border-ink' : 'border-line hover:border-line-strong',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${a.filename}`}
+                    checked={selected.has(a.id)}
+                    onChange={() => setSelected((s) => toggled(s, a.id))}
+                    className="absolute start-2 top-2 size-4 accent-[var(--ink)]"
                   />
-                  <span className="mt-2 block truncate text-xs font-medium">{a.filename}</span>
-                  <span className="block text-xs text-muted">
-                    {altOf(a) ? 'Alt text set' : 'Needs alt text'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Pager
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={library.data?.total ?? 0}
-            onPage={setPage}
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(a.id)}
+                    className="block w-full text-start"
+                  >
+                    {/* Served by the API without sign-in; a plain image keeps the admin independent of the image optimizer. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mediaUrl(brandId, a.id, 'thumbnail')}
+                      alt={altOf(a)}
+                      className="aspect-square w-full border-b border-line bg-sunken object-cover"
+                    />
+                    <span className="block px-2.5 py-2">
+                      <span className="block truncate text-[13px] font-medium">{a.filename}</span>
+                      {altOf(a) ? (
+                        <span className="block text-xs text-muted">
+                          {a.usedOn?.length
+                            ? `Used on ${a.usedOn.length} ${a.usedOn.length === 1 ? 'product' : 'products'}`
+                            : 'Not on a product'}
+                        </span>
+                      ) : (
+                        <StatusTag value="PENDING" label="Needs alt text" />
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="px-3">
+              <Pager
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={library.data?.total ?? 0}
+                onPage={(p) => {
+                  setPage(p);
+                  setSelected(new Set());
+                }}
+              />
+            </div>
+          </div>
+          <BulkBar count={selected.size} noun="pictures" onClear={() => setSelected(new Set())}>
+            <Button size="sm" onClick={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
+          </BulkBar>
+          <ConfirmDialog
+            open={confirmDelete}
+            title={`Delete ${selected.size} ${selected.size === 1 ? 'picture' : 'pictures'}?`}
+            confirmLabel="Delete"
+            danger
+            busy={removeSelected.isPending}
+            onConfirm={() => removeSelected.mutate()}
+            onCancel={() => setConfirmDelete(false)}
+          >
+            The files are removed for good. Pictures in use are kept.
+          </ConfirmDialog>
+          <MediaDrawer
+            key={openId ?? 'closed'}
+            asset={index >= 0 ? items[index]! : null}
+            onPrevious={index > 0 ? () => setOpenId(items[index - 1]!.id) : undefined}
+            onNext={
+              index >= 0 && index < items.length - 1
+                ? () => setOpenId(items[index + 1]!.id)
+                : undefined
+            }
+            onClose={() => setOpenId(null)}
           />
-          <MediaDrawer key={drawerKey} asset={selected} onClose={() => setSelected(null)} />
+          <UploadDrawer key={`batch-${batch}`} chosen={files} onClose={() => setFiles([])} />
         </>
       )}
-    </>
+    </div>
   );
 }
 
-function MediaDrawer({ asset, onClose }: { asset: MediaAsset | null; onClose: () => void }) {
+/** Several pictures at once, each with its own alt text. */
+function UploadDrawer({ chosen, onClose }: { chosen: File[]; onClose: () => void }) {
+  const { brandId, api } = useCatalog();
+  const queryClient = useQueryClient();
+  const [rows, setRows] = useState(() => chosen.map((file) => ({ file, alt: '', error: '' })));
+
+  const upload = useMutation({
+    mutationFn: async () => {
+      const failed: typeof rows = [];
+      // One at a time, so one refused file does not stop the others.
+      for (const row of rows) {
+        const form = new FormData();
+        form.append('file', row.file);
+        if (row.alt.trim()) form.append('altText', row.alt.trim());
+        await api.post('media', form).catch((e) => failed.push({ ...row, error: errorMessage(e) }));
+      }
+      return failed;
+    },
+    onSuccess: async (failed) => {
+      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'media'] });
+      if (failed.length) setRows(failed);
+      else onClose();
+    },
+  });
+
+  return (
+    <Drawer
+      open={chosen.length > 0}
+      title={`Upload ${rows.length} ${rows.length === 1 ? 'picture' : 'pictures'}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={upload.isPending} onClick={() => upload.mutate()}>
+            Upload
+          </Button>
+        </>
+      }
+    >
+      {rows.map((row, i) => (
+        <div key={`${row.file.name}-${i}`} className="mt-4 first:mt-0">
+          <TextField
+            label={`Alt text for ${row.file.name}`}
+            placeholder="What the picture shows"
+            error={row.error || undefined}
+            value={row.alt}
+            onChange={(e) =>
+              setRows((all) => all.map((r, n) => (n === i ? { ...r, alt: e.target.value } : r)))
+            }
+          />
+        </div>
+      ))}
+    </Drawer>
+  );
+}
+
+function MediaDrawer({
+  asset,
+  onPrevious,
+  onNext,
+  onClose,
+}: {
+  asset: MediaAsset | null;
+  onPrevious: (() => void) | undefined;
+  onNext: (() => void) | undefined;
+  onClose: () => void;
+}) {
   const { brandId, api } = useCatalog();
   const queryClient = useQueryClient();
   const [en, setEn] = useState(() => (asset ? altOf(asset, 'en') : ''));
@@ -207,15 +489,26 @@ function MediaDrawer({ asset, onClose }: { asset: MediaAsset | null; onClose: ()
   return (
     <>
       <Drawer
+        wide
         open={asset !== null}
-        title="Picture"
+        title={asset?.filename ?? 'Picture'}
         onClose={onClose}
         footer={
           <>
-            <Button variant="danger" className="me-auto" onClick={() => setConfirmDelete(true)}>
+            <Button
+              variant="danger"
+              className="me-auto"
+              disabled={!!asset?.usedOn?.length}
+              onClick={() => setConfirmDelete(true)}
+            >
               Delete
             </Button>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button disabled={!onPrevious} onClick={onPrevious}>
+              Previous
+            </Button>
+            <Button disabled={!onNext} onClick={onNext}>
+              Next
+            </Button>
             <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
               Save alt text
             </Button>
@@ -229,27 +522,46 @@ function MediaDrawer({ asset, onClose }: { asset: MediaAsset | null; onClose: ()
                 {error}
               </Alert>
             )}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={mediaUrl(brandId, asset.id, 'medium')}
-              alt={altOf(asset)}
-              className="mb-4 w-full rounded-md bg-sunken"
-            />
-            <p className="text-xs text-muted">
-              {asset.filename} · {asset.width} × {asset.height} ·{' '}
-              {Math.round(asset.byteSize / 1024)} KB
-            </p>
-            <TextField
-              label="Alt text (English)"
-              value={en}
-              onChange={(e) => setEn(e.target.value)}
-            />
-            <TextField
-              label="Alt text (Arabic, optional)"
-              dir="rtl"
-              value={ar}
-              onChange={(e) => setAr(e.target.value)}
-            />
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+              <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={mediaUrl(brandId, asset.id, 'medium')}
+                  alt={altOf(asset)}
+                  className="w-full rounded-lg border border-line bg-sunken"
+                />
+                <p className="mt-2 text-xs text-muted">
+                  {asset.width} × {asset.height} · {Math.round(asset.byteSize / 1024)} KB
+                </p>
+              </div>
+              <div>
+                <TextField
+                  label="Alt text (English)"
+                  value={en}
+                  onChange={(e) => setEn(e.target.value)}
+                />
+                <TextField
+                  label="Alt text (Arabic, optional)"
+                  dir="rtl"
+                  value={ar}
+                  onChange={(e) => setAr(e.target.value)}
+                />
+                <p className="mt-5 border-t border-line pt-4 text-[13px] font-medium">Used on</p>
+                {asset.usedOn?.length ? (
+                  <ul className="mt-1 text-[13px]">
+                    {asset.usedOn.map((p) => (
+                      <li key={p.id}>
+                        <Link href={`/products/${p.id}`} className="hover:underline">
+                          {p.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-[13px] text-muted">No product</p>
+                )}
+              </div>
+            </div>
           </>
         )}
       </Drawer>

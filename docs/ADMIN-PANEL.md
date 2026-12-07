@@ -36,3 +36,13 @@ Staff 2FA, session management/revocation, step-up auth for sensitive actions (pa
 ## Real-time
 
 Socket.IO only where needed (e.g., new-order alerts, production board) — [TECH-STACK](TECH-STACK.md).
+
+## Layout (admin rebuild, 2026-12-07)
+
+[Approved] Design: `docs/design/admin-mockups/admin.html`; plan: [ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md). English, left to right.
+
+- Top bar: one brand, market and branch switcher; Ctrl K search over orders, products and customers (needs a chosen brand); account menu.
+- Sidebar: eight sections defined in `apps/admin/src/lib/nav.ts`; only the open section shows its pages. Settings (`/settings`) gathers store, delivery, team and other setup.
+- Home: the day's figures and work queue from `GET /admin/brands/:brandId/overview`, limited to the person's branches.
+- Lists: filters, table and pager form one panel. Order, production and delivery rows stack on a phone.
+- `apps/admin/e2e/accessibility.e2e.ts` checks every screen for WCAG 2.2 A and AA and for sideways scrolling on a phone; add new screens to its list.

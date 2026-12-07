@@ -48,10 +48,6 @@ export function ZonesScreen() {
         <NeedsBrand ready={ready} what="Delivery zones" />
       ) : (
         <>
-          <p className="mb-3 max-w-prose text-[13px] text-muted">
-            A zone groups the areas you deliver to and says which branches serve them. Prices are
-            set per zone and method under Methods and fees.
-          </p>
           <Toolbar>
             <MarketSelect markets={markets} value={marketId} onChange={setMarketId} />
           </Toolbar>

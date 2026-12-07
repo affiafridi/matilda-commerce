@@ -250,10 +250,7 @@ function Editor({ brandId, page }: { brandId: string; page: PageDetail }) {
         </Alert>
       )}
 
-      <Section
-        title="Title and address"
-        description="English is required. Arabic can follow later."
-      >
+      <Section title="Title and address">
         {LANGUAGES.map(({ code, name }) => {
           const t = text[code];
           const set = (patch: Partial<typeof t>) =>
@@ -341,7 +338,7 @@ function Editor({ brandId, page }: { brandId: string; page: PageDetail }) {
         </Section>
       )}
 
-      <Section title="Sections" description="Shown on the page from top to bottom.">
+      <Section title="Sections">
         <SectionList
           brandId={brandId}
           value={sections}
@@ -592,10 +589,7 @@ function Revisions({
     onError: (e) => onError(problemText(e)),
   });
   return (
-    <Section
-      title="Earlier publications"
-      description="Restoring copies one into the draft. Nothing goes live until you publish."
-    >
+    <Section title="Earlier publications">
       <DataTable
         caption="Earlier publications"
         rows={list.data}

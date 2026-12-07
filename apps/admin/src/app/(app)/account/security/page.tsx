@@ -1,5 +1,6 @@
 'use client';
 
+import { YourRoles } from '@/components/home/your-roles';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '@matilda/api-client';
 import { z } from '@matilda/validation';
@@ -78,7 +79,7 @@ export default function SecurityPage() {
   const info = session.data;
   return (
     <div>
-      <PageTitle title="Security" lede="Manage how you sign in to Matilda Commerce." />
+      <PageTitle title="Security" />
 
       <section aria-labelledby="acct-h" className="mb-8">
         <h2 id="acct-h" className="mb-2 text-[13px] font-semibold">
@@ -161,6 +162,8 @@ export default function SecurityPage() {
           </Button>
         </div>
       </section>
+
+      <YourRoles />
 
       <ConfirmDialog
         open={confirmAll}

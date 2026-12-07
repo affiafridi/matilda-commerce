@@ -1,8 +1,9 @@
 import type { PlaceOrderInput } from '@matilda/validation';
-import type { DeliveryMethodKind, OrderSource } from '../../generated/prisma/client';
+import type { DeliveryMethodKind, OrderSource, Prisma } from '../../generated/prisma/client';
 import { ApiException } from '../../common/errors/api-exception';
 import type { Tx } from '../admin/brand-access';
 import type { Quote } from '../pricing/quote.service';
+import type { StoredAttribution } from './attribution';
 
 /** Everything the order snapshot needs that does not come from the quote or the request. */
 export interface OrderFacts {
@@ -21,6 +22,8 @@ export interface OrderFacts {
   /** Where the order came from; the website unless staff created it (D6-02). */
   source?: OrderSource;
   createdByStaffId?: string | null;
+  /** How a website shopper arrived; absent when not recorded. */
+  attribution?: StoredAttribution;
 }
 
 /** Order numbers: a short brand prefix and a counter that only ever goes up (D5-04). */
@@ -139,6 +142,12 @@ export async function writeOrder(
       idempotencyKey: input.idempotencyKey,
       couponCode: facts.couponCode,
       source: facts.source ?? 'WEBSITE',
+      ...(facts.attribution
+        ? {
+            originChannel: facts.attribution.channel,
+            attribution: facts.attribution as unknown as Prisma.InputJsonValue,
+          }
+        : {}),
       createdByStaffId: facts.createdByStaffId ?? null,
     },
     select: { id: true, number: true, placedAt: true },
