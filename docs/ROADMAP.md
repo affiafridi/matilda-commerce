@@ -12,7 +12,7 @@ All application development phases are **pending**. Do not proceed from one phas
 | 5 | E-commerce and Checkout | **Complete and approved by the owner** (2026-11-30; [PHASE-5-PLAN.md](PHASE-5-PLAN.md), steps 5.1 to 5.9 and 5.11 to 5.13; step 5.10 CCAvenue is deferred until the owner supplies test credentials) |
 | 6 | Order and Production Management | **Complete**, approved by the owner 2026-12-04 ([PHASE-6-PLAN.md](PHASE-6-PLAN.md), steps 6.1 to 6.13) |
 | 7 | CMS, SEO and Marketing | **Complete, approved by the owner on 2026-12-07** (plan approved 2026-12-04, [PHASE-7-PLAN.md](PHASE-7-PLAN.md), steps 7.1 to 7.13 done) |
-| 8 | Matilda Flower Storefront | Pending |
+| 8 | Matilda Flower Storefront | **In progress** (plan approved 2026-12-08, [PHASE-8-PLAN.md](PHASE-8-PLAN.md)); steps 8.1 and 8.2 built, awaiting the owner's review |
 | 9 | Finance and Operational Reporting | Pending |
 | 10 | Testing and Matilda Flower Launch | Pending |
 | 11 | Matilda Cake and Cookies Expansion | Pending |
@@ -46,4 +46,4 @@ See [PROGRESS.md](PROGRESS.md) and [DECISIONS.md](DECISIONS.md).
 
 ## Between Phase 7 and Phase 8
 
-Admin interface rebuild ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)): built 2026-12-07, awaiting the owner's final review. Phase 8 has not started.
+Admin interface rebuild ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)): built 2026-12-07, awaiting the owner's final review. Phase 8 started on 2026-12-08.

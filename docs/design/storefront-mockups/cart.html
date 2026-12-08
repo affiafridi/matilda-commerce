@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your cart · Matilda Flower (design mockup v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/shell.css">
+<link rel="stylesheet" href="v2/quick.css">
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:clamp(28px,4vw,64px);padding:clamp(24px,3vw,40px) var(--pad) 0;align-items:start;max-width:1360px;margin:0 auto}
+.wrap h1{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+.wrap h1 #n{font-size:15px;color:var(--muted)}
+.lines>li{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:20px;padding:22px 0;border-bottom:1px solid var(--line);transition:opacity .3s,transform .3s var(--ease)}
+.lines>li.out{opacity:0;transform:translateX(-24px)}
+[dir=rtl] .lines>li.out{transform:translateX(24px)}
+.lines figure{aspect-ratio:4/5;overflow:hidden;background:var(--sand)}
+.info{display:grid;gap:3px;align-content:start;min-width:0}
+.info a{font-size:17px}
+.info small{color:var(--muted);font-size:14px}
+.info .note{display:flex;gap:8px;align-items:start;margin-top:8px;font-size:14px;color:var(--muted);font-style:italic;max-width:46ch}
+.info .note svg{flex:none;margin-top:3px}
+.acts{display:flex;gap:18px;align-items:center;margin-top:12px;font-size:14px}
+.acts .qty{height:36px}
+.acts .qty button{width:34px}
+.acts .u{color:var(--muted);font-size:14px}
+.acts .u:hover{color:var(--ink)}
+.lp{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp small{display:block;color:var(--muted);font-size:13px}
+.lp .bump{animation:nb .4s var(--ease)}
+@keyframes nb{40%{color:var(--green);transform:translateY(-3px)}}
+.sum{position:sticky;top:calc(var(--hh,120px) + 20px);background:var(--cream);padding:26px}
+.sum .row{padding:6px 0;font-variant-numeric:tabular-nums}
+.sum .row span:first-child{color:var(--muted)}
+.sum .tot{border-top:1px solid var(--line);margin-top:10px;padding-top:16px;font-size:1.2rem}
+.sum .tot span:first-child{color:var(--ink)}
+.sum .btn{margin-top:18px;height:54px}
+.code{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.code summary{cursor:pointer;list-style:none;font-size:14px;display:flex;justify-content:space-between}
+.code summary::after{content:"+"}.code[open] summary::after{content:"−"}
+.code form{display:grid;grid-template-columns:1fr auto;margin-top:10px}
+.code input{height:44px;border:1px solid var(--field);border-inline-end:0;padding:0 12px;background:#fff;min-width:0;text-transform:uppercase}
+.code input:focus{outline:none;border-color:var(--ink)}
+.code .btn{margin:0;height:44px;padding:0 18px}
+.code .msg{font-size:13px;margin-top:6px}
+.code .msg.ok{color:#2f6b49}.code .msg.no{color:#b3202c}
+.disc{color:#2f6b49}
+.paynote{display:flex;gap:8px;justify-content:center;margin-top:14px;font-size:13px;color:var(--muted);align-items:center}
+.paysum{display:flex;gap:6px;justify-content:center;margin-top:10px}
+.paysum span{font-size:11px;border:1px solid var(--line);padding:3px 7px;background:#fff;color:var(--muted)}
+.lines>li.empty{grid-template-columns:1fr;border:0}
+.empty{grid-column:1/-1;display:grid;justify-items:center;gap:20px;padding:70px 0 20px;text-align:center}
+.empty svg{width:56px;height:56px;color:var(--field)}
+.phbar{display:none}
+
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:20px 16px 0}
+  .lines>li{grid-template-columns:88px minmax(0,1fr);gap:14px}
+  .lp{grid-column:2;text-align:start;display:flex;gap:10px;align-items:baseline}
+  .sum{position:static;padding:20px}
+  .phbar{display:flex;position:fixed;inset:auto 0 0 0;z-index:25;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));gap:14px;align-items:center}
+  .phbar div{flex:1;line-height:1.3}.phbar small{display:block;color:var(--muted);font-size:12px}
+  .foot{padding-bottom:70px}
+}
+
+/* payment logos: real artwork on small white tiles */
+.pay,.paysum{display:flex;gap:6px;flex-wrap:wrap}
+.pay span,.paysum span,.pay1 .marks b{display:grid;place-items:center;width:52px;height:32px;padding:5px 6px;background:#fff;border:1px solid var(--line);border-radius:3px}
+.pay span img,.paysum span img,.pay1 .marks b img{width:40px;height:22px;object-fit:contain}
+.ccby{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.ccby img{width:auto;height:18px}
+/* tighter spacing */
+@media (min-width:981px){
+.wrap{padding-top:16px}
+.wrap h1{margin-bottom:2px}
+.lines>li{padding:12px 0;gap:16px;grid-template-columns:104px minmax(0,1fr) auto}
+.info{gap:1px}
+.info .note{margin-top:4px}
+.acts{margin-top:8px}
+.sum{padding:18px 20px}
+.sum .row{padding:3px 0}
+.sum .tot{margin-top:6px;padding-top:10px}
+.sum .btn{margin-top:12px;height:50px}
+.code{margin-top:10px;padding-top:10px}
+.paynote{margin-top:10px}
+.paysum{margin-top:8px}
+.band{padding-top:36px}
+.band .top{margin-bottom:14px}
+}
+@media (min-width:1100px){#xrail.rail{grid-auto-columns:calc((100% - 4*14px)/5);gap:14px;margin-inline:0;padding-inline:0;scroll-padding-inline:0}}
+</style>
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
+</head>
+<body data-page="cart">
+<main id="main">
+  <div class="wrap" id="wrap">
+    <section aria-labelledby="h">
+      <h1 id="h"><span data-t="bag">Your cart</span> <span id="n"></span></h1>
+      <ul class="lines" id="lines"></ul>
+    </section>
+    <aside class="sum" id="sum" aria-label="Order summary">
+      <div class="row"><span data-t="subtotal">Subtotal</span><span id="s1"></span></div>
+      <div class="row" id="discrow" hidden><span data-t="code">Gift code</span><span class="disc" id="s2"></span></div>
+      <div class="row"><span><span data-t="delivery">Delivery</span> · <span data-area>Dubai</span></span><span id="s3"></span></div>
+      <div class="row tot"><span data-t="total">Total</span><span id="s4"></span></div>
+      <a class="btn wide" href="checkout.html" id="go"><span data-t="checkout">Checkout</span>${arrow}</a>
+      <details class="code"><summary data-t="havecode">Gift code</summary>
+        <form id="codeform"><label class="vh" for="codein" data-t="code">Gift code</label><input id="codein" autocomplete="off"><button class="btn" data-t="apply">Apply</button></form>
+        <p class="msg" id="codemsg" role="status"></p>
+      </details>
+      <p class="paynote"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span data-t="safe">Secure payment</span></p>
+      <div class="paysum"><span><img src="v2/pay/visa.svg" alt="Visa"></span><span><img src="v2/pay/mastercard.svg" alt="Mastercard"></span><span><img src="v2/pay/applepay.svg" alt="Apple Pay"></span><span><img src="v2/pay/googlepay.svg" alt="Google Pay"></span><span><img src="v2/pay/ccavenue.png" alt="CCAvenue"></span></div>
+    </aside>
+  </div>
+  <section class="band" aria-labelledby="xh" id="extras">
+    <div class="top"><h2 id="xh" data-t="extra">A little extra</h2><div class="nav2" data-for="xrail"><button aria-label="Previous"></button><button aria-label="Next"></button></div></div>
+    <div class="track rail" id="xrail"></div>
+  </section>
+</main>
+<div class="phbar" id="phbar"><div><b id="pht" style="font-weight:500"></b><small data-t="vat">VAT included</small></div><a class="btn" href="checkout.html" data-t="checkout">Checkout</a></div>
+<script src="v2/shell.js"></script>
+<script>
+(() => {
+  const { $, $$, I, pic, aed, t, card, bySlug, lineTotal } = MF;
+  $$('.nav2 button').forEach((b, i) => (b.innerHTML = i % 2 ? I.arrow : I.back));
+  $('#go').innerHTML = `<span data-t="checkout">${t('checkout')}</span>${I.arrow}`;
+  MF.words({
+    code: ['Gift code', 'رمز الخصم'], havecode: ['Gift code', 'رمز الخصم'], apply: ['Apply', 'تطبيق'], safe: ['Secure payment', 'دفع آمن'],
+    extra: ['A little extra', 'لمسة إضافية'], vat: ['VAT included', 'شامل الضريبة'], remove: ['Remove', 'إزالة'], edit: ['Edit', 'تعديل'],
+    removed: ['Removed', 'تمت الإزالة'], undo: ['Undo', 'تراجع'], items: ['items', 'منتجات'], item: ['item', 'منتج'],
+    shop: ['Start shopping', 'ابدأ التسوق'], ok: ['Code applied: 10% off', 'تم تطبيق الرمز: خصم 10%'], no: ['This code is not valid.', 'هذا الرمز غير صالح.'],
+  });
+  const FEE = 25; let off = 0;
+  const hh = () => document.documentElement.style.setProperty('--hh', $('#site').offsetHeight + 'px');
+  new ResizeObserver(hh).observe($('#site')); hh();
+  const quote = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  function render(bumped) {
+    const bag = MF.bag, n = bag.reduce((s, l) => s + l.qty, 0);
+    $('#n').textContent = n ? `${n} ${t(n === 1 ? 'item' : 'items')}` : '';
+    $('#sum').hidden = !bag.length; $('#phbar').hidden = !bag.length;
+    if (!bag.length) {
+      $('#lines').innerHTML = `<li class="empty">${I.bag.replace(/width="22" height="22"/, '')}<p>${t('empty')}</p><a class="btn" href="shop.html">${t('shop')}</a></li>`;
+      $('#wrap').style.gridTemplateColumns = '1fr';
+    } else {
+      $('#wrap').style.gridTemplateColumns = '';
+      $('#lines').innerHTML = bag.map((l, i) => { const p = bySlug(l.slug); return `<li data-i="${i}">
+        <a href="product.html" tabindex="-1" aria-hidden="true"><figure><img alt="" src="${pic(p.imgs[0])}"></figure></a>
+        <div class="info"><a href="product.html">${p.name}</a><small>${l.size}${l.extras.map((x) => ' · ' + x[0]).join('')}</small><small>${l.date} · <span data-area>${localStorage.getItem('mf-area') || 'Dubai'}</span></small>
+          ${l.msg ? `<p class="note">${quote}<span>${l.msg}</span></p>` : ''}
+          <div class="acts"><div class="qty"><button data-q="-1" aria-label="Less">−</button><output>${l.qty}</output><button data-q="1" aria-label="More">+</button></div><a class="u" href="product.html">${t('edit')}</a><button class="u" data-rm>${t('remove')}</button></div></div>
+        <p class="lp"><span class="${bumped === i ? 'bump' : ''}">${aed(lineTotal(l))}</span>${l.qty > 1 ? `<small>${aed(lineTotal(l) / l.qty)} × ${l.qty}</small>` : ''}</p></li>`; }).join('');
+    }
+    const sub = MF.subtotal(), d = Math.round(sub * off), tot = sub - d + FEE;
+    $('#s1').textContent = aed(sub); $('#discrow').hidden = !off; $('#s2').textContent = '− ' + aed(d);
+    $('#s3').textContent = aed(FEE); $('#s4').textContent = aed(tot); $('#pht').textContent = aed(tot);
+  }
+  $('#lines').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-i]'); if (!li) return; const i = +li.dataset.i, bag = MF.bag;
+    const q = e.target.closest('[data-q]');
+    if (q) { bag[i].qty = Math.max(1, Math.min(20, bag[i].qty + +q.dataset.q)); MF.bag = bag; render(i); return; }
+    if (e.target.closest('[data-rm]')) {
+      const gone = bag[i]; li.classList.add('out');
+      setTimeout(() => { bag.splice(i, 1); MF.bag = bag; render(); MF.toast(t('removed') + ': ' + bySlug(gone.slug).name, t('undo'), () => { const b = MF.bag; b.splice(i, 0, gone); MF.bag = b; render(); }); }, MF.reduce ? 0 : 280);
+    }
+  });
+  $('#codeform').onsubmit = (e) => {
+    e.preventDefault(); const v = $('#codein').value.trim().toUpperCase(), m = $('#codemsg');
+    if (v === 'WELCOME10') { off = 0.1; m.className = 'msg ok'; m.textContent = t('ok'); } else { off = 0; m.className = 'msg no'; m.textContent = t('no'); }
+    render();
+  };
+  const extras = MF.P.filter((p) => p.price <= 200).slice(0, 10);
+  const rail = () => { $('#xrail').innerHTML = extras.map((p, i) => card(p, i)).join(''); MF.rowButtons(); };
+  MF.on((w) => { render(); if (w === 'lang') rail(); });
+  render(); rail();
+})();
+</script>
+</body>
+</html>

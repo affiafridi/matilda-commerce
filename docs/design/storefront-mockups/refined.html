@@ -330,7 +330,7 @@ footer b{font-weight:500;display:block;margin-bottom:6px}
   <div class="tools">
     <button type="button" class="ico" id="searchbtn" aria-label="Search" data-ta="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     <a class="ico hide" href="account.html#login" aria-label="Account" data-ta="account"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 20.5c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
-    <button type="button" class="ico" id="bagbtn" aria-controls="cart" aria-label="Bag, 1 item" data-ta="bag"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12.5H6L5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="badge" data-count>1</span></button>
+    <button type="button" class="ico" id="bagbtn" aria-controls="cart" aria-label="Cart, 1 item" data-ta="bag"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12.5H6L5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span class="badge" data-count>1</span></button>
   </div>
 
   <div class="mega" id="mm-occ" hidden>
@@ -444,14 +444,14 @@ footer b{font-weight:500;display:block;margin-bottom:6px}
         <label class="check"><input type="checkbox" value="160">Gold balloons, 10 pcs<em>AED 160</em></label>
       </fieldset>
       <div class="part field"><label for="msg">Card message (optional)</label><textarea id="msg" maxlength="200"></textarea></div>
-      <button class="btn wide">Add to bag · <span data-price>AED 299</span></button>
+      <button class="btn wide">Add to cart · <span data-price>AED 299</span></button>
       <div style="margin-top:24px">
         <details><summary>Details</summary><p>Roses and carnations, hand-tied, pastel wrap and ribbon. Blooms may vary with the season.</p></details>
         <details><summary>Delivery</summary><p>Times and fees depend on the area you choose.</p></details>
       </div>
     </form>
   </div>
-  <div class="mbar"><button class="btn wide" form="buy">Add to bag · <span data-price>AED 299</span></button></div>
+  <div class="mbar"><button class="btn wide" form="buy">Add to cart · <span data-price>AED 299</span></button></div>
   <section class="cream"><div class="top"><h2>You may also like</h2></div><div class="grid" data-products="1,2,3,4"></div></section>
 </div>
 
@@ -507,7 +507,7 @@ footer b{font-weight:500;display:block;margin-bottom:6px}
 </div>
 
 <aside class="drawer" id="cart" role="dialog" aria-modal="true" aria-labelledby="carth" hidden>
-  <div class="dhead"><h2 id="carth">Your bag (<span data-count>1</span>)</h2><button type="button" data-close>Close</button></div>
+  <div class="dhead"><h2 id="carth">Your cart (<span data-count>1</span>)</h2><button type="button" data-close>Close</button></div>
   <p class="added" id="added" hidden></p>
   <ul class="lines" id="lines"></ul>
   <div class="dfoot" id="cfoot">
@@ -601,15 +601,15 @@ sq.onkeydown=e=>{const opts=[...hits.querySelectorAll('[role=option]')];if(!opts
 
 /* mini cart */
 let cart=[{n:'Rosé Reverie',v:'18 stems',p:299,q:1,s:P[0][2]}];
-function renderCart(){const n=cart.reduce((a,l)=>a+l.q,0);$('#bagbtn').setAttribute('aria-label','Bag, '+n+(n===1?' item':' items'));document.querySelectorAll('[data-count]').forEach(e=>e.textContent=n);
+function renderCart(){const n=cart.reduce((a,l)=>a+l.q,0);$('#bagbtn').setAttribute('aria-label','Cart, '+n+(n===1?' item':' items'));document.querySelectorAll('[data-count]').forEach(e=>e.textContent=n);
   $('#lines').innerHTML=cart.map((l,i)=>'<li class="cline"><img alt="" src="'+l.s+'"><div>'+l.n+'<small>'+l.v+'</small><span class="qty"><button type="button" aria-label="One fewer" data-q="'+i+'" data-d="-1">−</button><span aria-label="Quantity">'+l.q+'</span><button type="button" aria-label="One more" data-q="'+i+'" data-d="1">+</button></span><button type="button" class="rm" data-rm="'+i+'">Remove</button></div><span>'+aed(l.p*l.q)+'</span></li>').join('');
-  if(!cart.length)$('#lines').innerHTML='<li class="cempty">Your bag is empty.</li>';
+  if(!cart.length)$('#lines').innerHTML='<li class="cempty">Your cart is empty.</li>';
   $('#cfoot').hidden=!cart.length;$('#csub').textContent=aed(cart.reduce((a,l)=>a+l.p*l.q,0))}
 $('#lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm!==undefined)cart.splice(+b.dataset.rm,1);else{const l=cart[+b.dataset.q];l.q=Math.max(1,l.q+ +b.dataset.d)}renderCart()};
 $('#bagbtn').onclick=e=>{$('#added').hidden=true;openP($('#cart'),e.currentTarget)};
 function addToBag(){const size=document.querySelector('[name=s]:checked');const extras=[...document.querySelectorAll('.check input[value]:checked')].map(c=>c.parentElement.textContent.split(',')[0].trim());
   cart.push({n:'Rosé Reverie',v:size.parentElement.querySelector('span').firstChild.textContent+(extras.length?' · '+extras.join(', '):''),p:+$('[data-price]').textContent.replace(/\D/g,''),q:1,s:P[0][2]});
-  renderCart();$('#added').textContent='Added to your bag.';$('#added').hidden=false;openP($('#cart'),document.activeElement)}
+  renderCart();$('#added').textContent='Added to your cart.';$('#added').hidden=false;openP($('#cart'),document.activeElement)}
 renderCart();
 
 /* mega menu: opens on click, or on hover with a short delay; Escape or moving away closes it */
@@ -630,7 +630,7 @@ document.querySelectorAll('[name=fday]').forEach(r=>r.onchange=()=>{$('#pickdate
 $('#fdate').onchange=e=>{if(e.target.value)$('#pickedlabel').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'}).format(new Date(e.target.value))};
 
 /* language: switches text and the whole layout to right-to-left */
-const AR={from:'التوصيل من',sameday:'توصيل في نفس اليوم عند الطلب قبل ٣ مساءً',choose:'اختر الفرع الذي يوصل طلبك. الأسعار ومواعيد التوصيل حسب الفرع.',occasions:'المناسبات',flowers:'الزهور',collections:'المجموعات',gifts:'الهدايا والإضافات',seasons:'المواسم',emotions:'المشاعر',signature:'التشكيلة المميزة',search:'بحث',account:'حسابي',bag:'الحقيبة',headline:'منسّقة يدوياً في دبي، تصل اليوم',shop:'اعرض الباقات',cats:'تسوّق حسب الزهرة',viewall:'عرض الكل',new:'وصل حديثاً'};
+const AR={from:'التوصيل من',sameday:'توصيل في نفس اليوم عند الطلب قبل ٣ مساءً',choose:'اختر الفرع الذي يوصل طلبك. الأسعار ومواعيد التوصيل حسب الفرع.',occasions:'المناسبات',flowers:'الزهور',collections:'المجموعات',gifts:'الهدايا والإضافات',seasons:'المواسم',emotions:'المشاعر',signature:'التشكيلة المميزة',search:'بحث',account:'حسابي',bag:'السلة',headline:'منسّقة يدوياً في دبي، تصل اليوم',shop:'اعرض الباقات',cats:'تسوّق حسب الزهرة',viewall:'عرض الكل',new:'وصل حديثاً'};
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{const ar=b.dataset.lang==='ar';document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
   document.querySelectorAll('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x===b));
   document.querySelectorAll('[data-t]').forEach(el=>{el.dataset.en??=el.textContent;el.textContent=ar?AR[el.dataset.t]:el.dataset.en})});

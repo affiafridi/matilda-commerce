@@ -1,0 +1,20 @@
+{
+  "skip": "Skip to content",
+  "menu": "Menu",
+  "close": "Close",
+  "shop": "Shop",
+  "language": "Language",
+  "collections": "Collections",
+  "allOf": "All {name}",
+  "from": "From",
+  "shopByCategory": "Shop by category",
+  "newArrivals": "New arrivals",
+  "faq": "Questions and answers",
+  "notFoundTitle": "We couldn't find that page",
+  "notFoundText": "The address may have changed, or the page is not open yet.",
+  "errorTitle": "Something went wrong",
+  "errorText": "Please try again in a moment.",
+  "retry": "Try again",
+  "backHome": "Back to the home page",
+  "rights": "All rights reserved."
+}

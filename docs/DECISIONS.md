@@ -80,6 +80,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - **Arabic and right-to-left only for customers (2026-12-07):** Arabic and right-to-left layout are required on the customer side (storefront and customer account) only. The staff admin is English only, left to right. This narrows the earlier "full RTL" rule for the admin.
 - **Admin rebuild plan (2026-12-07):** approved with DA-01 to DA-07 as recommended ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)): keep each screen's data and form logic and rebuild the layout; the navigation map as proposed; Home sales figures for staff with `orders.view`, limited to their branches; keep dark mode; built-in list views only; no notification bell yet; bulk order actions only where the API already supports them.
 
+- **Matilda Flower first (2026-12-08):** complete Matilda Flower with all features before Matilda Cake and Cookies by Matilda. The engine stays brand-neutral. A Phase 8 plan was requested ([PHASE-8-PLAN](PHASE-8-PLAN.md)).
+- **Phase 8 plan (2026-12-08):** approved with D8-01 to D8-08 as recommended. The owner approved adding next-intl and the Jost and IBM Plex Sans Arabic font packages, and taking the logo from matildaflower.com.
+- **Storefront foundation (2026-12-08):** addresses are `/{country}/{language}`; the storefront server passes the visitor's hostname to the API with the shared proxy secret; pictures are served from the shop's own origin; colours and fonts are theme tokens per brand; search engines are blocked unless `STOREFRONT_INDEXABLE=true`.
+
 ## Proposed decisions awaiting review
 
 | ID | Proposal | Needs |

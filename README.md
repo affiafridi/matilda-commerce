@@ -54,7 +54,7 @@ pnpm docker:down
 
 | App | URL |
 |---|---|
-| Storefront | http://localhost:3000 |
+| Storefront (Matilda Flower) | http://flower.localhost:3000 |
 | Admin | http://localhost:3001 |
 | API | http://localhost:4000/api/v1 |
 | Swagger UI | http://localhost:4000/api/docs |

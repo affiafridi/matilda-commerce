@@ -2,6 +2,12 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-08 — Matilda Flower website: foundation and home page
+
+- Header, home page and footer match the approved mockup (branch bar, mega menus with photos and colours, delivery finder, feature banners, shop by flower, newsletter, footer columns).
+- The storefront status page is replaced by the shop at `/{country}/{language}`: Matilda Flower theme and logo, English and Arabic, header with menu panels, phone menu, footer and home page.
+- Category tree lines in the admin.
+
 ## 2026-12-08 — Same look across the other admin pages
 
 - Filter dropdowns and date fields are one compact control with the label inside; the audit log uses the date-range button.

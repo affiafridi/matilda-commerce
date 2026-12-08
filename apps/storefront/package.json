@@ -8,12 +8,15 @@
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/api.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/navigation.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/jost": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@matilda/api-client": "workspace:*",
     "@matilda/types": "workspace:*",
     "next": "16.4.6",
+    "next-intl": "^4.16.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

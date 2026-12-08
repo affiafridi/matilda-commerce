@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 
 ## 2026-12-07 — Admin design match and popups (awaiting owner review)
@@ -314,6 +314,19 @@ Nothing in Phase 2 has changed `schema.prisma` or created a migration yet.
 ## Admin refinement (2026-12-08)
 
 List filters, tabs, dates, settings and long forms across the admin now follow one pattern. Code checks and 45 browser tests pass; database integration tests have not been run on the 2026-12-07 list changes.
+
+## Phase 8 plan (2026-12-08)
+
+[PHASE-8-PLAN](PHASE-8-PLAN.md) approved. Steps 8.1 (foundation, header, menus, footer) and 8.2 (home page) are built and await the owner's review of the look, at http://flower.localhost:3000.
+
+- Verified: `pnpm check`; an accessibility and overflow audit of the home page at 1366, 768, 375 and 320 px in English and Arabic (one-off script, not part of the test suite). Storefront browser tests come with the buying flow (8.6). Database tests not run; no database or API change.
+- 2026-12-08: the owner approved the rebuilt home page, then asked for a new design first: no top bar (area and language move into the header), a banner slider, occasion row and product tabs with animation, inspired by fnp.ae without copying it. Mockup: `docs/design/storefront-mockups/home-v2.html`, approved by the owner on 2026-12-08; not built.
+- 2026-12-08: mockups in the same style for the category listing (`shop.html`), product (`product.html`), bag (`cart.html`), checkout (`checkout.html`) and thank-you (`thank-you.html`) pages, sharing `v2/shell.css`, `v2/shell.js` and real product data (`v2/products.js`). Little text by request. Awaiting the owner's review; not built.
+- 2026-12-08, after the owner's review: the header, home page and footer were rebuilt to match the approved mockup exactly (its stylesheet is ported into `globals.css`). The mockup's layout and wording live in `src/themes/matilda-flower.ts`, filled with real categories, collections, products, prices and counts. Published menus or a published homepage replace them.
+- Shown as in the mockup but not working yet: branch chooser (display only), delivery finder (goes to the search page, step 8.3/8.4), search, account and bag icons (their steps), newsletter (says sign-up is not open; nothing is stored). Branch names, "order by 3 pm" and the phone number are the mockup's text and must come from admin settings or be confirmed before launch. Instagram, Facebook and TikTok icons stay hidden until their addresses are given.
+- 2026-12-08: the owner reviewed and refined the version 2 page mockups (home, shop, product, cart, checkout, thank-you, account) and said the design is done. Decisions to carry into the build: "cart" wording; delivery picker lists cities only; card buttons are "+" or "N options"; add-ons open in their own window with quantities; product page has side zoom and a trust panel. Add-on items have no photos yet. Not built in the real storefront yet (only the header label changed to "Cart").
+- Category and product links show "not found" until 8.3 and 8.4.
+- Known gaps: category names have no Arabic text; an unknown country or language shows the plain default "not found" page.
 
 ## Next step
 
