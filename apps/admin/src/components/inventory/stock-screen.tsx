@@ -20,6 +20,7 @@ import {
   useProducts,
   useVariations,
 } from '@/lib/ops';
+import { formatDateTime } from '@/lib/forms';
 
 export interface StockRow {
   id: string;
@@ -443,7 +444,7 @@ function StockDrawer({
                   {m.reason && <span className="block text-xs text-muted">{m.reason}</span>}
                 </span>
                 <span className="shrink-0 text-xs text-muted">
-                  {new Date(m.createdAt).toLocaleString()} · {m.onHandAfter} on hand
+                  {formatDateTime(m.createdAt)} · {m.onHandAfter} on hand
                 </span>
               </li>
             ))}

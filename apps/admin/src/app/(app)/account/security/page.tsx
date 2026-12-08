@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Alert, Button, PageTitle, TextField } from '@/components/ui/primitives';
 import { errorMessage, useAuthSession, useResetAuth } from '@/lib/auth';
 import { http } from '@/lib/http';
+import { formatDateTime } from '@/lib/forms';
 
 const MIN = 12;
 const schema = z
@@ -93,7 +94,7 @@ export default function SecurityPage() {
           <dt className="text-muted">Two-factor</dt>
           <dd>{info?.mfaEnrolled ? 'On (authenticator app)' : 'Not set up'}</dd>
           <dt className="text-muted">Session ends</dt>
-          <dd>{info ? new Date(info.sessionExpiresAt).toLocaleString('en-GB') : ''}</dd>
+          <dd>{info ? formatDateTime(info.sessionExpiresAt) : ''}</dd>
         </dl>
       </section>
 

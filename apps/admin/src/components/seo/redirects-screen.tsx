@@ -19,6 +19,7 @@ import { useCan } from '@/lib/auth';
 import { words } from '@/lib/commerce';
 import { problemText } from '@/lib/content';
 import { NeedsBrand, useBrandApi } from '@/lib/ops';
+import { formatDate } from '@/lib/forms';
 
 interface Redirect {
   id: string;
@@ -157,7 +158,7 @@ export function RedirectsScreen() {
                   {
                     id: 'last',
                     header: 'Last asked',
-                    cell: (m) => new Date(m.lastSeenAt).toLocaleDateString(),
+                    cell: (m) => formatDate(m.lastSeenAt),
                   },
                   {
                     id: 'fix',

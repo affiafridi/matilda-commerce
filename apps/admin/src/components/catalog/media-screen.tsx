@@ -305,7 +305,7 @@ export function MediaScreen() {
                     aria-label={`Select ${a.filename}`}
                     checked={selected.has(a.id)}
                     onChange={() => setSelected((s) => toggled(s, a.id))}
-                    className="absolute start-2 top-2 size-4 accent-[var(--ink)]"
+                    className="absolute start-2 top-2 size-6 accent-[var(--ink)]"
                   />
                   <button
                     type="button"

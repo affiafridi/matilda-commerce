@@ -13,7 +13,8 @@ import {
   StatusTag,
   Toolbar,
 } from '@/components/ui/kit';
-import { Button, TextField } from '@/components/ui/primitives';
+import { DateRangeFilter } from '@/components/ui/filters';
+import { Button } from '@/components/ui/primitives';
 import { errorMessage } from '@/lib/auth';
 import { formatDateTime } from '@/lib/forms';
 import { http } from '@/lib/http';
@@ -82,17 +83,15 @@ export default function AuditLogPage() {
           <option value="SYSTEM">System</option>
           <option value="GUEST">Guest</option>
         </SelectField>
-        <div className="w-40">
-          <TextField
-            label="From"
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </div>
-        <div className="w-40">
-          <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
+        <DateRangeFilter
+          label="Date"
+          from={from}
+          to={to}
+          onChange={(a, b) => {
+            setFrom(a);
+            setTo(b);
+          }}
+        />
       </Toolbar>
       <DataTable
         caption="Audit log"

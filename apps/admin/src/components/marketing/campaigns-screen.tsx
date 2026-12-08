@@ -29,6 +29,7 @@ import { LANGUAGES, fromLocalInput, toLocalInput } from '@/lib/catalog';
 import { words } from '@/lib/commerce';
 import { problemText } from '@/lib/content';
 import { NeedsBrand, toInt, useBrandApi } from '@/lib/ops';
+import { formatDateTime } from '@/lib/forms';
 
 interface Campaign {
   id: string;
@@ -129,7 +130,7 @@ export function CampaignsScreen() {
               {
                 id: 'when',
                 header: 'Scheduled',
-                cell: (c) => (c.scheduledAt ? new Date(c.scheduledAt).toLocaleString() : ''),
+                cell: (c) => (c.scheduledAt ? formatDateTime(c.scheduledAt) : ''),
               },
               { id: 'status', header: 'Status', cell: (c) => <StatusTag value={c.status} /> },
             ]}

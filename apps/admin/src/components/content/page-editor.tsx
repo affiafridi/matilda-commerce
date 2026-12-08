@@ -27,6 +27,7 @@ import { NeedsBrand, nameOf, useBrandApi } from '@/lib/ops';
 import { OverrideDrawer } from '@/components/seo/override-drawer';
 import { SectionList, cleanSection, draftSections } from './section-editor';
 import { ChoiceField, MarketField, MediaField, useTargets } from './shared';
+import { formatDateTime } from '@/lib/forms';
 
 interface BlogCategory {
   id: string;
@@ -229,13 +230,12 @@ function Editor({ brandId, page }: { brandId: string; page: PageDetail }) {
       )}
       {page.status === 'SCHEDULED' && page.publishAt && (
         <Alert tone="info" className="mb-4">
-          Goes live on {new Date(page.publishAt).toLocaleString()}.
+          Goes live on {formatDateTime(page.publishAt)}.
         </Alert>
       )}
       {(page.status === 'PUBLISHED' || page.status === 'SCHEDULED') && page.unpublishAt && (
         <Alert tone="info" className="mb-4">
-          Goes offline on {new Date(page.unpublishAt).toLocaleString()}. Publishing changes keeps
-          this date.
+          Goes offline on {formatDateTime(page.unpublishAt)}. Publishing changes keeps this date.
           {canPublish && page.status === 'PUBLISHED' && (
             <Button
               className="ms-3"
@@ -251,59 +251,61 @@ function Editor({ brandId, page }: { brandId: string; page: PageDetail }) {
       )}
 
       <Section title="Title and address">
-        {LANGUAGES.map(({ code, name }) => {
-          const t = text[code];
-          const set = (patch: Partial<typeof t>) =>
-            edit(setText)({ ...text, [code]: { ...t, ...patch } });
-          const direction = code === 'ar' ? 'rtl' : 'ltr';
-          return (
-            <fieldset key={code} className="mb-5 last:mb-0">
-              <legend className="mb-1 text-xs font-semibold text-muted">{name}</legend>
-              <TextField
-                label={`Title (${name})`}
-                dir={direction}
-                disabled={!canEdit}
-                value={t.title}
-                onChange={(e) => set({ title: e.target.value })}
-                onBlur={() => {
-                  if (code === 'en' && !t.slug && page.kind !== 'HOMEPAGE' && t.title) {
-                    set({ slug: suggestSlug(t.title) });
-                  }
-                }}
-              />
-              {page.kind !== 'HOMEPAGE' && (
+        <div className="mb-4 grid items-start gap-x-4 gap-y-5 lg:grid-cols-2">
+          {LANGUAGES.map(({ code, name }) => {
+            const t = text[code];
+            const set = (patch: Partial<typeof t>) =>
+              edit(setText)({ ...text, [code]: { ...t, ...patch } });
+            const direction = code === 'ar' ? 'rtl' : 'ltr';
+            return (
+              <fieldset key={code} className="min-w-0">
+                <legend className="mb-1 text-xs font-semibold text-muted">{name}</legend>
                 <TextField
-                  label={`Address (${name})`}
-                  help="The last part of the web address. Changing a published address redirects the old one."
+                  label={`Title (${name})`}
+                  dir={direction}
                   disabled={!canEdit}
-                  value={t.slug}
-                  onChange={(e) => set({ slug: e.target.value })}
+                  value={t.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                  onBlur={() => {
+                    if (code === 'en' && !t.slug && page.kind !== 'HOMEPAGE' && t.title) {
+                      set({ slug: suggestSlug(t.title) });
+                    }
+                  }}
                 />
-              )}
-              <TextField
-                label={`Summary (${name}, optional)`}
-                dir={direction}
-                disabled={!canEdit}
-                value={t.excerpt}
-                onChange={(e) => set({ excerpt: e.target.value })}
-              />
-              <TextField
-                label={`Search title (${name}, optional)`}
-                dir={direction}
-                disabled={!canEdit}
-                value={t.seoTitle}
-                onChange={(e) => set({ seoTitle: e.target.value })}
-              />
-              <TextField
-                label={`Search description (${name}, optional)`}
-                dir={direction}
-                disabled={!canEdit}
-                value={t.seoDescription}
-                onChange={(e) => set({ seoDescription: e.target.value })}
-              />
-            </fieldset>
-          );
-        })}
+                {page.kind !== 'HOMEPAGE' && (
+                  <TextField
+                    label={`Address (${name})`}
+                    help="The last part of the web address. Changing a published address redirects the old one."
+                    disabled={!canEdit}
+                    value={t.slug}
+                    onChange={(e) => set({ slug: e.target.value })}
+                  />
+                )}
+                <TextField
+                  label={`Summary (${name}, optional)`}
+                  dir={direction}
+                  disabled={!canEdit}
+                  value={t.excerpt}
+                  onChange={(e) => set({ excerpt: e.target.value })}
+                />
+                <TextField
+                  label={`Search title (${name}, optional)`}
+                  dir={direction}
+                  disabled={!canEdit}
+                  value={t.seoTitle}
+                  onChange={(e) => set({ seoTitle: e.target.value })}
+                />
+                <TextField
+                  label={`Search description (${name}, optional)`}
+                  dir={direction}
+                  disabled={!canEdit}
+                  value={t.seoDescription}
+                  onChange={(e) => set({ seoDescription: e.target.value })}
+                />
+              </fieldset>
+            );
+          })}
+        </div>
         <MarketField value={marketId} disabled={!canEdit} onChange={edit(setMarketId)} />
       </Section>
 
@@ -599,7 +601,7 @@ function Revisions({
         empty="Not published yet."
         columns={[
           { id: 'n', header: 'Version', cell: (r) => r.revision },
-          { id: 'at', header: 'Published', cell: (r) => new Date(r.createdAt).toLocaleString() },
+          { id: 'at', header: 'Published', cell: (r) => formatDateTime(r.createdAt) },
           {
             id: 'live',
             header: 'State',

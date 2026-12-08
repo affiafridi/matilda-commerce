@@ -21,6 +21,7 @@ import {
   useVariations,
 } from '@/lib/ops';
 import { ItemName } from './stock-screen';
+import { formatDate } from '@/lib/forms';
 
 interface TransferLine {
   id: string;
@@ -155,7 +156,7 @@ export function TransfersScreen() {
               {
                 id: 'created',
                 header: 'Requested',
-                cell: (t) => new Date(t.createdAt).toLocaleDateString(),
+                cell: (t) => formatDate(t.createdAt),
               },
             ]}
           />

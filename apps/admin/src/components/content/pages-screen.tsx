@@ -27,9 +27,10 @@ import {
 } from '@/lib/content';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { MarketField } from './shared';
+import { formatDateTime } from '@/lib/forms';
 
 const PAGE_SIZE = 25;
-const date = (iso: string) => new Date(iso).toLocaleString();
+const date = (iso: string) => formatDateTime(iso);
 
 /** Pages, landing pages, the homepage and blog posts of the brand (Phase 7 step 7.11). */
 export function PagesScreen() {

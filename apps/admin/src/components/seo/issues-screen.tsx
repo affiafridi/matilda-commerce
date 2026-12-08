@@ -93,9 +93,7 @@ export function IssuesScreen() {
                 </option>
               ))}
             </SelectField>
-            <div className="[&>*]:!mt-0">
-              <MarketField value={marketId} onChange={filter(setMarketId)} />
-            </div>
+            <MarketField value={marketId} onChange={filter(setMarketId)} />
             <SelectField
               compact
               label="Problem"

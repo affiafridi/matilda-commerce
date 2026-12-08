@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TrackingIds } from '@matilda/validation';
 import { useState } from 'react';
 import { MarketField } from '@/components/content/shared';
-import { Checkbox, DataTable, PageHeader, Section, StatusTag } from '@/components/ui/kit';
+import { Checkbox, DataTable, PageHeader, Section, StatusTag, Toolbar } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { useCan } from '@/lib/auth';
 import { problemText } from '@/lib/content';
 import { NeedsBrand, useBrandApi } from '@/lib/ops';
+import { formatDateTime } from '@/lib/forms';
 
 interface Config {
   id: string;
@@ -39,8 +40,10 @@ export function TrackingScreen() {
         <NeedsBrand ready={ready} what="Tracking settings" />
       ) : (
         <>
-          <MarketField value={marketId} onChange={setMarketId} />
-          <div className="mt-4">
+          <Toolbar>
+            <MarketField value={marketId} onChange={setMarketId} />
+          </Toolbar>
+          <div>
             {list.isError && <Alert tone="danger">{problemText(list.error)}</Alert>}
             {list.data && (
               <Settings
@@ -115,7 +118,7 @@ function Settings({
     drop: boolean,
     setDrop: (v: boolean) => void,
   ) => (
-    <>
+    <div>
       <TextField
         label={label}
         type="password"
@@ -132,7 +135,7 @@ function Settings({
           onChange={(e) => setDrop(e.target.checked)}
         />
       )}
-    </>
+    </div>
   );
 
   return (
@@ -143,43 +146,45 @@ function Settings({
         </Alert>
       )}
       <Section title="Identifiers">
-        <TextField
-          label="Google Analytics measurement ID"
-          placeholder="G-XXXXXXX"
-          disabled={!canManage}
-          value={ga4}
-          onChange={(e) => setGa4(e.target.value)}
-        />
-        <TextField
-          label="Google Tag Manager ID"
-          placeholder="GTM-XXXXXXX"
-          disabled={!canManage}
-          value={gtm}
-          onChange={(e) => setGtm(e.target.value)}
-        />
-        <TextField
-          label="Meta Pixel ID"
-          inputMode="numeric"
-          disabled={!canManage}
-          value={pixel}
-          onChange={(e) => setPixel(e.target.value)}
-        />
-        {key(
-          'Analytics API secret',
-          gaSecret,
-          setGaSecret,
-          !!latest?.hasGaApiSecret,
-          dropGa,
-          setDropGa,
-        )}
-        {key(
-          'Meta access token',
-          metaToken,
-          setMetaToken,
-          !!latest?.hasMetaAccessToken,
-          dropMeta,
-          setDropMeta,
-        )}
+        <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
+          <TextField
+            label="Google Analytics measurement ID"
+            placeholder="G-XXXXXXX"
+            disabled={!canManage}
+            value={ga4}
+            onChange={(e) => setGa4(e.target.value)}
+          />
+          <TextField
+            label="Google Tag Manager ID"
+            placeholder="GTM-XXXXXXX"
+            disabled={!canManage}
+            value={gtm}
+            onChange={(e) => setGtm(e.target.value)}
+          />
+          <TextField
+            label="Meta Pixel ID"
+            inputMode="numeric"
+            disabled={!canManage}
+            value={pixel}
+            onChange={(e) => setPixel(e.target.value)}
+          />
+          {key(
+            'Analytics API secret',
+            gaSecret,
+            setGaSecret,
+            !!latest?.hasGaApiSecret,
+            dropGa,
+            setDropGa,
+          )}
+          {key(
+            'Meta access token',
+            metaToken,
+            setMetaToken,
+            !!latest?.hasMetaAccessToken,
+            dropMeta,
+            setDropMeta,
+          )}
+        </div>
         <Checkbox
           label="Use these settings"
           checked={enabled}
@@ -204,7 +209,7 @@ function Settings({
             header: 'Identifiers',
             cell: (v) => Object.values(v.ids).join(', ') || 'None',
           },
-          { id: 'at', header: 'Saved', cell: (v) => new Date(v.createdAt).toLocaleString() },
+          { id: 'at', header: 'Saved', cell: (v) => formatDateTime(v.createdAt) },
           {
             id: 'state',
             header: 'Status',

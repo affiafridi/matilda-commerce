@@ -60,7 +60,8 @@ test.describe('Catalog library', () => {
     await page.getByLabel('Picture files').setInputFiles({
       name: `pixel-${state.runId}.png`,
       mimeType: 'image/png',
-      buffer: PIXEL,
+      // Trailing bytes make each run a new file; the library refuses duplicates.
+      buffer: Buffer.concat([PIXEL, Buffer.from(state.runId)]),
     });
     await dialog.getByLabel(/^Alt text for/).fill('A test picture');
     await dialog.getByRole('button', { name: 'Upload' }).click();

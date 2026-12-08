@@ -57,9 +57,7 @@ export function SeoSettingsScreen() {
       ) : (
         <>
           <Toolbar>
-            <div className="[&>*]:!mt-0">
-              <MarketField value={marketId} onChange={setMarketId} />
-            </div>
+            <MarketField value={marketId} onChange={setMarketId} />
             <SelectField
               compact
               label="Language"
@@ -151,44 +149,48 @@ function SettingsForm({
         </Alert>
       )}
       <Section title="Title patterns">
-        {SEO_PAGE_TYPES.map((type) => (
+        <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
+          {SEO_PAGE_TYPES.map((type) => (
+            <TextField
+              key={type}
+              label={`${TYPE_LABEL[type]} title`}
+              placeholder={DEFAULT_TITLE_TEMPLATES[type]}
+              help={`May use ${TEMPLATE_VARIABLES[type].map((v) => `{${v}}`).join(' ')}`}
+              disabled={!canEdit}
+              value={templates[type] ?? ''}
+              onChange={(e) => setTemplates({ ...templates, [type]: e.target.value })}
+            />
+          ))}
           <TextField
-            key={type}
-            label={`${TYPE_LABEL[type]} title`}
-            placeholder={DEFAULT_TITLE_TEMPLATES[type]}
-            help={`May use ${TEMPLATE_VARIABLES[type].map((v) => `{${v}}`).join(' ')}`}
+            label="Description used when a page has none"
             disabled={!canEdit}
-            value={templates[type] ?? ''}
-            onChange={(e) => setTemplates({ ...templates, [type]: e.target.value })}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
           />
-        ))}
-        <TextField
-          label="Description used when a page has none"
-          disabled={!canEdit}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
+        </div>
       </Section>
       <Section title="About the business">
-        <TextField
-          label="Business name"
-          disabled={!canEdit}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField
-          label="Phone"
-          disabled={!canEdit}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-        <TextField
-          label="Email"
-          type="email"
-          disabled={!canEdit}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
+          <TextField
+            label="Business name"
+            disabled={!canEdit}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <TextField
+            label="Phone"
+            disabled={!canEdit}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <TextField
+            label="Email"
+            type="email"
+            disabled={!canEdit}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
         <label className="mt-4 block text-[13px] font-medium">
           Profile addresses (one per line, https only)
           <textarea

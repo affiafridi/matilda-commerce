@@ -10,6 +10,10 @@ Forms and editors open as centred modal popups (wider for tables), never as side
 
 A page has its title, its actions and its content. No introduction paragraph under the title and no description under panel headings; a warning stays only where a mistake is costly (for example crawler rules). Hints belong on the field, and only when the format is not obvious.
 
+## List filters and panels
+
+A filter is one compact control with its label inside it; several views of one list are tabs inside the list panel. A framed panel never holds a second frame.
+
 ## Branding rules [Approved]
 
 - Matilda Flower is the first storefront. Review the existing site, extract its authentic brand identity, logo, palette, typography, photography style, visual language, audience and product presentation; respect it while significantly improving design and UX. Do not copy the site.

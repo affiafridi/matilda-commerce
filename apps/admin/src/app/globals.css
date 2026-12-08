@@ -207,6 +207,41 @@ body {
   border-radius: 0 0 8px 8px;
 }
 
+/* In a filter row, a field is one compact control: its label sits inside the border. */
+:is(.list-toolbar, .list-filters) > div:has(> label:not(.sr-only)) {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+:is(.list-toolbar, .list-filters) > div:has(> label:not(.sr-only)):focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+:is(.list-toolbar, .list-filters) > div > label:not(.sr-only) {
+  margin: 0;
+  padding-inline-start: 10px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+:is(.list-toolbar, .list-filters) > div:has(> label:not(.sr-only)) :is(select, input) {
+  height: 28px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-inline-start: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+:is(.list-toolbar, .list-filters) select {
+  height: 30px;
+  font-size: 13px;
+}
+
 /* A panel never holds a second frame: facts and tables inside a section sit flat. */
 .section-panel dl,
 .section-panel .list-panel {
@@ -335,4 +370,17 @@ body {
     order: 1;
     margin-inline-start: auto;
   }
+}
+
+/* A form inside a section uses the section's frame, and its columns line up at the top. */
+.section-panel form.border {
+  border: 0;
+  padding: 0;
+}
+.section-panel form .grid {
+  row-gap: 1rem;
+  align-items: start;
+}
+.section-panel form .grid > * {
+  margin-top: 0;
 }

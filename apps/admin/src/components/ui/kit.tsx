@@ -154,7 +154,7 @@ export function ViewTabs({
 /** Row of search and filters inside a list panel. */
 export function FilterBar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+    <div className="list-filters flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
       {children}
     </div>
   );
@@ -679,7 +679,7 @@ export function SearchBox({
 }
 
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="list-toolbar mb-3 flex flex-wrap items-end gap-2">{children}</div>;
+  return <div className="list-toolbar mb-3 flex flex-wrap items-center gap-2">{children}</div>;
 }
 
 /* ------------------------------------------------------------------ drawer */

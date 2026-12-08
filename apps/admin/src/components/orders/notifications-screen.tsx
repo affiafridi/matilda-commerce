@@ -7,10 +7,10 @@ import {
   DataTable,
   Drawer,
   PageHeader,
-  Section,
   SelectField,
   StatusTag,
-  Toolbar,
+  FilterBar,
+  ViewTabs,
 } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
@@ -102,6 +102,18 @@ export function NotificationsScreen() {
     return live ?? null;
   };
 
+  const [tab, setTab] = useState('wording');
+  const tabs = (
+    <ViewTabs
+      label="Messages views"
+      views={[
+        { id: 'wording', label: 'Wording' },
+        { id: 'sent', label: 'Sent' },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  );
   const rows = EVENTS.flatMap((event) => CHANNELS.map((channel) => ({ event, channel })));
 
   return (
@@ -111,22 +123,27 @@ export function NotificationsScreen() {
         <NeedsBrand ready={ready} what="Messages" />
       ) : (
         <>
-          <Section title="Wording">
-            <Toolbar>
-              <SelectField
-                compact
-                label="Language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                {LANGUAGES.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </SelectField>
-            </Toolbar>
+          {tab === 'wording' ? (
             <DataTable
+              toolbar={
+                <>
+                  {tabs}
+                  <FilterBar>
+                    <SelectField
+                      compact
+                      label="Language"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                    >
+                      {LANGUAGES.map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </FilterBar>
+                </>
+              }
               caption="Message wording"
               rows={rows}
               rowKey={(r) => `${r.event}-${r.channel}`}
@@ -159,25 +176,28 @@ export function NotificationsScreen() {
                 },
               ]}
             />
-          </Section>
-
-          <Section title="What was sent">
-            <Toolbar>
-              <SelectField
-                compact
-                label="Status"
-                value={logStatus}
-                onChange={(e) => setLogStatus(e.target.value)}
-              >
-                <option value="">All</option>
-                {['PENDING', 'SENT', 'FAILED', 'DEAD'].map((s) => (
-                  <option key={s} value={s}>
-                    {words(s)}
-                  </option>
-                ))}
-              </SelectField>
-            </Toolbar>
+          ) : (
             <DataTable
+              toolbar={
+                <>
+                  {tabs}
+                  <FilterBar>
+                    <SelectField
+                      compact
+                      label="Status"
+                      value={logStatus}
+                      onChange={(e) => setLogStatus(e.target.value)}
+                    >
+                      <option value="">All</option>
+                      {['PENDING', 'SENT', 'FAILED', 'DEAD'].map((s) => (
+                        <option key={s} value={s}>
+                          {words(s)}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </FilterBar>
+                </>
+              }
               caption="Messages sent"
               rows={log.data?.items}
               rowKey={(r) => r.id}
@@ -218,7 +238,7 @@ export function NotificationsScreen() {
                 },
               ]}
             />
-          </Section>
+          )}
 
           {editing && (
             <TemplateDrawer

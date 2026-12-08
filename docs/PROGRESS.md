@@ -311,6 +311,10 @@ Nothing in Phase 2 has changed `schema.prisma` or created a migration yet.
 | 2 Multi-Store and Access Foundation | **In progress** (complete, approved by the owner) |
 | 3–12 | Pending (not authorized) |
 
+## Admin refinement (2026-12-08)
+
+List filters, tabs, dates, settings and long forms across the admin now follow one pattern. Code checks and 45 browser tests pass; database integration tests have not been run on the 2026-12-07 list changes. Not committed.
+
 ## Next step
 
 Owner reviews step 2.11 and Phase 2 as a whole, signs off D2-08 (default role permissions) and provides the business information listed in PHASE-2-PLAN section 14. Phase 3 does not start without explicit approval.

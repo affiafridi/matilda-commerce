@@ -20,6 +20,7 @@ import { useCan } from '@/lib/auth';
 import { LANGUAGES } from '@/lib/catalog';
 import { problemText } from '@/lib/content';
 import { NeedsBrand, useBrandApi, useBrandPlaces, useMarketChoice } from '@/lib/ops';
+import { formatDateTime } from '@/lib/forms';
 
 const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code;
 
@@ -197,7 +198,7 @@ function Runs({ feed, title, onClose }: { feed: Feed; title: string; onClose: ()
           <li key={r.id} className="border-b border-line pb-3">
             <p className="flex items-center gap-2">
               <StatusTag value={r.status} />
-              {new Date(r.startedAt).toLocaleString()}
+              {formatDateTime(r.startedAt)}
             </p>
             <p className="mt-1">
               {r.itemCount} listed, {r.skippedCount} left out

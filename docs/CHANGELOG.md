@@ -2,6 +2,12 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-08 — Same look across the other admin pages
+
+- Filter dropdowns and date fields are one compact control with the label inside; the audit log uses the date-range button.
+- Messages and reservations are tabbed lists. Settings cards show names only. One date style everywhere.
+- Search settings, tracking and the page editor use two columns; no framed form inside a framed panel.
+
 ## 2026-12-07 — Catalog pages, media library and less page text
 
 - Categories open and close as a tree; collections show their products; attributes show and add values. Product counts, select boxes and bulk actions on these lists.

@@ -27,7 +27,8 @@ import { FIELD_CONTROL, cx } from '@/components/ui/primitives';
 import { heldPermissions, useAdminContext } from '@/lib/auth';
 import { visibleNav } from '@/lib/nav';
 
-const ABOUT: Record<string, string> = {
+/** Extra words the settings search matches on. */
+const KEYWORDS: Record<string, string> = {
   brands: 'Names, web addresses and which brand is active',
   markets: 'Countries, currencies, languages and tax',
   branches: 'Locations that prepare and deliver orders',
@@ -67,13 +68,6 @@ const ICON: Record<string, typeof Store> = {
   security: UserCog,
 };
 
-const PURPOSE: Record<string, string> = {
-  store: 'Who you are and how you get paid',
-  delivery: 'Where and when you deliver',
-  team: 'Who can sign in and what they can do',
-  other: 'What customers receive and what is measured',
-};
-
 /** One place for everything that is set up once: store, delivery, team and the rest. */
 export default function SettingsPage() {
   const context = useAdminContext(true);
@@ -97,7 +91,7 @@ export default function SettingsPage() {
   const shown = groups
     .map((g) => ({
       ...g,
-      items: g.items.filter((i) => `${i.label} ${ABOUT[i.id]}`.toLowerCase().includes(wanted)),
+      items: g.items.filter((i) => `${i.label} ${KEYWORDS[i.id]}`.toLowerCase().includes(wanted)),
     }))
     .filter((g) => g.items.length > 0);
   return (
@@ -124,15 +118,12 @@ export default function SettingsPage() {
         <section
           key={group.id}
           aria-labelledby={`settings-${group.id}`}
-          className="grid gap-x-6 gap-y-3 border-t border-line py-5 md:grid-cols-[200px_minmax(0,1fr)]"
+          className="grid gap-x-6 gap-y-3 border-t border-line py-5 md:grid-cols-[180px_minmax(0,1fr)]"
         >
-          <div>
-            <h2 id={`settings-${group.id}`} className="text-sm font-semibold">
-              {group.label}
-            </h2>
-            <p className="mt-0.5 text-[13px] text-muted">{PURPOSE[group.id]}</p>
-          </div>
-          <ul className="grid gap-2.5 sm:grid-cols-2">
+          <h2 id={`settings-${group.id}`} className="pt-3 text-sm font-semibold">
+            {group.label}
+          </h2>
+          <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {group.items.map((item) => {
               const Icon = ICON[item.id] ?? Store;
               return (
@@ -140,7 +131,6 @@ export default function SettingsPage() {
                   <Link
                     href={item.href}
                     aria-labelledby={`set-${item.id}`}
-                    aria-describedby={`set-${item.id}-about`}
                     className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-3 text-[13px] hover:border-line-strong hover:shadow-pop"
                   >
                     <span
@@ -149,13 +139,8 @@ export default function SettingsPage() {
                     >
                       <Icon size={17} />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span id={`set-${item.id}`} className="block font-semibold">
-                        {item.label}
-                      </span>
-                      <span id={`set-${item.id}-about`} className="block text-muted">
-                        {ABOUT[item.id]}
-                      </span>
+                    <span id={`set-${item.id}`} className="min-w-0 flex-1 font-semibold">
+                      {item.label}
                     </span>
                     <ChevronRight size={15} aria-hidden className="shrink-0 text-muted" />
                   </Link>

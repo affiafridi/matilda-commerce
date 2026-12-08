@@ -92,9 +92,7 @@ export function MenusScreen() {
                 </option>
               ))}
             </SelectField>
-            <div className="[&>*]:!mt-0">
-              <MarketField value={marketId} onChange={setMarketId} />
-            </div>
+            <MarketField value={marketId} onChange={setMarketId} />
           </Toolbar>
           {menu.isError && <Alert tone="danger">{problemText(menu.error)}</Alert>}
           {menu.data && (

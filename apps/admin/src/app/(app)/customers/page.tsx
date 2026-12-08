@@ -40,10 +40,6 @@ export default function CustomersPage() {
   return (
     <>
       <PageHeader title="Customers" />
-      <p className="-mt-3 mb-4 text-[13px] text-muted">
-        Customers belong to one brand; accounts are never shared between brands. Choose a brand in
-        the bar at the top, then open a customer to see their orders and add notes.
-      </p>
       <Toolbar>
         <SearchBox
           label="Search customers"
