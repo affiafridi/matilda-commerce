@@ -313,7 +313,7 @@ Nothing in Phase 2 has changed `schema.prisma` or created a migration yet.
 
 ## Admin refinement (2026-12-08)
 
-List filters, tabs, dates, settings and long forms across the admin now follow one pattern. Code checks and 45 browser tests pass; database integration tests have not been run on the 2026-12-07 list changes. Not committed.
+List filters, tabs, dates, settings and long forms across the admin now follow one pattern. Code checks and 45 browser tests pass; database integration tests have not been run on the 2026-12-07 list changes.
 
 ## Next step
 
