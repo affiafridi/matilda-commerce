@@ -101,11 +101,7 @@ export class MediaService {
           select: { id: true },
         });
         if (duplicate) {
-          throw new ApiException(
-            409,
-            'DUPLICATE_MEDIA',
-            `This picture is already in the library (${duplicate.id})`,
-          );
+          throw new ApiException(409, 'DUPLICATE_MEDIA', 'This picture is already in the library');
         }
         await this.storage.put(originalKey, image.original);
         written.push(originalKey);
