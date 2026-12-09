@@ -304,3 +304,46 @@
   border: 0;
   cursor: pointer;
 }
+
+/* Offer of an account to a guest */
+.acct-offer {
+  margin: 28px 0 8px;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid #ece6de;
+  text-align: start;
+}
+.acct-offer h2 {
+  font-size: 1.15rem;
+  font-weight: 300;
+  margin-bottom: 8px;
+}
+.acct-offer p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.acct-offer .mail {
+  color: var(--ink);
+  margin: 8px 0 12px;
+}
+.acct-offer .field {
+  display: block;
+  margin: 12px 0;
+}
+.acct-offer .field span,
+.acct-offer small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.acct-offer input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line, #d9d2c8);
+  background: transparent;
+  padding: 8px 0;
+  font: inherit;
+}
+.acct-offer .btn {
+  width: auto;
+}

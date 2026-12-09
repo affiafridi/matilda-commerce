@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ThankYou } from '@/components/thank-you';
+import { getCustomer } from '@/lib/customer';
 import { getStore } from '@/lib/server';
 import { checkoutWords } from '@/lib/words';
 import '@/styles/thanks.css';
@@ -19,6 +20,8 @@ export default async function Page({ params }: Props) {
       base={store.base}
       home={store.home}
       tracking={store.market.orderTrackingEnabled}
+      signedIn={!!(await getCustomer())}
+      market={store.market.code}
       words={words}
     />
   );

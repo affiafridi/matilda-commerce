@@ -6,6 +6,8 @@ export interface PlacedOrder {
   when: string;
   message: string;
   total: string;
+  /** What the shopper typed as their own details, to offer them an account. */
+  contact: { name: string; email: string; phone: string };
   lines: Array<{
     id: string;
     name: string;

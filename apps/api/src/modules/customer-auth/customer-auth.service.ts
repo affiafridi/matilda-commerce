@@ -201,10 +201,26 @@ export class CustomerAuthService {
     const brandId = tenant.brand.id;
     await this.sessions.inBrand(brandId, async (tx) => {
       const customerId = await this.consumeToken(tx, brandId, token, 'VERIFY_EMAIL');
-      await tx.customer.updateMany({
+      const verified = await tx.customer.updateMany({
         where: { id: customerId, emailVerifiedAt: null },
         data: { emailVerifiedAt: new Date() },
       });
+      // Proof of the mailbox: orders placed as a guest with this email now belong to the account.
+      if (verified.count > 0) {
+        const customer = await tx.customer.findUniqueOrThrow({
+          where: { id: customerId },
+          select: { email: true },
+        });
+        await tx.customerOrder.updateMany({
+          where: {
+            brandId,
+            customerId: null,
+            status: { not: 'DRAFT' },
+            contactEmail: { equals: customer.email, mode: 'insensitive' },
+          },
+          data: { customerId },
+        });
+      }
       await this.audit.record(tx, {
         action: 'customer.email.verify',
         targetType: 'customer',

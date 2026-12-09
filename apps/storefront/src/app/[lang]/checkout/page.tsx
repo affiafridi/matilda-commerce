@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Checkout } from '@/components/checkout';
 import { BackArrow } from '@/components/icons';
+import { customerApi, getCustomer } from '@/lib/customer';
 import { api, getStore } from '@/lib/server';
+import type { SavedAddress } from '@/components/address-book';
 import { checkoutWords } from '@/lib/words';
 import '@/styles/checkout.css';
 
@@ -16,6 +18,10 @@ export default async function Page({ params }: Props) {
   const store = await getStore(lang);
   const words = checkoutWords(store);
   if (!words) notFound();
+  const customer = await getCustomer();
+  const saved = customer
+    ? await customerApi<{ items: SavedAddress[] }>('/customer/addresses')
+    : null;
   const areas = await api<{
     items: Array<{ id: string; code: string; name: string; deliverable: boolean }>;
   }>('/delivery/areas', store.query);
@@ -41,6 +47,16 @@ export default async function Page({ params }: Props) {
         timeZone={store.market.timezone}
         base={store.base}
         cities={(areas?.items ?? []).filter((a) => a.deliverable)}
+        account={
+          customer
+            ? {
+                name: customer.fullName,
+                email: customer.email,
+                phone: customer.phone ?? '',
+                addresses: saved?.items ?? [],
+              }
+            : null
+        }
         words={words}
       />
     </>

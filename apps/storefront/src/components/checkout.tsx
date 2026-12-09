@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { callCart, onCart, theCart } from '@/lib/cart';
+import { csrfToken } from '@/lib/csrf';
 import { money } from '@/lib/money';
 import type { CheckoutWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
@@ -71,17 +72,52 @@ export function Checkout({
   timeZone,
   base,
   cities,
+  account,
   words,
 }: {
   shop: { market: string; language: string };
   timeZone: string;
   base: string;
   cities: Array<{ id: string; code: string; name: string }>;
+  /** The signed-in customer and their saved addresses; null for a guest. */
+  account: {
+    name: string;
+    email: string;
+    phone: string;
+    addresses: Array<{
+      id: string;
+      label: string | null;
+      recipientName: string;
+      phone: string;
+      line1: string;
+      areaId: string;
+      city: string | null;
+      notes: string | null;
+      isDefault: boolean;
+    }>;
+  } | null;
   words: CheckoutWords;
 }) {
   const router = useRouter();
   const cart = useSyncExternalStore(onCart, theCart, () => null);
-  const [values, setValues] = useState({ ...EMPTY, city: cities[0]?.id ?? '' });
+  const local = (phone: string) => phone.replace(/^\+971\s*/, '');
+  const fromAddress = (a: NonNullable<typeof account>['addresses'][number]) => ({
+    rname: a.recipientName,
+    rphone: local(a.phone),
+    city: a.areaId,
+    area: a.city || cities.find((c) => c.id === a.areaId)?.name || '',
+    addr: a.line1,
+    note: a.notes ?? '',
+  });
+  const first = account?.addresses.find((x) => x.isDefault) ?? account?.addresses[0];
+  const [pick, setPick] = useState(first?.id ?? 'new');
+  const [keep, setKeep] = useState(true);
+  const [values, setValues] = useState({
+    ...EMPTY,
+    city: cities[0]?.id ?? '',
+    ...(first ? fromAddress(first) : {}),
+    ...(account ? { name: account.name, email: account.email, phone: local(account.phone) } : {}),
+  });
   const [anonymous, setAnonymous] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [step, setStep] = useState(0);
@@ -100,10 +136,11 @@ export function Checkout({
 
   // Start from the city chosen in the shop's header.
   useEffect(() => {
+    if (first) return;
     const saved = localStorage.getItem('mf-city');
     const city = cities.find((c) => c.code === saved)?.id;
     if (city) queueMicrotask(() => setValues((v) => ({ ...v, city })));
-  }, [cities]);
+  }, [cities, first]);
 
   useEffect(() => {
     void callCart({ market, language }, 'GET').then((result) => {
@@ -117,11 +154,22 @@ export function Checkout({
     });
   }, [market, language, base, router]);
 
+  const signOut = async () => {
+    await fetch(`/api/v1/customer/auth/logout?${new URLSearchParams({ market })}`, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken() },
+    }).catch(() => undefined);
+    window.location.reload();
+  };
+
   const post = async <T,>(path: string, body: object) => {
     const query = new URLSearchParams({ market });
     const res = await fetch(`/api/v1/checkout/${path}?${query}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(csrfToken() && { 'X-CSRF-Token': csrfToken() }),
+      },
       body: JSON.stringify(body),
     });
     const data = (await res.json()) as T & { code?: string };
@@ -245,6 +293,7 @@ export function Checkout({
           : '',
       message: details().giftMessage,
       total: price(done.totalMinor),
+      contact: { name: values.name, email: values.email, phone: values.phone },
       lines: (theCart()?.lines ?? []).map((line) => ({
         id: line.id,
         name: line.name,
@@ -278,6 +327,22 @@ export function Checkout({
         order.current = { ...placed.order, totalMinor: held.totalMinor };
       }
       await post(`orders/${order.current.id}/payment/cod`, {});
+      // A new address is kept for next time; the order is already placed, so a failure here is quiet.
+      if (account && pick === 'new' && keep) {
+        await fetch(`/api/v1/customer/addresses?${new URLSearchParams({ market })}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+          body: JSON.stringify({
+            recipientName: values.rname,
+            phone: `+971 ${values.rphone}`,
+            areaId: values.city,
+            line1: values.addr,
+            city: values.area || null,
+            notes: values.note || null,
+            isDefault: account.addresses.length === 0,
+          }),
+        }).catch(() => undefined);
+      }
       rememberOrder(receipt(order.current));
       router.replace(`${base}/orders/thank-you`);
       void callCart(shop, 'GET');
@@ -396,25 +461,99 @@ export function Checkout({
           0,
           words.recipient,
           <>
-            <div className="two">
-              {input('rname', words.name, { autoComplete: 'off', maxLength: 120 })}
-              {phone('rphone')}
-            </div>
-            <div className="two">
-              <label className="field">
-                <span>{words.city}</span>
-                <select value={values.city} onChange={(e) => set('city', e.target.value)}>
-                  {cities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {input('area', words.area, { maxLength: 100 })}
-            </div>
-            {input('addr', words.address, { maxLength: 200 })}
-            {input('note', words.note, { maxLength: 300 })}
+            {account && account.addresses.length > 0 && (
+              <fieldset className="saved">
+                <legend className="vh">{words.deliverTo2}</legend>
+                {account.addresses.map((a) => (
+                  <label key={a.id}>
+                    <input
+                      type="radio"
+                      name="pick"
+                      checked={pick === a.id}
+                      onChange={() => {
+                        setPick(a.id);
+                        setValues((v) => ({ ...v, ...fromAddress(a) }));
+                        setErrors({});
+                        setTotals(null);
+                        setDays(null);
+                        setDone(0);
+                      }}
+                    />
+                    <span>
+                      <b>{a.label || a.recipientName}</b>
+                      {a.isDefault && <em>{words.defaultTag}</em>}
+                      <p>
+                        {a.recipientName} · <span dir="ltr">{a.phone}</span>
+                      </p>
+                      <small>
+                        {[a.line1, cities.find((c) => c.id === a.areaId)?.name]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+                <label>
+                  <input
+                    type="radio"
+                    name="pick"
+                    checked={pick === 'new'}
+                    onChange={() => {
+                      setPick('new');
+                      setValues((v) => ({
+                        ...v,
+                        rname: '',
+                        rphone: '',
+                        area: '',
+                        addr: '',
+                        note: '',
+                      }));
+                      setTotals(null);
+                      setDays(null);
+                      setDone(0);
+                    }}
+                  />
+                  <span>
+                    <b>{words.newAddress}</b>
+                  </span>
+                </label>
+              </fieldset>
+            )}
+            {pick !== 'new' && account ? (
+              input('note', words.note, { maxLength: 300 })
+            ) : (
+              <>
+                <div className="two">
+                  {input('rname', words.name, { autoComplete: 'off', maxLength: 120 })}
+                  {phone('rphone')}
+                </div>
+                <div className="two">
+                  <label className="field">
+                    <span>{words.city}</span>
+                    <select value={values.city} onChange={(e) => set('city', e.target.value)}>
+                      {cities.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {input('area', words.area, { maxLength: 100 })}
+                </div>
+                {input('addr', words.address, { maxLength: 200 })}
+                {input('note', words.note, { maxLength: 300 })}
+                {account && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={keep}
+                      onChange={(e) => setKeep(e.target.checked)}
+                    />
+                    <span>{words.keepAddress}</span>
+                  </label>
+                )}
+              </>
+            )}
           </>,
         )}
         {section(
@@ -463,9 +602,23 @@ export function Checkout({
           3,
           words.you,
           <>
+            {account && (
+              <p className="signed">
+                <span>
+                  {words.signedAs} <b>{account.name}</b>
+                </span>
+                <button type="button" className="u" onClick={() => void signOut()}>
+                  {words.notYou}
+                </button>
+              </p>
+            )}
             {input('name', words.yourName, { autoComplete: 'name', maxLength: 120 })}
             <div className="two">
-              {input('email', words.email, { type: 'email', autoComplete: 'email' })}
+              {input('email', words.email, {
+                type: 'email',
+                autoComplete: 'email',
+                readOnly: !!account,
+              })}
               {phone('phone')}
             </div>
           </>,

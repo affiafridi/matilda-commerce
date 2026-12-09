@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout · Matilda Flower (design mockup v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/shell.css">
+<link rel="stylesheet" href="v2/quick.css">
+<style>
+body{background:#fff}
+.co{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:clamp(28px,4vw,72px);padding:clamp(22px,3vw,40px) var(--pad) 0;align-items:start;max-width:1280px;margin:0 auto}
+.step{border-bottom:1px solid var(--line)}
+.step:first-child{border-top:1px solid var(--line)}
+.sh{display:flex;align-items:center;gap:14px;padding:20px 0;width:100%;text-align:start}
+.sh i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;box-shadow:inset 0 0 0 1px var(--field);color:var(--muted);flex:none;transition:background .3s,color .3s,box-shadow .3s}
+.shh{font:inherit;letter-spacing:0}
+.sh .st{font-size:1.2rem;font-weight:300;flex:1}
+.sh .sum1{color:var(--muted);font-size:14px;flex:2;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh .ed{font-size:14px}
+.step.cur .sh i{background:var(--ink);color:#fff;box-shadow:none}
+.step.done .sh i{background:var(--green);color:#fff;box-shadow:none}
+.step.done .sh i::before{content:"✓"}
+.step.done .sh i span{display:none}
+.step:not(.cur):not(.done) .sh{color:var(--muted)}
+.sb{padding:0 0 28px 42px;display:grid;gap:14px;animation:drop .3s var(--ease)}
+[dir=rtl] .sb{padding:0 42px 28px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.phone{display:grid;grid-template-columns:86px 1fr}
+.phone input:first-child{border-inline-end:0;text-align:center;color:var(--muted)}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:64px;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.days::-webkit-scrollbar{display:none}
+.day{display:grid;justify-items:center;padding:8px 0;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;color:var(--muted)}
+.day b{font-size:19px;font-weight:400;color:var(--ink);line-height:1.3}
+.day[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink);background:var(--cream);color:var(--ink)}
+.day:disabled{opacity:.35;cursor:default}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.slots .opt{padding:10px 6px}
+.slots .opt:disabled{opacity:.35;text-decoration:line-through;cursor:default}
+.who{display:flex;gap:18px;font-size:14px;color:var(--muted)}
+.who a{color:var(--ink)}
+.pays{display:grid;gap:8px}
+.pay1{display:flex;gap:14px;align-items:center;padding:16px;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:box-shadow .2s,background .2s}
+.pay1:has(input:checked){box-shadow:inset 0 0 0 1.5px var(--ink);background:var(--cream)}
+.pay1 input{width:18px;height:18px;accent-color:var(--green)}
+.pay1 span{flex:1}
+.pay1 small{display:block;color:var(--muted);font-size:13px}
+.pay1 .marks{display:flex;gap:4px;flex:none}.marks b{font-weight:500;font-size:11px;border:1px solid var(--line);padding:2px 6px;background:#fff}
+.place{height:56px;font-size:16px}
+.place span{font-variant-numeric:tabular-nums;opacity:.85}
+.terms{font-size:13px;color:var(--muted)}
+.terms a{text-decoration:underline;text-underline-offset:3px}
+
+.osum{position:sticky;top:110px;background:var(--cream);padding:24px}
+.ohead{display:none}
+.oline{display:grid;grid-template-columns:64px 1fr auto;gap:14px;padding:10px 0;align-items:start}
+.oline figure{aspect-ratio:4/5;overflow:hidden;position:relative}
+.oline figure b{position:absolute;top:4px;inset-inline-end:4px;background:var(--ink);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;text-align:center;line-height:18px;font-weight:400}
+.oline small{display:block;color:var(--muted);font-size:13px}
+.oline>span{font-variant-numeric:tabular-nums}
+.osum .rows{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.osum .row{padding:5px 0;font-variant-numeric:tabular-nums}
+.osum .row span:first-child{color:var(--muted)}
+.osum .tot{font-size:1.2rem;border-top:1px solid var(--line);margin-top:8px;padding-top:14px}
+.osum .tot span:first-child{color:var(--ink)}
+.busy{position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:80;display:grid;place-items:center;animation:fade .2s}
+.spin{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--green);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+@media (max-width:980px){
+  .co{grid-template-columns:minmax(0,1fr);padding:0 16px;gap:0}
+  .osum{position:static;order:-1;margin:0 -16px 16px;padding:0 16px;background:var(--cream)}
+  .ohead{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 0;font-size:15px}
+  .ohead span{display:flex;gap:8px;align-items:center;color:var(--green)}
+  .ohead svg{transition:transform .3s}
+  .osum[data-open=false] .obody{display:none}
+  .osum[data-open=true] .ohead svg{transform:rotate(180deg)}
+  .obody{padding-bottom:16px}
+  .sb{padding-inline-start:0!important;padding-inline-end:0!important}
+  .two{grid-template-columns:1fr}
+  .sh .sum1{display:none}
+}
+
+/* payment logos: real artwork on small white tiles */
+.pay,.paysum{display:flex;gap:6px;flex-wrap:wrap}
+.pay span,.paysum span,.pay1 .marks b{display:grid;place-items:center;width:52px;height:32px;padding:5px 6px;background:#fff;border:1px solid var(--line);border-radius:3px}
+.pay span img,.paysum span img,.pay1 .marks b img{width:40px;height:22px;object-fit:contain}
+.ccby{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.ccby img{width:auto;height:18px}
+/* tighter spacing */
+@media (min-width:981px){
+.co{padding-top:14px}
+.sh{padding:11px 0}
+.sb{padding-bottom:16px;gap:10px}
+.two{gap:10px}
+.sb .field input,.sb .field select{height:44px}
+.sb .btn{height:48px}
+.osum{padding:18px 20px}
+.oline{padding:6px 0}
+.osum .rows{margin-top:8px;padding-top:8px}
+.osum .row{padding:3px 0}
+.osum .tot{margin-top:6px;padding-top:10px}
+}
+</style>
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
+<style>
+.saved{display:grid;gap:8px;margin:0 0 18px}
+.saved label{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #ECE6DE;padding:12px 16px;cursor:pointer}
+.saved label:has(input:checked){border-color:var(--green,#154d3f);box-shadow:inset 0 0 0 1px var(--green,#154d3f)}
+.saved input{margin-top:4px;accent-color:#154d3f}
+.saved b{font-weight:500;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#6b665f;margin-inline-end:8px}
+.saved em{font-style:normal;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#154d3f}
+.saved p{margin:2px 0 0;font-size:15px}
+.saved small{display:block;color:#6b665f;font-size:13px;margin-top:2px}
+.signed{background:#fff;border:1px solid #ECE6DE;padding:12px 16px;margin-bottom:16px;font-size:15px;display:flex;justify-content:space-between;gap:12px}
+.signed span{color:#6b665f}
+.fields-new[hidden]{display:none}
+</style></head>
+<body data-page="checkout" data-shell="slim">
+<main id="main">
+  <h1 class="vh" data-t="checkout">Checkout</h1>
+  <div class="co">
+    <form id="steps" novalidate>
+      <section class="step cur" data-step="0">
+        <h2 class="shh"><button type="button" class="sh"><i><span>1</span></i><span class="st" data-t="recipient">Recipient</span><span class="sum1"></span><span class="ed u" hidden data-t="edit">Edit</span></button></h2>
+        <div class="sb">
+          <fieldset class="saved" style="border:0;padding:0"><legend class="vh">Deliver to</legend>
+            <label><input type="radio" name="pick" checked><span><b>Home</b><em>Default</em><p>Sara Ahmed · +971 50 123 4567</p><small>Marina Gate 2, Apt 1204 · Dubai</small></span></label>
+            <label><input type="radio" name="pick"><span><b>Mum</b><p>Mona Khan · +971 55 765 4321</p><small>Villa 14, Street 8 · Dubai</small></span></label>
+            <label><input type="radio" name="pick" id="newaddr"><span><b>A new address</b></span></label>
+          </fieldset>
+          <div class="fields-new" id="fn" hidden>
+          <div class="two"><label class="field"><span data-t="name">Name</span><input name="rname" autocomplete="off" required></label>
+          <div class="field"><span id="rphl" data-t="phone">Mobile</span><div class="phone"><input value="+971" aria-label="Country code" readonly tabindex="-1"><input name="rphone" inputmode="tel" aria-labelledby="rphl" required></div></div></div>
+          <div class="two"><label class="field"><span data-t="emirate">City</span><select name="em"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option></select></label>
+          <label class="field"><span data-t="area">Area</span><input name="area" required></label></div>
+          <label class="field"><span data-t="address">Building, villa or street</span><input name="addr" required></label>
+          <label class="field"><span data-t="notes">Note for the driver</span><input name="note" placeholder=""></label>
+          <label class="check"><input type="checkbox" name="keep" checked><span>Save this address for next time</span></label>
+          </div>
+          <label class="field" id="dn"><span data-t="notes">Note for the driver</span><input name="note0" placeholder=""></label>
+          <button type="button" class="btn" data-next data-t="continue">Continue</button>
+        </div>
+      </section>
+      <section class="step" data-step="1">
+        <h2 class="shh"><button type="button" class="sh"><i><span>2</span></i><span class="st" data-t="when">Delivery time</span><span class="sum1"></span><span class="ed u" hidden data-t="edit">Edit</span></button></h2>
+        <div class="sb" hidden>
+          <div id="dpick"></div>
+          <button type="button" class="btn" data-next data-t="continue">Continue</button>
+        </div>
+      </section>
+      <section class="step" data-step="2">
+        <h2 class="shh"><button type="button" class="sh"><i><span>3</span></i><span class="st" data-t="card">Card message</span><span class="sum1"></span><span class="ed u" hidden data-t="edit">Edit</span></button></h2>
+        <div class="sb" hidden>
+          <label class="field"><span data-t="message">Message</span><textarea name="msg" maxlength="200"></textarea></label>
+          <label class="field"><span data-t="from">From</span><input name="from"></label>
+          <label class="switch"><input type="checkbox" name="anon"><i></i><span data-t="anon">Keep my name off the card</span></label>
+          <button type="button" class="btn" data-next data-t="continue">Continue</button>
+        </div>
+      </section>
+      <section class="step" data-step="3">
+        <h2 class="shh"><button type="button" class="sh"><i><span>4</span></i><span class="st" data-t="you">Your details</span><span class="sum1"></span><span class="ed u" hidden data-t="edit">Edit</span></button></h2>
+        <div class="sb" hidden>
+          <p class="signed"><span>Signed in as <b style="font-weight:500;color:#1f1e1c">Sara Ahmed</b></span><a class="u" href="#">Not you? Sign out</a></p>
+          <div class="two"><label class="field"><span data-t="email">Email</span><input name="email" type="email" value="sara@example.com" readonly></label>
+          <div class="field"><span id="yphl" data-t="phone">Mobile</span><div class="phone"><input value="+971" aria-label="Country code" readonly tabindex="-1"><input name="yphone" inputmode="tel" value="50 123 4567" aria-labelledby="yphl"></div></div></div>
+          <label class="check"><input type="checkbox" name="news"><span data-t="news">Send me new collections now and then</span></label>
+          <button type="button" class="btn" data-next data-t="continue">Continue</button>
+        </div>
+      </section>
+      <section class="step" data-step="4">
+        <h2 class="shh"><button type="button" class="sh"><i><span>5</span></i><span class="st" data-t="payment">Payment</span><span class="sum1"></span></button></h2>
+        <div class="sb" hidden>
+          <div class="pays" role="radiogroup" aria-label="Payment method">
+            <label class="pay1"><input type="radio" name="pay" value="card" checked><span data-t="cardpay">Card</span><span class="marks"><b><img src="v2/pay/visa.svg" alt="Visa"></b><b><img src="v2/pay/mastercard.svg" alt="Mastercard"></b></span></label>
+            <label class="pay1"><input type="radio" name="pay" value="apple"><span>Apple Pay</span><span class="marks"><b><img src="v2/pay/applepay.svg" alt="Apple Pay"></b></span></label>
+            <label class="pay1"><input type="radio" name="pay" value="google"><span>Google Pay</span><span class="marks"><b><img src="v2/pay/googlepay.svg" alt="Google Pay"></b></span></label>
+          </div>
+          <button type="submit" class="btn place" id="place"><span data-t="place">Place order</span><span id="placetot"></span></button>
+          <p class="ccby"><span data-t="securedby">Payments secured by</span><img src="v2/pay/ccavenue.png" alt="CCAvenue"></p>
+          <p class="terms" data-t="terms">By placing your order you agree to our terms of sale.</p>
+        </div>
+      </section>
+    </form>
+
+    <aside class="osum" id="osum" data-open="false" aria-label="Order summary">
+      <button type="button" class="ohead" id="ohead" aria-expanded="false" aria-controls="obody"><span><span data-t="summary">Order summary</span><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span><b id="otop" style="font-weight:500"></b></button>
+      <div class="obody" id="obody">
+        <div id="olines"></div>
+        <div class="rows">
+          <div class="row"><span data-t="subtotal">Subtotal</span><span id="o1"></span></div>
+          <div class="row"><span data-t="delivery">Delivery</span><span id="o2"></span></div>
+          <div class="row tot"><span data-t="total">Total</span><span id="o3"></span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+<script src="v2/shell.js"></script>
+<script>
+(() => {
+  const { $, $$, pic, aed, t, bySlug, lineTotal } = MF;
+  MF.words({
+    recipient: ['Recipient', 'المستلم'], name: ['Name', 'الاسم'], phone: ['Mobile', 'الجوال'], emirate: ['City', 'المدينة'], area: ['Area', 'المنطقة'],
+    address: ['Building, villa or street', 'المبنى أو الفيلا أو الشارع'], notes: ['Note for the driver', 'ملاحظة للسائق'], continue: ['Continue', 'متابعة'],
+    when: ['Delivery time', 'موعد التوصيل'], card: ['Card message', 'رسالة البطاقة'], message: ['Message', 'الرسالة'], from: ['From', 'من'],
+    anon: ['Keep my name off the card', 'لا تكتب اسمي على البطاقة'], you: ['Your details', 'بياناتك'], have: ['Have an account?', 'لديك حساب؟'],
+    signin: ['Sign in', 'تسجيل الدخول'], email: ['Email', 'البريد الإلكتروني'], news: ['Send me new collections now and then', 'أرسلوا لي المجموعات الجديدة أحياناً'],
+    payment: ['Payment', 'الدفع'], cardpay: ['Card', 'بطاقة'], place: ['Place order', 'تأكيد الطلب'], edit: ['Edit', 'تعديل'],
+    terms: ['By placing your order you agree to our terms of sale.', 'بتأكيد طلبك فإنك توافق على شروط البيع.'], summary: ['Order summary', 'ملخص الطلب'],
+    securedby: ['Payments secured by', 'الدفع مؤمَّن من'], tomorrow: ['Tomorrow', 'غداً'], required: ['Please fill this in.', 'يرجى تعبئة هذا الحقل.'], bademail: ['Check this email address.', 'تحقق من البريد الإلكتروني.'],
+    nomsg: ['No message', 'بدون رسالة'],
+  });
+  const FEE = 25;
+  const bag = MF.bag.length ? MF.bag : [];
+  if (!bag.length) location.href = 'cart.html';
+
+  /* summary, open by tapping on phones */
+  function summary() {
+    $('#olines').innerHTML = bag.map((l) => { const p = bySlug(l.slug); return `<div class="oline"><figure><img alt="" src="${pic(p.imgs[0], 'thumbnail')}">${l.qty > 1 ? `<b>${l.qty}</b>` : ''}</figure><div>${p.name}<small>${l.size}${l.extras.map((x) => ' · ' + x[0]).join('')}</small></div><span>${aed(lineTotal(l))}</span></div>`; }).join('');
+    const sub = MF.subtotal(), tot = sub + FEE;
+    $('#o1').textContent = aed(sub); $('#o2').textContent = aed(FEE); $('#o3').textContent = aed(tot); $('#otop').textContent = aed(tot);
+    $('#placetot').textContent = '· ' + aed(tot);
+  }
+  $('#ohead').onclick = () => { const o = $('#osum').dataset.open !== 'true'; $('#osum').dataset.open = o; $('#ohead').setAttribute('aria-expanded', o); };
+
+  /* delivery time, starting from what the bag already holds */
+  const SLOTS = [['9 AM – 11 AM', 11], ['11 AM – 1 PM', 13], ['1 PM – 3 PM', 15], ['3 PM – 5 PM', 17], ['5 PM – 7 PM', 19], ['7 PM – 9 PM', 21], ['9 PM – 11:30 PM', 23.5]];
+  const w = { day: MF.cutoff().open ? 0 : 1, slot: 4 };
+  const when = () => deliveryPicker($('#dpick'), w, SLOTS, () => {});
+
+  /* the steps: one open at a time, finished ones fold into a one-line summary */
+  const F = $('#steps'), steps = $$('.step');
+  F.em.value = localStorage.getItem('mf-area') || 'Dubai';
+  F.msg.value = bag.find((l) => l.msg)?.msg || '';
+  const lines = [
+    () => [F.rname.value, F.area.value + ', ' + F.em.value].join(' · '),
+    () => deliveryText(w, SLOTS),
+    () => (F.msg.value ? '“' + F.msg.value + '”' : t('nomsg')),
+    () => F.email.value,
+  ];
+  function check(i) {
+    let first = null;
+    $$('[required]', steps[i]).forEach((el) => {
+      const f = el.closest('.field'); const bad = !el.value.trim() || (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(el.value));
+      f.classList.toggle('err', bad); $('.msg', f)?.remove(); el.setAttribute('aria-invalid', bad);
+      if (bad) { f.insertAdjacentHTML('beforeend', `<span class="msg" id="e-${el.name}">${t(el.type === 'email' && el.value ? 'bademail' : 'required')}</span>`); el.setAttribute('aria-describedby', 'e-' + el.name); first ||= el; }
+      else el.removeAttribute('aria-describedby');
+    });
+    first?.focus(); return !first;
+  }
+  function open(i) {
+    steps.forEach((s, k) => {
+      s.classList.toggle('cur', k === i);
+      $('.sb', s).hidden = k !== i;
+      $('.ed', s) && ($('.ed', s).hidden = !(s.classList.contains('done') && k !== i));
+      $('.sum1', s).textContent = s.classList.contains('done') && k !== i ? lines[k]() : '';
+      $('.sh', s).setAttribute('aria-expanded', k === i);
+    });
+    const s = steps[i]; const top = s.getBoundingClientRect().top + scrollY - 100;
+    if (Math.abs(top - scrollY) > 40) scrollTo({ top, behavior: MF.reduce ? 'auto' : 'smooth' });
+    setTimeout(() => $('input:not([readonly]),textarea,.dchips button,input[type=radio]', $('.sb', s))?.focus({ preventScroll: true }), 300);
+  }
+  $$('[data-next]').forEach((b) => (b.onclick = () => { const i = steps.indexOf(b.closest('.step')); if (!check(i)) return; steps[i].classList.add('done'); open(i + 1); }));
+  steps.forEach((s, i) => ($('.sh', s).onclick = () => { if (s.classList.contains('done') || steps.slice(0, i).every((x) => x.classList.contains('done'))) open(i); }));
+
+  F.onsubmit = (e) => {
+    e.preventDefault();
+    const b = document.createElement('div'); b.className = 'busy'; b.setAttribute('role', 'status'); b.innerHTML = '<div class="spin"></div><span class="vh">Placing your order</span>'; document.body.append(b);
+    localStorage.setItem('mf-order2', JSON.stringify({ no: 'MF-' + (10400 + Math.floor(Math.random() * 500)), name: F.rname.value, area: F.area.value, em: F.em.value, addr: F.addr.value, when: deliveryText(w, SLOTS), msg: F.msg.value, email: F.email.value, bag, total: MF.subtotal() + FEE }));
+    setTimeout(() => { localStorage.setItem('mf-bag2', '[]'); location.href = 'thank-you.html'; }, MF.reduce ? 200 : 1100);
+  };
+
+  MF.on((x) => x === 'lang' && (summary(), when(), open(steps.findIndex((s) => s.classList.contains('cur')))));
+  summary(); when(); open(0); scrollTo(0, 0);
+})();
+</script>
+<script>document.addEventListener("change",e=>{if(e.target.name==="pick"){const n=document.getElementById("newaddr").checked;document.getElementById("fn").hidden=!n;document.getElementById("dn").hidden=n}})</script></body>
+</html>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/lib/cart';
 import type { CheckoutWords } from '@/lib/words';
 import { placedOrder } from './placed-order';
@@ -10,16 +10,94 @@ import { placedOrder } from './placed-order';
 const PETALS = ['#eab0c0', '#f3c3a4', '#f4dfe4', '#e7d3c0'];
 const never = () => () => {};
 
+/** Offers a guest an account with the email they just gave; the order joins it once they confirm. */
+function CreateAccount({
+  market,
+  contact,
+  words,
+}: {
+  market: string;
+  contact: { name: string; email: string; phone: string };
+  words: CheckoutWords;
+}) {
+  const [password, setPassword] = useState('');
+  const [state, setState] = useState<'' | 'busy' | 'done' | 'weak' | 'failed'>('');
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setState('busy');
+    try {
+      const res = await fetch(`/api/v1/customer/auth/register?${new URLSearchParams({ market })}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: contact.email.trim().toLowerCase(),
+          password,
+          fullName: contact.name.trim(),
+          ...(contact.phone.trim() && {
+            phone: `+971${contact.phone.replace(/\D/g, '').replace(/^0+/, '')}`,
+          }),
+          marketingConsent: false,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { code?: string };
+      if (res.status === 202) setState('done');
+      else setState(body.code === 'WEAK_PASSWORD' ? 'weak' : 'failed');
+    } catch {
+      setState('failed');
+    }
+  }
+
+  return (
+    <section className="acct-offer">
+      <h2>{words.acctH}</h2>
+      {state === 'done' ? (
+        <p role="status">{words.acctDone}</p>
+      ) : (
+        <form onSubmit={(e) => void create(e)}>
+          <p>{words.acctP}</p>
+          <p className="mail" dir="ltr">
+            {contact.email}
+          </p>
+          <label className="field">
+            <span>{words.acctPw}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <small>{words.acctHint}</small>
+          </label>
+          {(state === 'weak' || state === 'failed') && (
+            <p className="miss" role="alert">
+              {state === 'weak' ? words.acctWeak : words.acctTaken}
+            </p>
+          )}
+          <button className="btn line" disabled={state === 'busy' || password.length < 10}>
+            {words.acctBtn}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function ThankYou({
   base,
   home,
   tracking,
+  signedIn,
+  market,
   words,
 }: {
   base: string;
   home: string;
   /** False when the market has switched order tracking off. */
   tracking: boolean;
+  /** A signed-in customer already has this order in their account. */
+  signedIn: boolean;
+  market: string;
   words: CheckoutWords;
 }) {
   const router = useRouter();
@@ -130,6 +208,8 @@ export function ThankYou({
           <b style={{ fontWeight: 500 }}>{order.total}</b>
         </p>
       </div>
+
+      {!signedIn && <CreateAccount market={market} contact={order.contact} words={words} />}
 
       <div className="ctas">
         {tracking && (

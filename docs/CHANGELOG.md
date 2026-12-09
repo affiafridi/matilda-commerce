@@ -2,6 +2,12 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-09 — Checkout for signed-in customers
+
+- Signed-in checkout: saved addresses to choose from (default pre-selected) or a new one with "Save this address for next time"; name, email and mobile are filled in; "Signed in as … / Sign out" line. Guests are unchanged. Mockup: `docs/design/storefront-mockups/checkout-signed-in.html`.
+- Fix: a signed-in customer's cart and checkout calls now send the CSRF token (the API requires it); before, adding to the cart while signed in failed.
+- Thank-you page: a guest can choose a password to create an account with the order's email. When they confirm the email, guest orders of that brand with the same email are attached to the account (API `verifyEmail`).
+
 ## 2026-12-09 — Built-in roles are editable
 
 - Super Admin (anyone with `roles.manage`) can now change the permissions, name and description of the built-in roles (migration `20261209110000_editable_system_roles`). Super Admin itself stays fixed, and built-in roles cannot be created or deleted in the app. The seed gives a built-in role its default permissions only when it is first created, so edits survive; new permissions added to the catalog later are not forced onto edited roles. Changes are audited and nobody can add a permission they do not hold.

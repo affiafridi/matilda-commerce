@@ -1,4 +1,5 @@
 import type { Cart } from './cart-view';
+import { csrfToken } from './csrf';
 
 /** What the browser sends to the cart. Prices are never part of it. */
 export interface CartAdd {
@@ -59,7 +60,11 @@ export async function callCart(
     const query = new URLSearchParams({ market: shop.market, lang: shop.language });
     const res = await fetch(`/api/v1/cart${path}?${query}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      // A signed-in customer's changes carry their CSRF token; a guest has none.
+      headers: {
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(csrfToken() && { 'X-CSRF-Token': csrfToken() }),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = (await res.json()) as { cart?: Cart | null; message?: string };
