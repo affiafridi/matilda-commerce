@@ -84,7 +84,8 @@ export class AccessService {
       name: r.name,
       description: r.description,
       kind: r.kind,
-      editable: r.kind === 'CUSTOM',
+      editable: r.systemKey !== 'super_admin',
+      deletable: r.kind === 'CUSTOM',
       permissions: r.permissions.map((p) => p.permissionKey).sort(),
     };
   }

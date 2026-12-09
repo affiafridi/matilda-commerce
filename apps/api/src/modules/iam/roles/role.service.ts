@@ -4,6 +4,7 @@ import { PrismaService } from '../../../database/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { canAnywhere, type Grant } from '../authorization/scope';
 import { isCatalogPermission } from '../permissions/catalog';
+import { SUPER_ADMIN_SYSTEM_KEY } from '../permissions/role-templates';
 
 export interface CustomRoleInput {
   name: string;
@@ -11,7 +12,11 @@ export interface CustomRoleInput {
   permissions: readonly string[];
 }
 
-/** Custom role management. System roles are immutable (service check plus a database trigger). */
+/**
+ * Role management. Custom roles are fully editable; built-in roles can be edited too (never
+ * created, deleted or renamed away from their key), except Super Admin, which always holds every
+ * permission (service check plus a database trigger).
+ */
 @Injectable()
 export class RoleService {
   constructor(
@@ -54,7 +59,7 @@ export class RoleService {
     patch: Partial<CustomRoleInput>,
     actorId: string,
   ) {
-    const role = await this.requireCustom(roleId);
+    const role = await this.requireEditable(roleId);
     if (patch.name !== undefined && patch.name.trim().toLowerCase() !== role.name.toLowerCase()) {
       await this.assertNameFree(patch.name);
     }
@@ -164,15 +169,24 @@ export class RoleService {
     }
   }
 
+  private async requireEditable(roleId: string) {
+    const role = await this.prisma.client.role.findUnique({ where: { id: roleId } });
+    if (!role) throw new ApiException(404, 'ROLE_NOT_FOUND', 'Role not found');
+    if (role.systemKey === SUPER_ADMIN_SYSTEM_KEY) {
+      throw new ApiException(
+        409,
+        'SYSTEM_ROLE_IMMUTABLE',
+        'Super Admin always holds every permission and cannot be changed',
+      );
+    }
+    return role;
+  }
+
   private async requireCustom(roleId: string) {
     const role = await this.prisma.client.role.findUnique({ where: { id: roleId } });
     if (!role) throw new ApiException(404, 'ROLE_NOT_FOUND', 'Role not found');
     if (role.kind === 'SYSTEM') {
-      throw new ApiException(
-        409,
-        'SYSTEM_ROLE_IMMUTABLE',
-        'System roles cannot be changed; clone it instead',
-      );
+      throw new ApiException(409, 'SYSTEM_ROLE_IMMUTABLE', 'Built-in roles cannot be deleted');
     }
     return role;
   }

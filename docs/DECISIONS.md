@@ -145,3 +145,7 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - A-003: One brand per cart/order.
 - A-004: Customers and carts are brand-specific.
 - A-005: Observations of live sites in this document come from text-only fetches (colors, fonts, imagery not visible) and are unverified.
+
+## 2026-12-09 — Built-in roles are editable (owner request)
+
+The earlier rule (built-in roles immutable, reset from code) is replaced: they are editable except Super Admin, not deletable, and the seed no longer overwrites edits. Reason: the owner runs one coordinator who moves every status for now, and needs to adjust roles without code changes. Escalation checks and audit stay.

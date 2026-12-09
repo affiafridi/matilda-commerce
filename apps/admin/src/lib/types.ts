@@ -90,6 +90,7 @@ export interface Role {
   description: string | null;
   kind: string;
   editable: boolean;
+  deletable: boolean;
   permissions: string[];
 }
 

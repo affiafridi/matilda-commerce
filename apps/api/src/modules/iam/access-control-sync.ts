@@ -1,10 +1,11 @@
 import type { PrismaClient } from '../../generated/prisma/client';
 import { PERMISSION_CATALOG } from './permissions/catalog';
-import { ROLE_TEMPLATES } from './permissions/role-templates';
+import { ROLE_TEMPLATES, SUPER_ADMIN_SYSTEM_KEY } from './permissions/role-templates';
 
 /**
- * Makes the database match the code: permission catalog, the 12 system roles and their default
- * permission sets. Idempotent. Must run as the OWNER role (the runtime role may not change
+ * Makes the database match the code: permission catalog and the 12 system roles. A system role gets
+ * its default permissions only when it is first created, so edits made later in the admin are kept;
+ * Super Admin is always reset to every permission. Idempotent. Must run as the OWNER role (the runtime role may not change
  * permissions or system roles). Custom roles are never touched; permissions that were removed from
  * the catalog are also removed from every role.
  */
@@ -24,17 +25,20 @@ export async function syncAccessControl(client: PrismaClient): Promise<void> {
     }
 
     for (const t of ROLE_TEMPLATES) {
-      const role = await tx.role.upsert({
-        where: { systemKey: t.systemKey },
-        create: {
-          name: t.name,
-          description: t.description,
-          kind: 'SYSTEM',
-          systemKey: t.systemKey,
-          isLocked: true,
-        },
-        update: { name: t.name, description: t.description, isLocked: true },
-      });
+      const existing = await tx.role.findUnique({ where: { systemKey: t.systemKey } });
+      const role =
+        existing ??
+        (await tx.role.create({
+          data: {
+            name: t.name,
+            description: t.description,
+            kind: 'SYSTEM',
+            systemKey: t.systemKey,
+            isLocked: true,
+          },
+        }));
+      // Edited roles keep their edits; only Super Admin follows the code.
+      if (existing && t.systemKey !== SUPER_ADMIN_SYSTEM_KEY) continue;
       await tx.rolePermission.deleteMany({
         where: { roleId: role.id, permissionKey: { notIn: [...t.permissions] } },
       });

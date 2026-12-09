@@ -2,6 +2,10 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-09 — Built-in roles are editable
+
+- Super Admin (anyone with `roles.manage`) can now change the permissions, name and description of the built-in roles (migration `20261209110000_editable_system_roles`). Super Admin itself stays fixed, and built-in roles cannot be created or deleted in the app. The seed gives a built-in role its default permissions only when it is first created, so edits survive; new permissions added to the catalog later are not forced onto edited roles. Changes are audited and nobody can add a permission they do not hold.
+
 ## 2026-12-09 — Signed-in account area
 
 - Storefront: orders list, one order (items, totals, delivery, card message, invoice link, progress bar when the market has tracking on), my details (name, mobile, email language, marketing choice, password change, delete account) and saved addresses (add, edit, make default, remove), English and Arabic, to the approved panel mockup.
