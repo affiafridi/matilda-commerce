@@ -1,22 +1,21 @@
 import Link from 'next/link';
-import { translator } from '@/i18n';
+import { sameDay } from '@/lib/delivery';
 import { href } from '@/lib/navigation';
-import type { Store } from '@/lib/server';
-import { productsBySlug, type Shop } from '@/lib/shop';
-import type { MenuEntry } from '@/lib/types';
+import { api, type Store } from '@/lib/server';
+import type { Shop } from '@/lib/shop';
+import type { MenuEntry, ProductCard } from '@/lib/types';
 import { themeOf } from '@/themes';
 import type { MenuItem } from '@/themes/matilda-flower';
-import { BranchPicker } from './branch-picker';
-import { AccountIcon, BagIcon, SearchIcon } from './icons';
-import { LanguageSwitch } from './language-switch';
-import { type NavEntry, type NavLink, Navigation } from './navigation-menu';
+import { Cutoff } from './countdown';
 import { Picture } from './picture';
 import { Price } from './product-card';
+import { type NavEntry, type NavLink, SiteHeader } from './site-header';
 
 export async function Header({ store, shop }: { store: Store; shop: Shop }) {
-  const t = translator(store.language.code);
   const { theme, say } = themeOf(store);
   const path = (to: string) => href(store.base, { kind: 'PATH', path: to });
+  const word = (key: keyof NonNullable<typeof theme>['text'], fallback: string) =>
+    theme ? say(theme.text[key]) : fallback;
 
   /** An entry of a published menu, or of the category tree. */
   const fromMenu = (e: MenuEntry): NavEntry => {
@@ -33,19 +32,56 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
         ...nested.map((c) => ({ title: c.label, links: c.children.map(link) })),
       ],
       panel: null,
-      all: e.link ? { label: t('allOf', { name: e.label }), href: href(store.base, e.link) } : null,
+      all: null,
     };
   };
 
-  const designedMenu = (theme?.menu ?? []) as MenuItem[];
-  const photos = await productsBySlug(
-    store,
-    designedMenu.flatMap((m) => m.features?.map((f) => f.product) ?? []).join(','),
-  );
   const attribute = (key: string) => shop.attributes.find((a) => a.key === key)?.values ?? [];
 
+  /** The photos inside a menu panel: the first product of the category or collection. */
+  const photos = async (item: MenuItem) => {
+    const found = await Promise.all(
+      (item.features ?? []).map(async (f) => {
+        const query: Record<string, string> | null =
+          f.category && shop.categories.has(f.category)
+            ? { category: f.category }
+            : f.collection && shop.collections.has(f.collection)
+              ? { collection: f.collection }
+              : null;
+        if (!query) return null;
+        const list = await api<{ items: ProductCard[] }>('/catalog/products', {
+          ...store.query,
+          ...query,
+          limit: '1',
+        });
+        const product = list?.items[0];
+        const to = f.category ? `/${f.category}` : `/collections/${f.collection}`;
+        return product ? { product, to, label: say(f.label) } : null;
+      }),
+    );
+    const features = found.flatMap((f) => f ?? []);
+    return features.length ? (
+      <div className="mfeat">
+        {features.map((f) => (
+          <Link key={f.to} href={path(f.to)}>
+            <figure>
+              <Picture image={f.product.image} sizes="240px" alt="" />
+            </figure>
+            {f.label}
+            <small>
+              <Price
+                store={store}
+                product={{ ...f.product, price: { ...f.product.price, from: true } }}
+              />
+            </small>
+          </Link>
+        ))}
+      </div>
+    ) : null;
+  };
+
   /** An entry of the brand's designed menu; links to things that do not exist are left out. */
-  const designed = (item: MenuItem): NavEntry => ({
+  const designed = async (item: MenuItem): Promise<NavEntry> => ({
     label: say(item.label),
     href: item.path ? path(item.path) : null,
     columns: (item.columns ?? [])
@@ -54,7 +90,7 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
         links: [
           ...(column.categories ?? []).flatMap((slug) => {
             const found = shop.categories.get(slug);
-            return found ? [{ label: found.name, href: path(`/categories/${slug}`) }] : [];
+            return found ? [{ label: found.name, href: path(`/${slug}`) }] : [];
           }),
           ...(column.collections ?? []).flatMap((slug) => {
             const found = shop.collections.get(slug);
@@ -63,9 +99,7 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
           ...(column.filter
             ? attribute(column.filter.key).map((v) => ({
                 label: v.label,
-                href: path(
-                  `/categories/${column.filter?.category}?attr=${column.filter?.key}:${v.key}`,
-                ),
+                href: path(`/${column.filter?.category}?attr=${column.filter?.key}:${v.key}`),
                 swatch: v.colorHex,
               }))
             : []),
@@ -77,7 +111,7 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
               ? [
                   {
                     label: say(size.label),
-                    href: path(`/categories/flowers?attr=stems:${keys.join(',')}`),
+                    href: path(`/flowers?attr=stems:${keys.join(',')}`),
                   },
                 ]
               : [];
@@ -86,98 +120,63 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
       }))
       .filter((column) => column.links.length),
     all: item.all ? { label: say(item.all.label), href: path(item.all.path) } : null,
-    panel: item.features ? (
-      <div className="mfeat">
-        {item.features.map((f) => {
-          const product = photos.get(f.product);
-          return product ? (
-            <Link key={f.product} href={path(f.path)}>
-              <figure>
-                <Picture image={product.image} sizes="240px" alt="" />
-              </figure>
-              {say(f.label)}
-              <small>
-                <Price store={store} product={product} />
-              </small>
-            </Link>
-          ) : null;
-        })}
-      </div>
-    ) : null,
+    panel: await photos(item),
   });
 
-  const own = theme ? designedMenu.map(designed) : shop.fallback.map(fromMenu);
+  const menu = (theme?.menu ?? []).filter((m) => !m.needs || shop.categories.has(m.needs));
+  const [own, areas, today] = await Promise.all([
+    theme ? Promise.all(menu.map(designed)) : shop.fallback.map(fromMenu),
+    api<{ items: Array<{ code: string; name: string; level: string; deliverable: boolean }> }>(
+      '/delivery/areas',
+      store.query,
+    ),
+    sameDay(store),
+  ]);
   const entries = shop.published.HEADER.length ? shop.published.HEADER.map(fromMenu) : own;
-  const mobile = shop.published.MOBILE.length ? shop.published.MOBILE.map(fromMenu) : entries;
-  const logo = (
-    <Link className="brandmark" href={store.base}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed brand file */}
-      <img
-        className="logo"
-        src={`/brands/${store.brand.themeKey}/logo.png`}
-        alt={store.brand.name}
-        width={58}
-        height={63}
-      />
-    </Link>
-  );
+  const cities = (areas?.items ?? [])
+    .filter((a) => a.level === 'EMIRATE' && a.deliverable)
+    .map((a) => ({ code: a.code, name: a.name }));
+  const other = store.market.languages.find((l) => l.code !== store.language.code);
 
   return (
-    <>
-      <div className="util" role="region" aria-label={theme ? say(theme.text.bar) : t('language')}>
-        {theme ? (
-          <>
-            <BranchPicker
-              from={say(theme.text.from)}
-              help={say(theme.text.chooseBranch)}
-              branches={theme.branches.map((b) => ({ name: say(b.name), city: say(b.city) }))}
-            />
-            <span className="note-t">{say(theme.text.sameDay)}</span>
-          </>
-        ) : (
-          <span />
-        )}
-        <LanguageSwitch
-          label={t('language')}
-          current={store.language.code}
-          languages={store.market.languages.map((l) => ({ code: l.code, name: l.nativeName }))}
-        />
-      </div>
-      <header className="site">
-        <Navigation
-          entries={entries}
-          mobile={mobile}
-          logo={logo}
-          text={{ menu: t('menu'), close: t('close'), shop: t('shop') }}
-          extra={
-            theme
-              ? [
-                  { label: say(theme.text.account), href: path('/account') },
-                  { label: say(theme.text.track), href: path('/track') },
-                ]
-              : []
-          }
-          tools={
-            theme && (
-              <div className="tools">
-                <Link className="ico" href={path('/search')} aria-label={say(theme.text.search)}>
-                  <SearchIcon />
-                </Link>
-                <Link
-                  className="ico hide"
-                  href={path('/account')}
-                  aria-label={say(theme.text.account)}
-                >
-                  <AccountIcon />
-                </Link>
-                <Link className="ico" href={path('/cart')} aria-label={say(theme.text.bag)}>
-                  <BagIcon />
-                </Link>
-              </div>
-            )
-          }
-        />
-      </header>
-    </>
+    <SiteHeader
+      entries={entries}
+      mobile={shop.published.MOBILE.length ? shop.published.MOBILE.map(fromMenu) : entries}
+      cities={cities}
+      base={store.base}
+      logo={`/brands/${store.brand.themeKey}/logo.png`}
+      brand={store.brand.name}
+      language={other ? { code: other.code, name: other.nativeName } : null}
+      sameDayHref={today.cutoffAt ? path('/search?sameday=1') : null}
+      cutoff={
+        today.cutoffAt && theme ? (
+          <Cutoff
+            until={today.cutoffAt}
+            before={say(theme.text.orderWithin)}
+            after={say(theme.text.forToday)}
+          />
+        ) : null
+      }
+      deliveryNote={
+        today.time ? word('sameDayUntil', '').replace('{time}', today.time) : word('nextDay', '')
+      }
+      hint={
+        theme
+          ? { start: say(theme.searchHint.start), words: theme.searchHint.words.map(say) }
+          : null
+      }
+      words={{
+        menu: word('menu', 'Menu'),
+        close: word('close', 'Close'),
+        shop: word('shop', 'Shop'),
+        search: word('search', 'Search'),
+        account: word('account', 'Account'),
+        cart: word('cart', 'Cart'),
+        deliverTo: word('deliverTo', 'Deliver to'),
+        where: word('where', 'Where should we deliver?'),
+        sameDay: word('sameDay', 'Same-day'),
+        track: word('track', 'Track an order'),
+      }}
+    />
   );
 }

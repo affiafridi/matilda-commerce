@@ -5,7 +5,6 @@ import type { Store } from '@/lib/server';
 import type { Shop } from '@/lib/shop';
 import type { MenuEntry } from '@/lib/types';
 import { themeOf } from '@/themes';
-import { SOCIAL } from './icons';
 import { Newsletter } from './newsletter';
 
 export function Footer({ store, shop }: { store: Store; shop: Shop }) {
@@ -18,17 +17,23 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
   const published = shop.published.FOOTER.length ? shop.published.FOOTER : null;
   const columns = published ?? (theme ? null : shop.fallback.slice(0, 4));
 
+  // A link to a category that does not exist is left out.
+  const exists = (target: string) => {
+    const category = /^\/categories\/([^?]+)/.exec(target)?.[1];
+    return !category || shop.categories.has(category);
+  };
+
   return (
     <footer className="foot">
       {theme && (
         <Newsletter
+          home={store.home}
           words={{
             title: say(theme.text.newsTitle),
             text: say(theme.text.newsText),
             label: say(theme.text.emailLabel),
             placeholder: say(theme.text.emailPlaceholder),
             subscribe: say(theme.text.subscribe),
-            consent: say(theme.text.consent),
             closed: say(theme.text.newsClosed),
           }}
         />
@@ -36,28 +41,11 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
       <div className="fcols">
         <div className="fbrand">
           <p className="fmark">{store.brand.name}</p>
-          {theme && (
-            <>
-              <p>{say(theme.text.about)}</p>
-              <div className="social">
-                {(['instagram', 'facebook', 'tiktok'] as const).map((name) => {
-                  const url = theme.social[name];
-                  return url ? (
-                    <a key={name} href={url} aria-label={name}>
-                      {SOCIAL[name]}
-                    </a>
-                  ) : null;
-                })}
-                <a href={theme.whatsapp} aria-label="WhatsApp">
-                  {SOCIAL.whatsapp}
-                </a>
-              </div>
-            </>
-          )}
+          {theme && <p>{say(theme.text.about)}</p>}
         </div>
         {columns?.map((column) => (
           <div key={column.label}>
-            <h2>{column.children.length ? column.label : item(column)}</h2>
+            <h3>{column.children.length ? column.label : item(column)}</h3>
             <ul>
               {column.children.map((child) => (
                 <li key={child.label}>{item(child)}</li>
@@ -68,19 +56,21 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
         {!published &&
           theme?.footer.map((column) => (
             <div key={column.title.en}>
-              <h2>{say(column.title)}</h2>
+              <h3>{say(column.title)}</h3>
               <ul>
-                {column.links.map(([label, target]) => (
-                  <li key={label.en}>
-                    <Link href={to(target)}>{say(label)}</Link>
-                  </li>
-                ))}
+                {column.links
+                  .filter(([, target]) => exists(target))
+                  .map(([label, target]) => (
+                    <li key={label.en}>
+                      <Link href={to(target)}>{say(label)}</Link>
+                    </li>
+                  ))}
               </ul>
             </div>
           ))}
         {theme && (
           <div>
-            <h2>{say(theme.text.talk)}</h2>
+            <h3>{say(theme.text.talk)}</h3>
             <ul>
               <li>
                 <a href={`tel:${theme.phone.replaceAll(' ', '')}`}>
@@ -110,8 +100,13 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
               ))}
             </nav>
             <ul className="pay" aria-label={say(theme.text.payments)}>
-              {theme.payments.map((p) => (
-                <li key={p}>{p}</li>
+              {theme.payments.map(([file, name]) => (
+                <li key={file}>
+                  <span>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- small logos */}
+                    <img src={`/brands/${store.brand.themeKey}/pay/${file}`} alt={name} />
+                  </span>
+                </li>
               ))}
             </ul>
           </>

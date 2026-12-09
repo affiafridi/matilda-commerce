@@ -56,6 +56,12 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - **D4-18 Availability**: ready time is preparation plus lead time, rolled into branch opening hours; a method is offered in a zone only when a charge exists; shoppers never see branch ids or quantities.
 - **D4-19 Assignment**: eligibility (coverage, stock, hours, slot places) is always enforced; the ordered rules only rank; a manual override must be eligible, needs a reason and is audited.
 
+## Storefront addresses (owner, 2026-12-08) [Approved]
+
+- English has no prefix (`/…`), Arabic is `/ar/…`; `/en/…` redirects to the plain address. No country: the domain decides the country. Replaces `/{country}/{language}` (D7-07, P-004).
+- A category is `/{slug}` (Arabic `/ar/{slug}`). Products, collections, pages and blog keep their section. Category addresses that clash with other pages are refused.
+- [Assumption] A second country gets its own domain or subdomain; two countries cannot share one domain.
+
 ## Phase 7 decisions made while building (2026-12-04, not yet reviewed by the owner)
 
 - **Storefront addresses (D7-07):** `/{country}/{language}`, then `products/`, `categories/`, `collections/`, `pages/` or `blog/` and the slug. Country is the ISO code in lower case. Built in one place (`storefrontPath`). Legacy Matilda Cake addresses stay for Phase 11 redirects.

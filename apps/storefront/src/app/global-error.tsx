@@ -2,11 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 import { translator } from '@/i18n';
-import './globals.css';
+import '@/styles/shell.css';
+import '@/styles/extra.css';
 
 /** Shown when the layout itself fails, for example while the shop's data cannot be reached. */
 export default function GlobalError({ reset }: { reset: () => void }) {
-  const lang = usePathname()?.split('/')[2] === 'ar' ? 'ar' : 'en';
+  const lang = usePathname()?.split('/')[1] === 'ar' ? 'ar' : 'en';
   const t = translator(lang);
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>

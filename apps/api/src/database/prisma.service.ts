@@ -22,6 +22,8 @@ export class PrismaService implements OnModuleDestroy {
     }
     this.instance ??= new PrismaClient({
       adapter: new PrismaPg({ connectionString: this.env.DATABASE_URL }),
+      // A burst of requests waits its turn for a connection instead of failing after 2 seconds.
+      transactionOptions: { maxWait: 10_000 },
     });
     return this.instance;
   }

@@ -344,7 +344,7 @@ describe('SEO (HTTP + database)', () => {
     expect(uae).toMatchObject({
       title: 'Rose Cake - Alpha',
       description: 'A cake with roses.',
-      canonical: 'https://alpha.test/ae/en/products/rose-cake',
+      canonical: 'https://alpha.test/products/rose-cake',
       robots: { index: true, follow: true },
       openGraph: { siteName: 'Alpha', locale: 'en_AE' },
     });
@@ -356,16 +356,16 @@ describe('SEO (HTTP + database)', () => {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { name: 'Alpha', item: 'https://alpha.test/ae/en' },
-          { name: 'cakes', item: 'https://alpha.test/ae/en/categories/cakes' },
-          { name: 'Rose Cake', item: 'https://alpha.test/ae/en/products/rose-cake' },
+          { name: 'Alpha', item: 'https://alpha.test/' },
+          { name: 'cakes', item: 'https://alpha.test/cakes' },
+          { name: 'Rose Cake', item: 'https://alpha.test/products/rose-cake' },
         ],
       },
     ]);
     const listing = await meta('type=CATEGORY&slug=cakes');
     expect(listing).toMatchObject({
       title: 'cakes | Alpha',
-      canonical: 'https://alpha.test/ae/en/categories/cakes',
+      canonical: 'https://alpha.test/cakes',
     });
   });
 
@@ -374,7 +374,7 @@ describe('SEO (HTTP + database)', () => {
     const lone = await meta('type=PRODUCT&slug=rose-cake&language=ar');
     expect(lone).toMatchObject({
       language: 'ar',
-      canonical: 'https://alpha.test/ae/en/products/rose-cake',
+      canonical: 'https://alpha.test/products/rose-cake',
       alternates: [],
     });
     await ok('put', catalog(`products/${rose}/translations/ar`), {
@@ -382,7 +382,7 @@ describe('SEO (HTTP + database)', () => {
       slug: 'kaka',
     });
     const arabic = await meta('type=PRODUCT&slug=kaka&language=ar');
-    expect(arabic.canonical).toBe('https://alpha.test/ae/ar/products/kaka');
+    expect(arabic.canonical).toBe('https://alpha.test/ar/products/kaka');
     expect(arabic.alternates.map((a: { hreflang: string }) => a.hreflang)).toEqual([
       'en-AE',
       'ar-AE',
@@ -390,8 +390,8 @@ describe('SEO (HTTP + database)', () => {
       'ar-SA',
       'x-default',
     ]);
-    expect(arabic.alternates[2].url).toBe('https://alpha-ksa.test/sa/en/products/rose-cake');
-    expect(arabic.alternates.at(-1).url).toBe('https://alpha.test/ae/en/products/rose-cake');
+    expect(arabic.alternates[2].url).toBe('https://alpha-ksa.test/products/rose-cake');
+    expect(arabic.alternates.at(-1).url).toBe('https://alpha.test/products/rose-cake');
     // No longer sold in the other market: the link to it goes.
     await ok('put', catalog(`products/${rose}/availability`), {
       marketIds: [id.ae],
@@ -458,20 +458,20 @@ describe('SEO (HTTP + database)', () => {
     const rose = await product('Rose Cake');
     const media = await upload();
     await ok('put', S(`overrides/PRODUCT/${rose}/en`), {
-      canonicalPath: '/ae/en/products/other',
+      canonicalPath: '/products/other',
       noFollow: true,
       imageMediaId: media,
     });
     const moved = await meta('type=PRODUCT&slug=rose-cake');
     expect(moved).toMatchObject({
-      canonical: 'https://alpha.test/ae/en/products/other',
+      canonical: 'https://alpha.test/products/other',
       robots: { index: true, follow: false },
       alternates: [],
     });
     expect(moved.openGraph.image.url).toContain(`https://alpha.test/api/v1/media/${id.brandA}/`);
     await ok('put', S(`overrides/PRODUCT/${rose}/en`), { noIndex: true });
     expect(await meta('type=PRODUCT&slug=rose-cake')).toMatchObject({
-      canonical: 'https://alpha.test/ae/en/products/rose-cake',
+      canonical: 'https://alpha.test/products/rose-cake',
       robots: { index: false, follow: true },
       alternates: [],
     });
@@ -546,7 +546,7 @@ describe('SEO (HTTP + database)', () => {
     expect(home).toMatchObject({
       title: 'Alpha',
       description: 'Flowers in Dubai.',
-      canonical: 'https://alpha.test/ae/en',
+      canonical: 'https://alpha.test/',
     });
     expect(home.structuredData).toMatchObject([
       { '@type': 'Organization', contactPoint: { telephone: '+971 4 000 0000' } },
@@ -562,11 +562,11 @@ describe('SEO (HTTP + database)', () => {
     expect((await meta('type=PAGE&slug=about')).title).toBe('about | Alpha');
     await published(page('news', 'x', { kind: 'BLOG_POST', authorName: 'Editor' }));
     const post = await meta('type=BLOG_POST&slug=news');
-    expect(post.canonical).toBe('https://alpha.test/ae/en/blog/news');
+    expect(post.canonical).toBe('https://alpha.test/blog/news');
     expect(post.openGraph.type).toBe('article');
     expect(post.structuredData).toMatchObject([
       { '@type': 'BlogPosting', author: { name: 'Editor' } },
-      { itemListElement: [{ name: 'Alpha' }, { item: 'https://alpha.test/ae/en/blog' }, {}] },
+      { itemListElement: [{ name: 'Alpha' }, { item: 'https://alpha.test/blog' }, {}] },
     ]);
     expect((await visit('type=PAGE&slug=news')).status).toBe(404);
     expect((await visit('type=PAGE')).status).toBe(400);
@@ -639,35 +639,35 @@ describe('SEO (HTTP + database)', () => {
   it('redirects every old address of a renamed product, without chains or loops', async () => {
     const rose = await product('Rose');
     await rename(rose, 'red-rose');
-    const to = { to: '/ae/en/products/red-rose', status: 301 };
-    expect(await lookup('/ae/en/products/rose')).toEqual(to);
-    expect(await lookup('/ae/en/products/rose/?utm=1')).toEqual(to);
+    const to = { to: '/products/red-rose', status: 301 };
+    expect(await lookup('/products/rose')).toEqual(to);
+    expect(await lookup('/products/rose/?utm=1')).toEqual(to);
     // Languages without a translation of their own, and the other market, move as well.
-    expect((await lookup('/ae/ar/products/rose'))?.to).toBe('/ae/ar/products/red-rose');
-    expect((await lookup('/sa/en/products/rose'))?.to).toBe('/sa/en/products/red-rose');
-    expect(await lookup('/ae/en/products/rose', 'beta.test')).toBeNull();
+    expect((await lookup('/ar/products/rose'))?.to).toBe('/ar/products/red-rose');
+    expect((await lookup('/products/rose'))?.to).toBe('/products/red-rose');
+    expect(await lookup('/products/rose', 'beta.test')).toBeNull();
 
     await rename(rose, 'scarlet');
-    expect((await lookup('/ae/en/products/rose'))?.to).toBe('/ae/en/products/scarlet');
-    expect((await lookup('/ae/en/products/red-rose'))?.to).toBe('/ae/en/products/scarlet');
+    expect((await lookup('/products/rose'))?.to).toBe('/products/scarlet');
+    expect((await lookup('/products/red-rose'))?.to).toBe('/products/scarlet');
     // Back to the first name: that address is in use again and leads nowhere else.
     await rename(rose, 'rose');
-    expect(await lookup('/ae/en/products/rose')).toBeNull();
-    expect((await lookup('/ae/en/products/scarlet'))?.to).toBe('/ae/en/products/rose');
-    expect((await lookup('/ae/en/products/red-rose'))?.to).toBe('/ae/en/products/rose');
+    expect(await lookup('/products/rose')).toBeNull();
+    expect((await lookup('/products/scarlet'))?.to).toBe('/products/rose');
+    expect((await lookup('/products/red-rose'))?.to).toBe('/products/rose');
     expect((await activeRedirects()).every((r) => r.source === 'SLUG_CHANGE')).toBe(true);
   });
 
   it('follows translations being added and removed', async () => {
     const rose = await product('Rose');
     await rename(rose, 'ورد', 'ar');
-    const moved = await lookup('/ae/ar/products/rose');
-    expect(moved?.to).toBe(`/ae/ar/products/${encodeURIComponent('ورد')}`);
-    expect(await lookup('/ae/en/products/rose')).toBeNull();
+    const moved = await lookup('/ar/products/rose');
+    expect(moved?.to).toBe(`/ar/products/${encodeURIComponent('ورد')}`);
+    expect(await lookup('/products/rose')).toBeNull();
     const removed = await admin('delete', catalog(`products/${rose}/translations/ar`));
     expect(removed.status).toBeLessThan(300);
-    expect((await lookup('/ae/ar/products/ورد'))?.to).toBe('/ae/ar/products/rose');
-    expect(await lookup('/ae/ar/products/rose')).toBeNull();
+    expect((await lookup('/ar/products/ورد'))?.to).toBe('/ar/products/rose');
+    expect(await lookup('/ar/products/rose')).toBeNull();
   });
 
   it('redirects renamed categories, pages and posts', async () => {
@@ -678,7 +678,7 @@ describe('SEO (HTTP + database)', () => {
       name: 'Bakes',
       slug: 'bakes',
     });
-    expect((await lookup('/ae/en/categories/cakes'))?.to).toBe('/ae/en/categories/bakes');
+    expect((await lookup('/cakes'))?.to).toBe('/bakes');
 
     const draft = await made(A('pages'), page('help', 'x', { marketId: id.ae }));
     await ok('post', A(`pages/${draft}/publish`));
@@ -687,11 +687,11 @@ describe('SEO (HTTP + database)', () => {
       translations: [{ language: 'en', title: 'Support', slug: 'support' }],
     });
     // Nothing moves until the new address is published.
-    expect(await lookup('/ae/en/pages/help')).toBeNull();
+    expect(await lookup('/pages/help')).toBeNull();
     await ok('post', A(`pages/${draft}/unpublish`));
     await ok('post', A(`pages/${draft}/publish`));
-    expect((await lookup('/ae/en/pages/help'))?.to).toBe('/ae/en/pages/support');
-    expect(await lookup('/sa/en/pages/help')).toBeNull();
+    expect((await lookup('/pages/help'))?.to).toBe('/pages/support');
+    expect(await lookup('/pages/help')).toBeNull();
 
     const post = await made(A('pages'), page('news', 'x', { kind: 'BLOG_POST' }));
     await ok('post', A(`pages/${post}/publish`));
@@ -700,13 +700,13 @@ describe('SEO (HTTP + database)', () => {
       translations: [{ language: 'en', title: 'Story', slug: 'story' }],
     });
     await ok('post', A(`pages/${post}/publish`));
-    expect((await lookup('/sa/ar/blog/news'))?.to).toBe('/sa/ar/blog/story');
+    expect((await lookup('/ar/blog/news'))?.to).toBe('/ar/blog/story');
   });
 
   it('keeps hand made redirects sound and within the staff scope', async () => {
     const add = (fromPath: string, to: string, status = 301) =>
       admin('post', R(), { fromPath, to, status });
-    const old = await add('/product/old-rose/', '/ae/en/products/rose?ref=old');
+    const old = await add('/product/old-rose/', '/products/rose?ref=old');
     expect(old.status).toBe(201);
     expect(old.body).toMatchObject({ fromPath: '/product/old-rose', source: 'MANUAL', hits: 0 });
     expect((await add('/product/old-rose', '/x')).body.code).toBe('REDIRECT_EXISTS');
@@ -762,7 +762,7 @@ describe('SEO (HTTP + database)', () => {
     ]);
     expect(list.body.total).toBe(1);
 
-    const fix = await ok('post', R(), { fromPath: '/product/gone', to: '/ae/en' });
+    const fix = await ok('post', R(), { fromPath: '/product/gone', to: '/en' });
     expect((await admin('get', R('/not-found?resolved=true'))).body.items[0]).toMatchObject({
       resolvedRedirectId: fix.id,
     });

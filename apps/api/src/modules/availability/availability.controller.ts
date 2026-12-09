@@ -82,6 +82,18 @@ export class PublicAvailabilityController {
     };
   }
 
+  @Get('same-day')
+  @ApiOperation({ summary: 'Until when an order can still be delivered today' })
+  async sameDay(
+    @Req() req: TenantRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Query(new ZodValidationPipe(contextQuery)) query: z.infer<typeof contextQuery>,
+  ) {
+    const marketId = await this.market(req, query.market);
+    res.set({ 'Cache-Control': 'public, max-age=60', Vary: 'Host, X-Forwarded-Host' });
+    return { cutoffAt: await this.availability.sameDayCutoff(req.tenant.brand.id, marketId) };
+  }
+
   @Post('availability')
   @HttpCode(200)
   @ApiOperation({ summary: 'Dates and slots this cart can be delivered to a location' })

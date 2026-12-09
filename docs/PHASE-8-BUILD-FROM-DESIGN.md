@@ -1,6 +1,6 @@
 # Phase 8: building the approved design
 
-**Status: [Proposed], awaiting the owner's go-ahead.** Written 2026-12-08 after the owner finished the version 2 mockups.
+**Status: [Approved] (owner, 2026-12-08). Steps 0 to 7 are built (delivery date and time on the product page excepted); the owner reviews Home, Shop, Product, Cart and Checkout.** Written 2026-12-08 after the owner finished the version 2 mockups.
 
 ## Rules [Approved]
 

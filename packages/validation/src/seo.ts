@@ -121,27 +121,43 @@ export type SeoOverrideSave = z.infer<typeof seoOverrideSaveSchema>;
 
 // ---------------------------------------------------------------- storefront addresses (D7-07)
 
+/** First words of other storefront pages; a category cannot use them as its address. */
+export const RESERVED_CATEGORY_SLUGS: readonly string[] = [
+  'products',
+  'collections',
+  'pages',
+  'blog',
+  'search',
+  'cart',
+  'track',
+  'checkout',
+  'account',
+  'orders',
+  'en',
+  'ar',
+  'api',
+  'brands',
+];
+
 const SECTION: Record<Exclude<SeoPageType, 'HOME'>, string> = {
   PRODUCT: 'products',
-  CATEGORY: 'categories',
+  CATEGORY: '',
   COLLECTION: 'collections',
   PAGE: 'pages',
   BLOG_POST: 'blog',
 };
 
 /**
- * The one place that knows how storefront addresses are built: `/{country}/{language}/…`.
+ * The one place that knows how storefront addresses are built: English at `/…`, other languages at `/{language}/…`.
+ * The domain decides the country. Categories have no section of their own.
  * Canonical addresses, language links and (from step 7.8) sitemaps and feeds all use it.
  */
-export function storefrontPath(
-  countryIso2: string,
-  language: string,
-  type: SeoPageType,
-  slug?: string | null,
-): string {
-  const root = `/${countryIso2.toLowerCase()}/${language.toLowerCase()}`;
-  if (type === 'HOME') return root;
-  return slug ? `${root}/${SECTION[type]}/${encodeURIComponent(slug)}` : `${root}/${SECTION[type]}`;
+export function storefrontPath(language: string, type: SeoPageType, slug?: string | null): string {
+  const code = language.toLowerCase();
+  const root = code === 'en' ? '' : `/${code}`;
+  if (type === 'HOME') return root || '/';
+  const section = SECTION[type] ? `/${SECTION[type]}` : '';
+  return slug ? `${root}${section}/${encodeURIComponent(slug)}` : `${root}${section}`;
 }
 
 /** Language and country as search engines expect them, such as `ar-AE`. */

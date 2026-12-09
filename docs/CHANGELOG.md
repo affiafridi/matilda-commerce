@@ -2,6 +2,57 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-08 — Order tracking
+
+- Guest order tracking at `/track` (order number and email), linked from the footer and the thank-you page. `track` is a reserved category address.
+- Request limits count the visitor the storefront names (believed only with the proxy secret). The live storefront needs `CLIENT_IP_HEADER`.
+
+## 2026-12-08 — Thank-you page
+
+- Thank-you page to the mockup, at `/orders/thank-you`, after an order is placed.
+- Order tracking mockup added for review (`docs/design/storefront-mockups/track.html`).
+
+## 2026-12-08 — Checkout with cash on delivery
+
+- Checkout page to the mockup: five steps, delivery day and time picker, order summary, cash on delivery, order confirmation.
+- Local development only: test delivery zones, times, fees, hours, stock and cash on delivery (`apps/api/scripts/dev-test-delivery.sql`).
+
+## 2026-12-08 — Cart page and mini cart
+
+- Cart page to the mockup: quantities, remove with undo, gift code, totals from the API, small gifts row; the header opens a mini cart.
+- The product list API takes `ids`.
+
+## 2026-12-08 — Product page and add to cart
+
+- Product page to the mockup: photos with side zoom, sizes, card message, quantity, add-ons window, related products, sticky add button on phones.
+- Card "+" and "N options" buttons add to the cart; the header shows the number of items.
+- Add-on items in the product API carry their `id`. Requests the website passes on for a visitor's browser stay under the request limit.
+
+## 2026-12-08 — Shop pages no longer fail under load
+
+- Fixed: each public product request held two database connections at once, so many requests together timed out.
+
+## 2026-12-08 — Website page reads no longer hit the request limit
+
+- The API's per-address limit (300 a minute) skips reads made by the website server with the proxy secret. Everything else, including sign-in, is limited as before.
+
+## 2026-12-08 — Shorter website addresses
+
+- Addresses no longer carry the country; English has no prefix, Arabic is under `/ar`, and a category is `/birthday`. Sitemaps, canonical links, the product feed and automatic redirects follow.
+
+## 2026-12-08 — Shop, category, collection and search pages
+
+- New pages with the mockup's side filters, phone filter sheet, chips, sorting, load more and picture tile. Filters live in the address.
+- The product list API takes `within=a,b` to narrow a category or search by further categories.
+- Fixed: the home tab "Under AED 200" was not filtering by price.
+- A burst of API requests now waits up to 10 seconds for a database connection.
+
+## 2026-12-08 — Website rebuilt to the version 2 design: header, home, footer
+
+- Header, menus, city picker, home page, footer and product card follow the version 2 mockups, using their stylesheets.
+- The product list API also returns up to four photos and the number of sizes; new `GET /delivery/same-day` gives today's order cut-off from the delivery slots.
+- The API log no longer records the storefront's proxy secret.
+
 ## 2026-12-08 — Matilda Flower website: foundation and home page
 
 - Header, home page and footer match the approved mockup (branch bar, mega menus with photos and colours, delivery finder, feature banners, shop by flower, newsletter, footer columns).

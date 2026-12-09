@@ -3,23 +3,22 @@ import type { Category, Collection, MenuEntry, PublicLink } from './types';
 const SEGMENT = {
   PAGE: 'pages',
   BLOG_POST: 'blog',
-  CATEGORY: 'categories',
   COLLECTION: 'collections',
   PRODUCT: 'products',
 } as const;
 
-/** The address of a link under a market and language, e.g. /ae/en/products/rose. */
+/** The address of a link under a language, e.g. /products/rose or /ar/products/rose; a category is /roses. */
 export function href(base: string, link: PublicLink): string {
   if (link.kind === 'EXTERNAL') return link.url;
-  if (link.kind === 'PATH') return link.path === '/' ? base : `${base}${link.path}`;
-  return `${base}/${SEGMENT[link.kind]}/${encodeURIComponent(link.slug)}`;
+  if (link.kind === 'PATH') return link.path === '/' ? base || '/' : `${base}${link.path}`;
+  const section = link.kind === 'CATEGORY' ? '' : `/${SEGMENT[link.kind]}`;
+  return `${base}${section}/${encodeURIComponent(link.slug)}`;
 }
 
-/** The same page in another language: only the second part of the address changes. */
+/** The same page in another language. English has no prefix. */
 export function inLanguage(pathname: string, language: string): string {
-  const parts = pathname.split('/');
-  parts[2] = language;
-  return parts.join('/');
+  const bare = pathname.replace(/^\/(en|ar)(?=\/|$)/, '').replace(/^\/$/, '');
+  return language === 'en' ? bare || '/' : `/${language}${bare}`;
 }
 
 const fromCategory = (c: Category): MenuEntry => ({

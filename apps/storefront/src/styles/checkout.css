@@ -1,0 +1,453 @@
+/* From checkout.html, as it is, with the few additions at the end. */
+body {
+  background: #fff;
+}
+.co {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: clamp(28px, 4vw, 72px);
+  padding: clamp(22px, 3vw, 40px) var(--pad) 0;
+  align-items: start;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.step {
+  border-bottom: 1px solid var(--line);
+}
+.step:first-child {
+  border-top: 1px solid var(--line);
+}
+.sh {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0;
+  width: 100%;
+  text-align: start;
+}
+.sh i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px var(--field);
+  color: var(--muted);
+  flex: none;
+  transition:
+    background 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
+}
+.shh {
+  font: inherit;
+  letter-spacing: 0;
+}
+.sh .st {
+  font-size: 1.2rem;
+  font-weight: 300;
+  flex: 1;
+}
+.sh .sum1 {
+  color: var(--muted);
+  font-size: 14px;
+  flex: 2;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sh .ed {
+  font-size: 14px;
+}
+.step.cur .sh i {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.step.done .sh i {
+  background: var(--green);
+  color: #fff;
+  box-shadow: none;
+}
+.step.done .sh i::before {
+  content: '✓';
+}
+.step.done .sh i span {
+  display: none;
+}
+.step:not(.cur):not(.done) .sh {
+  color: var(--muted);
+}
+.sb {
+  padding: 0 0 28px 42px;
+  display: grid;
+  gap: 14px;
+  animation: drop 0.3s var(--ease);
+}
+[dir='rtl'] .sb {
+  padding: 0 42px 28px 0;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.phone {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+}
+.phone input:first-child {
+  border-inline-end: 0;
+  text-align: center;
+  color: var(--muted);
+}
+.days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 64px;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.days::-webkit-scrollbar {
+  display: none;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  padding: 8px 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.day b {
+  font-size: 19px;
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.day[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+}
+.day:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.slots .opt {
+  padding: 10px 6px;
+}
+.slots .opt:disabled {
+  opacity: 0.35;
+  text-decoration: line-through;
+  cursor: default;
+}
+.who {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.who a {
+  color: var(--ink);
+}
+.pays {
+  display: grid;
+  gap: 8px;
+}
+.pay1 {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    background 0.2s;
+}
+.pay1:has(input:checked) {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--cream);
+}
+.pay1 input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.pay1 span {
+  flex: 1;
+}
+.pay1 small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pay1 .marks {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.marks b {
+  font-weight: 500;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+  background: #fff;
+}
+.place {
+  height: 56px;
+  font-size: 16px;
+}
+.place span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.terms {
+  font-size: 13px;
+  color: var(--muted);
+}
+.terms a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.osum {
+  position: sticky;
+  top: 110px;
+  background: var(--cream);
+  padding: 24px;
+}
+.ohead {
+  display: none;
+}
+.oline {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 14px;
+  padding: 10px 0;
+  align-items: start;
+}
+.oline figure {
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  position: relative;
+}
+.oline figure b {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  text-align: center;
+  line-height: 18px;
+  font-weight: 400;
+}
+.oline small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.oline > span {
+  font-variant-numeric: tabular-nums;
+}
+.osum .rows {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.osum .row {
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.osum .row span:first-child {
+  color: var(--muted);
+}
+.osum .tot {
+  font-size: 1.2rem;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 14px;
+}
+.osum .tot span:first-child {
+  color: var(--ink);
+}
+.busy {
+  position: fixed;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.85);
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  animation: fade 0.2s;
+}
+.spin {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--green);
+  animation: sp 0.8s linear infinite;
+}
+@keyframes sp {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 980px) {
+  .co {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 16px;
+    gap: 0;
+  }
+  .osum {
+    position: static;
+    order: -1;
+    margin: 0 -16px 16px;
+    padding: 0 16px;
+    background: var(--cream);
+  }
+  .ohead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 14px 0;
+    font-size: 15px;
+  }
+  .ohead span {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--green);
+  }
+  .ohead svg {
+    transition: transform 0.3s;
+  }
+  .osum[data-open='false'] .obody {
+    display: none;
+  }
+  .osum[data-open='true'] .ohead svg {
+    transform: rotate(180deg);
+  }
+  .obody {
+    padding-bottom: 16px;
+  }
+  .sb {
+    padding-inline-start: 0 !important;
+    padding-inline-end: 0 !important;
+  }
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .sh .sum1 {
+    display: none;
+  }
+}
+
+/* payment logos: real artwork on small white tiles */
+.pay,
+.paysum {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pay span,
+.paysum span,
+.pay1 .marks b {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 32px;
+  padding: 5px 6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.pay span img,
+.paysum span img,
+.pay1 .marks b img {
+  width: 40px;
+  height: 22px;
+  object-fit: contain;
+}
+.ccby {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ccby img {
+  width: auto;
+  height: 18px;
+}
+/* tighter spacing */
+@media (min-width: 981px) {
+  .co {
+    padding-top: 14px;
+  }
+  .sh {
+    padding: 11px 0;
+  }
+  .sb {
+    padding-bottom: 16px;
+    gap: 10px;
+  }
+  .two {
+    gap: 10px;
+  }
+  .sb .field input,
+  .sb .field select {
+    height: 44px;
+  }
+  .sb .btn {
+    height: 48px;
+  }
+  .osum {
+    padding: 18px 20px;
+  }
+  .oline {
+    padding: 6px 0;
+  }
+  .osum .rows {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .osum .row {
+    padding: 3px 0;
+  }
+  .osum .tot {
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+}
+
+/* Checkout has its own small header and footer line. */
+body:has(.co) header.site:not(.slim),
+body:has(.co) .foot > :not(.fbottom) {
+  display: none;
+}
+.co .check-err {
+  color: #b3202c;
+  font-size: 14px;
+}
+.co .field.err select,
+.co .field.err textarea {
+  border-color: #b3202c;
+}

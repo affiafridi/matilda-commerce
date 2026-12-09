@@ -32,13 +32,11 @@ function Maybe({
 function BannerCard({ store, banner }: { store: Store; banner: Banner }) {
   return (
     <Maybe store={store} link={banner.link} className="banner">
-      <figure>
-        <Picture image={banner.image} sizes="(max-width: 980px) 100vw, 50vw" />
-      </figure>
+      <Picture image={banner.image} sizes="(max-width: 980px) 100vw, 50vw" />
       {(banner.heading || banner.subheading) && (
         <div className="txt">
           <div>
-            {banner.heading && <h2>{banner.heading}</h2>}
+            {banner.heading && <h3>{banner.heading}</h3>}
             {banner.subheading && <p>{banner.subheading}</p>}
           </div>
           {banner.link && (
@@ -63,19 +61,17 @@ export function CategoryTiles({
   tiles: Array<{ slug: string; name: string; image: PictureData | null }>;
 }) {
   return (
-    <section className="sect">
+    <section>
       {heading && (
         <div className="top">
           <h2>{heading}</h2>
         </div>
       )}
-      <div className="cats">
+      <div className="flowers">
         {tiles.map((c) => (
           <Link key={c.slug} href={href(store.base, { kind: 'CATEGORY', slug: c.slug })}>
-            <figure>
-              <Picture image={c.image} sizes="(max-width: 980px) 45vw, 20vw" alt="" />
-            </figure>
-            {c.name}
+            <Picture image={c.image} sizes="(max-width: 980px) 45vw, 20vw" alt="" />
+            <span>{c.name}</span>
           </Link>
         ))}
       </div>
@@ -96,31 +92,39 @@ export function SectionView({
   switch (section.type) {
     case 'HERO':
       return (
-        <Maybe store={store} link={section.link} className="hero">
-          <Picture image={section.image} sizes="100vw" eager={first} />
-          <span className="copy">
-            <span className="h">{section.heading}</span>
-            {section.subheading && <span>{section.subheading}</span>}
-          </span>
-        </Maybe>
+        <section>
+          <div className="banners" style={{ gridTemplateColumns: '1fr' }}>
+            <Maybe store={store} link={section.link} className="banner">
+              <Picture image={section.image} sizes="100vw" eager={first} />
+              <div className="txt">
+                <div>
+                  <h3>{section.heading}</h3>
+                  {section.subheading && <p>{section.subheading}</p>}
+                </div>
+              </div>
+            </Maybe>
+          </div>
+        </section>
       );
     case 'BANNER_ROW':
       return (
-        <div className="banners">
-          {section.banners.map((b) => (
-            <BannerCard key={b.id} store={store} banner={b} />
-          ))}
-        </div>
+        <section>
+          <div className="banners">
+            {section.banners.map((b) => (
+              <BannerCard key={b.id} store={store} banner={b} />
+            ))}
+          </div>
+        </section>
       );
     case 'PRODUCT_RAIL':
       return (
-        <section className="sect">
+        <section>
           <div className="top">
             <h2>{section.heading}</h2>
           </div>
-          <div className="grid three">
-            {section.products.map((p) => (
-              <ProductCard key={p.id} store={store} product={p} />
+          <div className="pgrid">
+            {section.products.map((p, i) => (
+              <ProductCard key={p.id} store={store} product={p} index={i} />
             ))}
           </div>
         </section>
@@ -129,10 +133,14 @@ export function SectionView({
       return <CategoryTiles store={store} heading={section.heading} tiles={section.categories} />;
     case 'TEXT':
       // Sanitized by the API: only listed blocks and safe links.
-      return <div className="sect prose" dangerouslySetInnerHTML={{ __html: section.html }} />;
+      return (
+        <section>
+          <div className="prose" dangerouslySetInnerHTML={{ __html: section.html }} />
+        </section>
+      );
     case 'FAQ':
       return (
-        <section className="sect prose">
+        <section className="prose">
           <h2>{section.heading ?? t('faq')}</h2>
           {section.items.map((item) => (
             <details key={item.question}>

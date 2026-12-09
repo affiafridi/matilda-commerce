@@ -15,13 +15,12 @@ Initially **English and Arabic**. Storefront i18n via **next-intl**. Language av
 - Language fallback (e.g., ar → en) with visible handling of missing translations.
 - Admin must make translation status visible and editable ([ADMIN-PANEL](ADMIN-PANEL.md) Translations module).
 
-## URL strategy [Proposed — must be reviewed before implementation]
+## URL strategy [Approved 2026-12-08: English unprefixed, Arabic `/ar`, no country — see DECISIONS]
 
 ```text
-{brand-domain}/ae/en
-{brand-domain}/ae/ar
-{brand-domain}/sa/en
-{brand-domain}/sa/ar
+{brand-domain}/
+{brand-domain}/ar
+(a second country uses its own domain)
 ```
 
 - Each language/market URL needs self-referencing canonical + full hreflang set (`en-AE`, `ar-AE`, `x-default`) — [SEO](SEO.md).

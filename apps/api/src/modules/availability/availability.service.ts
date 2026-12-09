@@ -274,6 +274,41 @@ export class AvailabilityService {
     });
   }
 
+  /**
+   * The last moment to order for delivery today, from the same-day slots of the market, or null
+   * when there is none. A storefront countdown only: checkout still evaluates the real cart.
+   */
+  async sameDayCutoff(brandId: string, marketId: string, now = new Date()) {
+    return this.access.runPublic(brandId, async (tx) => {
+      const market = await tx.market.findFirst({ where: { id: marketId, status: 'ACTIVE' } });
+      if (!market) throw notFound('Market');
+      const today = localNow(now, market.timezone).date;
+      const day = new Date(`${today}T00:00:00.000Z`);
+      const method = await tx.deliveryMethod.findFirst({
+        where: { marketId, status: 'ACTIVE', kind: 'SAME_DAY' },
+      });
+      if (!method) return null;
+      const slots = await tx.deliverySlot.findMany({
+        where: {
+          marketId,
+          status: 'ACTIVE',
+          weekday: weekdayOf(today),
+          cutoffDaysBefore: 0,
+          methods: { has: 'SAME_DAY' },
+        },
+      });
+      const closures = await tx.deliveryClosure.findMany({
+        where: { closedOn: day, OR: [{ marketId: null }, { marketId }] },
+      });
+      const open = slots
+        .filter((s) => !closures.some((c) => c.branchId === null || c.branchId === s.branchId))
+        .map((s) => zonedInstant(today, toMinutes(fromTime(s.cutoffTime)), market.timezone))
+        .filter((cutoff) => cutoff > now)
+        .sort((a, b) => b.getTime() - a.getTime());
+      return open[0]?.toISOString() ?? null;
+    });
+  }
+
   async evaluate(
     brandId: string,
     marketId: string,

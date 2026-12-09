@@ -49,12 +49,36 @@ const attributeFilters = z
     return [...wanted.keys()].sort().map((key) => ({ key, values: [...wanted.get(key)!].sort() }));
   });
 
+/**
+ * `within=for-her,for-kids&within=roses`: also in any category of one group, and in every group.
+ * Narrows a category or search page without leaving it.
+ */
+const withinFilters = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((raw, ctx) => {
+    const groups = (raw === undefined ? [] : [raw].flat()).map((item) => item.split(',').sort());
+    const bad = (slug: string) => slug.length > 160 || !slug.trim();
+    if (groups.length > 4 || groups.some((g) => g.length > 20 || g.some(bad))) {
+      ctx.addIssue({ code: 'custom', message: 'Write each group as category,category' });
+      return z.NEVER;
+    }
+    return groups.map((g) => g.join(',')).sort();
+  });
+
 /** A price in the currency's minor units (fils for AED), as everywhere else. */
 const priceBound = z.coerce.number().int().min(0).max(1_000_000_000).optional();
 
 export const publicProductListQuery = publicFilterQuery
   .extend({
+    /** Only these products, e.g. the ones in a cart. Those no longer live are left out. */
+    ids: z
+      .string()
+      .transform((v) => v.split(',').sort())
+      .pipe(z.array(z.uuid()).max(50))
+      .optional(),
     attr: attributeFilters,
+    within: withinFilters,
     minPrice: priceBound,
     maxPrice: priceBound,
     sort: z.enum(['featured', 'newest', 'price_asc', 'price_desc']).default('featured'),
@@ -110,6 +134,8 @@ interface PriceRow {
 }
 
 interface AddonItemOut {
+  /** What a cart line sends to choose this item. */
+  id: string;
   key: string | null;
   kind: string;
   label: string;
@@ -197,11 +223,22 @@ export class PublicCatalogService {
   }
 
   products(tenant: ResolvedTenant, query: ListQuery) {
-    const { language: _l, market: _m, attr, ...rest } = query;
-    const params = { ...rest, attr: attr.map((a) => `${a.key}:${a.values.join(',')}`).join(';') };
+    const { language: _l, market: _m, attr, within, ...rest } = query;
+    const params = {
+      ...rest,
+      within: within.join(';'),
+      attr: attr.map((a) => `${a.key}:${a.values.join(',')}`).join(';'),
+    };
     return this.cached(tenant, query, 'products', params, async (tx, ctx) => {
       const { page, limit } = query;
       const and = await this.scopeWhere(tx, ctx, query);
+      if (query.ids) and.push({ id: { in: query.ids } });
+      for (const group of within) {
+        const ids = await Promise.all(
+          group.split(',').map((slug) => this.categoryIds(tx, ctx, slug)),
+        );
+        and.push({ categoryLinks: { some: { categoryId: { in: ids.flat() } } } });
+      }
       for (const a of attr) {
         and.push({
           ProductAttributeProductRel0: {
@@ -574,21 +611,21 @@ export class PublicCatalogService {
   // ---------------------------------------------------------------------------------------------
 
   /** Context resolution, cache lookup and the scoped read in one place. */
-  private cached<T>(
+  private async cached<T>(
     tenant: ResolvedTenant,
     query: ContextQuery,
     resource: string,
     params: Record<string, unknown>,
     load: (tx: Tx, ctx: Ctx) => Promise<T>,
   ): Promise<T> {
-    return this.access.runPublic(tenant.brand.id, async (tx) => {
-      const ctx = await this.context(tx, tenant, query);
-      const key = catalogCacheKey(ctx, resource, params);
-      // The load runs in its own transaction so a cache fill never outlives the request's scope.
-      return this.cache.get(key, () =>
-        this.access.runPublic(ctx.brandId, (inner) => load(inner, ctx)),
-      );
-    });
+    // One transaction after the other, never one inside the other: a request that holds a
+    // connection while asking for a second one can use up the pool and stall every request.
+    const ctx = await this.access.runPublic(tenant.brand.id, (tx) =>
+      this.context(tx, tenant, query),
+    );
+    return this.cache.get(catalogCacheKey(ctx, resource, params), () =>
+      this.access.runPublic(ctx.brandId, (tx) => load(tx, ctx)),
+    );
   }
 
   /**
@@ -748,6 +785,12 @@ export class PublicCatalogService {
           madeToOrder: p.madeToOrder,
           price: { ...lowest, from: p.type === 'VARIABLE' && money.length > 1 },
           image: (mainAsset && images.get(mainAsset)) || null,
+          // A card shows these one after another, and offers the sizes when there are several.
+          images: media
+            .filter((m) => m.productId === p.id)
+            .slice(0, 4)
+            .flatMap((m) => images.get(m.mediaAssetId) ?? []),
+          options: p.type === 'VARIABLE' ? money.length : 0,
         },
       ];
     });
@@ -1076,6 +1119,7 @@ export class PublicCatalogService {
           if (!price || !label) return []; // an add-on with no price here is not offered here
           return [
             {
+              id: i.id,
               key: i.key,
               kind: i.kind,
               label,
@@ -1099,6 +1143,7 @@ export class PublicCatalogService {
         const money = this.money(ctx, row);
         return [
           {
+            id: i.id,
             key: null,
             kind: i.kind,
             label: name,

@@ -1,15 +1,19 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
-export type NewsletterWords = Record<
-  'title' | 'text' | 'label' | 'placeholder' | 'subscribe' | 'consent' | 'closed',
-  string
->;
-
-/** There is no sign-up service yet, so sending says so and keeps nothing. */
-export function Newsletter({ words }: { words: NewsletterWords }) {
-  const [sent, setSent] = useState(false);
+/** The email band above the footer on the home page. Sign-up is not open yet, and says so. */
+export function Newsletter({
+  home,
+  words,
+}: {
+  home: string;
+  words: Record<'title' | 'text' | 'label' | 'placeholder' | 'subscribe' | 'closed', string>;
+}) {
+  const [asked, setAsked] = useState(false);
+  // The server sees the inner /en address and the browser the plain one.
+  if ((usePathname().replace(/^\/en(?=\/|$)/, '') || '/') !== home) return null;
   return (
     <div className="fnews">
       <div>
@@ -20,26 +24,18 @@ export function Newsletter({ words }: { words: NewsletterWords }) {
         className="fform"
         onSubmit={(e) => {
           e.preventDefault();
-          setSent(true);
+          setAsked(true);
         }}
       >
-        <label className="vh" htmlFor="news-email">
+        <label className="vh" htmlFor="fe">
           {words.label}
         </label>
-        <input
-          id="news-email"
-          type="email"
-          autoComplete="email"
-          placeholder={words.placeholder}
-          required
-        />
-        <button className="btn">{words.subscribe}</button>
-        <label className="fconsent">
-          <input type="checkbox" required />
-          {words.consent}
-        </label>
-        <p className="fconsent" role="status">
-          {sent ? words.closed : ''}
+        <input id="fe" type="email" required placeholder={words.placeholder} />
+        <button type="submit" className="btn">
+          {words.subscribe}
+        </button>
+        <p className="fnote" role="status">
+          {asked && words.closed}
         </p>
       </form>
     </div>

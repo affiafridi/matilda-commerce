@@ -118,7 +118,7 @@ export class PublicSeoService {
     if (!place) throw notFound();
     const origin = (market: MarketPlace) => originOf(market.id);
     const at = (market: MarketPlace, language: string, type: SeoPageType, slug?: string | null) =>
-      `${origin(market)}${storefrontPath(market.iso2, language, type, slug)}`;
+      `${origin(market)}${storefrontPath(language, type, slug)}`;
 
     const subject = await this.subject(tx, ctx, query);
     const translated = subject.slugs.has(ctx.language);

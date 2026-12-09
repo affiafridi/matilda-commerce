@@ -1,0 +1,91 @@
+/* Only what the real shop needs and a static mockup does not. */
+.skip {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -60px;
+  z-index: 99;
+  background: #fff;
+  padding: 10px 16px;
+}
+.skip:focus {
+  top: 8px;
+}
+.nopic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--sand);
+}
+dialog.mnav {
+  margin: 0;
+  margin-inline-end: auto;
+  border: 0;
+  height: 100%;
+  max-height: 100%;
+  color: var(--ink);
+}
+dialog.mnav:not([open]) {
+  display: none;
+}
+dialog.mnav::backdrop {
+  background: rgba(25, 24, 22, 0.32);
+}
+.fnote {
+  grid-column: 1/-1;
+  color: #c9d3cc;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.plain-page {
+  padding: clamp(32px, 3.6vw, 52px) var(--pad);
+}
+.prose {
+  max-width: 760px;
+}
+.prose :is(p, ul, ol, h2, h3) {
+  margin-bottom: 14px;
+}
+.prose ul {
+  list-style: disc;
+  padding-inline-start: 20px;
+}
+.prose ol {
+  list-style: decimal;
+  padding-inline-start: 20px;
+}
+.message {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(40px, 6vw, 80px) var(--pad);
+}
+a.langbtn {
+  display: flex;
+  align-items: center;
+}
+/* behind the header, so its menu panels stay under the pointer */
+.site ~ .scrim {
+  z-index: 25;
+}
+
+/* The mini cart is a dialog, so the page behind it cannot be reached. */
+dialog.drawer {
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  height: 100%;
+  max-height: none;
+  max-width: 100%;
+}
+dialog.drawer:not([open]) {
+  display: none;
+}
+dialog.drawer::backdrop {
+  background: rgba(25, 24, 22, 0.35);
+}
+
+/* The product and cart rows: the band already sets their side space. */
+.home .band > section {
+  padding: 0;
+}

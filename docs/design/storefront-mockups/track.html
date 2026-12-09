@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track an order · Matilda Flower (design mockup v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/shell.css">
+<link rel="stylesheet" href="v2/quick.css">
+<style>
+.ty{position:relative;max-width:760px;margin:0 auto;padding:24px var(--pad) 0;text-align:center;overflow:hidden}
+.tick{width:56px;height:56px;margin:0 auto 10px}
+.tick circle{stroke-dasharray:226;stroke-dashoffset:226;animation:draw .9s var(--ease) .1s forwards}
+.tick path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .45s var(--ease) .8s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ty h1{opacity:0;transform:translateY(14px);animation:rise .7s var(--ease) .5s forwards}
+.no{display:inline-flex;gap:10px;align-items:center;margin-top:4px;color:var(--muted);opacity:0;animation:rise .7s var(--ease) .65s forwards;transform:translateY(14px)}
+.no b{color:var(--ink);font-weight:500;letter-spacing:.04em}
+.no button{display:grid;place-items:center;width:32px;height:32px;color:var(--muted)}
+.no button:hover{color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 0;position:relative;opacity:0;animation:show .6s .9s forwards}
+@keyframes show{to{opacity:1}}
+.steps::before,.steps::after{content:"";position:absolute;top:7px;inset-inline:12.5%;height:1px;background:var(--line)}
+.steps::after{background:var(--green);inset-inline-end:auto;width:50%}
+@keyframes bar{to{width:25%}}
+.steps li{position:relative;z-index:1;display:grid;justify-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.steps li::before{content:"";width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px var(--field)}
+.steps li.on{color:var(--ink)}
+.steps li.on::before{background:var(--green);box-shadow:0 0 0 4px #fff,0 0 0 5px var(--green)}
+.steps li.next::before{box-shadow:inset 0 0 0 1px var(--green)}
+.card2{display:grid;grid-template-columns:1fr 1fr;gap:18px;text-align:start;background:var(--cream);padding:22px;margin-top:22px;opacity:0;animation:rise .7s var(--ease) 1.1s forwards;transform:translateY(14px)}
+.card2 h2{font-size:13px;font-weight:400;color:var(--muted);margin-bottom:6px;letter-spacing:0}
+.card2 .q{font-style:italic}
+.items{grid-column:1/-1;border-top:1px solid var(--line);padding-top:18px;display:grid;gap:12px}
+.it{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center}
+.it figure{aspect-ratio:4/5;overflow:hidden}
+.it small{display:block;color:var(--muted);font-size:13px}
+.it span:last-child{font-variant-numeric:tabular-nums}
+.paid{grid-column:1/-1;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;font-size:1.1rem}
+.ctas{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.save{margin:32px auto 0;max-width:520px;border-top:1px solid var(--line);padding-top:22px;text-align:start}
+.save p{margin-bottom:14px}
+.save form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.save .btn{height:50px}
+.petals{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.petals i{position:absolute;top:-30px;width:12px;height:16px;border-radius:80% 0 80% 0;opacity:0;animation:petal linear forwards}
+@keyframes petal{8%{opacity:.85}100%{opacity:0;transform:translate(var(--x),620px) rotate(var(--r))}}
+@media (max-width:980px){
+  .ty{padding:20px 16px 0}
+  .card2{grid-template-columns:1fr;padding:20px}
+  .steps li{font-size:12px}
+  .save form{grid-template-columns:1fr}
+  .ctas .btn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){.petals{display:none}}
+/* tighter spacing */
+@media (min-width:981px){
+.ty{padding-top:12px}
+.tick{width:44px;height:44px;margin-bottom:4px}
+.no{margin-top:0}
+.steps{margin-top:12px}
+.steps li{gap:6px}
+.card2{margin-top:14px;padding:16px 18px;gap:10px 18px}
+.card2 h2{margin-bottom:2px}
+.items{padding-top:10px;gap:8px}
+.paid{padding-top:10px}
+.ctas{margin-top:12px}
+.ctas .btn{height:46px}
+.save{margin-top:18px;padding-top:14px}
+.save p{margin-bottom:8px}
+.save input{height:44px}
+}
+
+/* tracking: the same pieces as thank-you, plus a two-field search */
+.ty h1,.ty .no,.steps,.card2{opacity:1;transform:none;animation:none}
+.find{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:start;text-align:start;margin-top:18px}
+.find .btn{height:50px;margin-top:23px}
+.lead{color:var(--muted);margin-top:6px}
+.miss{color:#b3202c;font-size:14px;margin-top:10px}
+.it{grid-template-columns:1fr auto}
+@media (max-width:700px){.find{grid-template-columns:1fr}.find .btn{margin-top:0}}
+</style>
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
+</head>
+<body data-page="track">
+<main id="main">
+  <div class="ty">
+    <h1 data-t="title">Track your order</h1>
+    <p class="lead" data-t="lead">Enter your order number and the email you ordered with.</p>
+    <form class="find" id="find" novalidate>
+      <label class="field"><span data-t="number">Order number</span><input name="no" value="MATI-100001" dir="ltr"></label>
+      <label class="field"><span data-t="email">Email</span><input name="email" type="email" value="sara@example.com" dir="ltr"></label>
+      <button class="btn" data-t="show">Show order</button>
+    </form>
+    <p class="miss" id="miss" role="alert" hidden data-t="miss">We could not find that order. Check the number and the email.</p>
+
+    <div id="result">
+      <p class="no" style="margin-top:22px"><span data-t="order">Order</span> <b dir="ltr">MATI-100001</b></p>
+      <ol class="steps" aria-label="Order progress">
+        <li data-t="s1" class="on">Received</li><li data-t="s2" class="on">Being arranged</li><li data-t="s3" class="on" aria-current="step">On the way</li><li data-t="s4" class="next">Delivered</li>
+      </ol>
+      <div class="card2">
+        <div><h2 data-t="to">Delivering to</h2><p>Sara Ahmed<br><span class="muted">Marina Gate 2, Dubai Marina, Dubai</span></p></div>
+        <div><h2 data-t="when">When</h2><p>Thu 10 Dec, 1 PM – 3 PM</p></div>
+        <div style="grid-column:1/-1"><h2 data-t="msg">Card message</h2><p class="q">“Happy birthday, Sara!”</p></div>
+        <div class="items">
+          <div class="it"><div>White Roses Box<small>15 stems</small></div><span>AED 170</span></div>
+          <div class="it"><div data-t="delivery">Delivery</div><span>AED 25</span></div>
+        </div>
+        <p class="paid"><span data-t="due">To pay on delivery</span><b style="font-weight:500">AED 195</b></p>
+      </div>
+      <div class="ctas"><a class="btn line" href="shop.html" data-t="more">Keep shopping</a></div>
+    </div>
+  </div>
+</main>
+<script src="v2/shell.js"></script>
+<script>
+(() => {
+  const { $ } = MF;
+  MF.words({
+    title: ['Track your order', 'تتبع طلبك'], lead: ['Enter your order number and the email you ordered with.', 'أدخل رقم الطلب والبريد الإلكتروني الذي طلبت به.'],
+    number: ['Order number', 'رقم الطلب'], email: ['Email', 'البريد الإلكتروني'], show: ['Show order', 'عرض الطلب'],
+    miss: ['We could not find that order. Check the number and the email.', 'لم نجد هذا الطلب. تحقق من الرقم والبريد الإلكتروني.'],
+    order: ['Order', 'الطلب'], s1: ['Received', 'تم الاستلام'], s2: ['Being arranged', 'قيد التنسيق'], s3: ['On the way', 'في الطريق'], s4: ['Delivered', 'تم التوصيل'],
+    to: ['Delivering to', 'التوصيل إلى'], when: ['When', 'الموعد'], msg: ['Card message', 'رسالة البطاقة'], delivery: ['Delivery', 'التوصيل'],
+    due: ['To pay on delivery', 'المبلغ المطلوب عند التسليم'], more: ['Keep shopping', 'متابعة التسوق'],
+  });
+  /* mockup only: any other number shows the "not found" state */
+  $('#find').onsubmit = (e) => { e.preventDefault(); const ok = e.target.no.value.trim().toUpperCase() === 'MATI-100001'; $('#miss').hidden = ok; $('#result').hidden = !ok; };
+})();
+</script>
+</body>
+</html>

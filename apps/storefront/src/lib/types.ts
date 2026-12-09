@@ -12,6 +12,57 @@ export interface ProductCard {
   name: string;
   price: { currency: string; display: string; from: boolean; onSale: boolean };
   image: Picture | null;
+  /** List responses only: up to four photos, and how many sizes can be chosen. */
+  images?: Picture[];
+  options?: number;
+}
+
+export interface Money {
+  currency: string;
+  amount: number;
+  display: string;
+}
+
+export interface Variation {
+  id: string;
+  price: Money;
+  choices: Array<{ attribute: string; attributeLabel: string; value: string; valueLabel: string }>;
+}
+
+export interface AddonGroup {
+  key: string;
+  label: string;
+  required: boolean;
+  minSelect: number;
+  maxSelect: number | null;
+  items: Array<{
+    id: string;
+    key: string | null;
+    label: string;
+    maxQuantity: number;
+    price: Money;
+  }>;
+}
+
+export interface ProductDetail {
+  id: string;
+  type: 'SIMPLE' | 'VARIABLE' | 'BUNDLE';
+  slug: string;
+  name: string;
+  shortDescription: string | null;
+  description: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  price: Money & { from: boolean };
+  image: Picture | null;
+  images: Picture[];
+  minQuantity: number;
+  maxQuantity: number | null;
+  categories: Array<{ slug: string; name: string }>;
+  attributes: Filters['attributes'];
+  variations: Variation[];
+  options: Array<{ required: boolean }>;
+  addons: AddonGroup[];
 }
 
 export interface Category {
@@ -71,6 +122,7 @@ export type Section =
   | { type: 'FAQ'; heading: string | null; items: Array<{ question: string; answer: string }> };
 
 export interface Filters {
+  price: { currency: string; min: number; max: number } | null;
   attributes: Array<{
     key: string;
     values: Array<{ key: string; label: string; colorHex: string | null }>;
