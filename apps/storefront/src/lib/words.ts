@@ -1,5 +1,6 @@
 import { themeOf } from '@/themes';
 import type { Store } from './server';
+import type { Text } from '@/themes/matilda-flower';
 
 /** The words the product page and the cart windows show, in the page's language. */
 export function buyWords(store: Store) {
@@ -85,3 +86,35 @@ export function checkoutWords(store: Store) {
 }
 
 export type CheckoutWords = NonNullable<ReturnType<typeof checkoutWords>>;
+
+/** The words and photographs of the sign-in, sign-up and password screens. */
+export function accountWords(store: Store) {
+  const { theme, say } = themeOf(store);
+  if (!theme) return null;
+  const link = (list: Array<[Text, string]>, slug: string) => {
+    const found = list.find(([, path]) => path.endsWith(`/${slug}`));
+    return found ? { label: say(found[0]), path: found[1] } : null;
+  };
+  const entries = Object.entries(theme.account).map(([key, value]) => [key, say(value)]);
+  return {
+    words: Object.fromEntries(entries) as Record<keyof typeof theme.account, string>,
+    photos: theme.accountPhotos,
+    privacy: link(theme.legal, 'privacy'),
+    terms: link(theme.legal, 'terms'),
+  };
+}
+
+export type AccountWords = NonNullable<ReturnType<typeof accountWords>>;
+
+/** The words of the signed-in account area, with the order and delivery words it shares with checkout. */
+export function meWords(store: Store) {
+  const { theme, say } = themeOf(store);
+  if (!theme) return null;
+  const entries = Object.entries(theme.me).map(([key, value]) => [key, say(value)]);
+  return {
+    me: Object.fromEntries(entries) as Record<keyof typeof theme.me, string>,
+    shared: checkoutWords(store) as NonNullable<ReturnType<typeof checkoutWords>>,
+  };
+}
+
+export type MeWords = NonNullable<ReturnType<typeof meWords>>;

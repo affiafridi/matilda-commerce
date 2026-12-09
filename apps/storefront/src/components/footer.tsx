@@ -17,8 +17,10 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
   const published = shop.published.FOOTER.length ? shop.published.FOOTER : null;
   const columns = published ?? (theme ? null : shop.fallback.slice(0, 4));
 
-  // A link to a category that does not exist is left out.
+  // A link to a category that does not exist is left out, and so is the tracking page when the
+  // market has switched order tracking off.
   const exists = (target: string) => {
+    if (target === '/track') return store.market.orderTrackingEnabled;
     const category = /^\/categories\/([^?]+)/.exec(target)?.[1];
     return !category || shop.categories.has(category);
   };
@@ -47,9 +49,11 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
           <div key={column.label}>
             <h3>{column.children.length ? column.label : item(column)}</h3>
             <ul>
-              {column.children.map((child) => (
-                <li key={child.label}>{item(child)}</li>
-              ))}
+              {column.children
+                .filter((child) => !(child.link?.kind === 'PATH' && !exists(child.link.path)))
+                .map((child) => (
+                  <li key={child.label}>{item(child)}</li>
+                ))}
             </ul>
           </div>
         ))}

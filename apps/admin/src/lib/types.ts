@@ -38,6 +38,7 @@ export interface Market {
   code: string;
   status: MarketStatus;
   timezone: string;
+  orderTrackingEnabled: boolean;
   country: { iso2: string; name: string };
   currencies: Array<{ currencyCode: string; isDefault: boolean }>;
   languages: Array<{ languageCode: string; isDefault: boolean }>;

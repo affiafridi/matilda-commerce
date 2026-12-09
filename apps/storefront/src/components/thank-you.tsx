@@ -13,10 +13,13 @@ const never = () => () => {};
 export function ThankYou({
   base,
   home,
+  tracking,
   words,
 }: {
   base: string;
   home: string;
+  /** False when the market has switched order tracking off. */
+  tracking: boolean;
   words: CheckoutWords;
 }) {
   const router = useRouter();
@@ -129,10 +132,12 @@ export function ThankYou({
       </div>
 
       <div className="ctas">
-        <Link className="btn" href={`${base}/track`}>
-          {words.trackOrder}
-        </Link>
-        <Link className="btn line" href={home}>
+        {tracking && (
+          <Link className="btn" href={`${base}/track`}>
+            {words.trackOrder}
+          </Link>
+        )}
+        <Link className={tracking ? 'btn line' : 'btn'} href={home}>
           {words.shopMore}
         </Link>
       </div>

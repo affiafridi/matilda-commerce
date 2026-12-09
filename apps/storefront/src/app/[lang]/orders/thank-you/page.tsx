@@ -14,5 +14,12 @@ export default async function Page({ params }: Props) {
   const store = await getStore(lang);
   const words = checkoutWords(store);
   if (!words) notFound();
-  return <ThankYou base={store.base} home={store.home} words={words} />;
+  return (
+    <ThankYou
+      base={store.base}
+      home={store.home}
+      tracking={store.market.orderTrackingEnabled}
+      words={words}
+    />
+  );
 }

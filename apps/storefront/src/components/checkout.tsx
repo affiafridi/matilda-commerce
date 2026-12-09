@@ -15,16 +15,8 @@ import { money } from '@/lib/money';
 import type { CheckoutWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
 import { type PlacedOrder, rememberOrder } from './placed-order';
-import {
-  addDays,
-  type Days,
-  DeliveryPicker,
-  dayText,
-  type Slot,
-  slotText,
-  todayIn,
-  type When,
-} from './delivery-picker';
+import { addDays, dayText, slotText, todayIn } from '@/lib/dates';
+import { type Days, DeliveryPicker, type Slot, type When } from './delivery-picker';
 
 const EMPTY = {
   rname: '',

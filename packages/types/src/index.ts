@@ -60,6 +60,8 @@ export interface StorefrontMarket {
   status: 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
   country: { iso2: string; name: string };
   timezone: string;
+  /** False when customers cannot follow orders here (no /track page, no delivery progress). */
+  orderTrackingEnabled: boolean;
   currencies: StorefrontCurrency[];
   languages: StorefrontLanguage[];
 }

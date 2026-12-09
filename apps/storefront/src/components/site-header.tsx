@@ -42,6 +42,8 @@ interface Props {
   mobile: NavEntry[];
   cities: Array<{ code: string; name: string }>;
   base: string;
+  /** False when the market has switched order tracking off. */
+  tracking: boolean;
   logo: string;
   brand: string;
   language: { code: string; name: string } | null;
@@ -406,9 +408,11 @@ export function SiteHeader(props: Props) {
         <Link className="plain" href={`${base}/account`}>
           {words.account}
         </Link>
-        <Link className="plain" href={`${base}/track`}>
-          {words.track}
-        </Link>
+        {props.tracking && (
+          <Link className="plain" href={`${base}/track`}>
+            {words.track}
+          </Link>
+        )}
       </dialog>
     </>
   );

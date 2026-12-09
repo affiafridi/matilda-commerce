@@ -2,6 +2,28 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-09 — Signed-in account area
+
+- Storefront: orders list, one order (items, totals, delivery, card message, invoice link, progress bar when the market has tracking on), my details (name, mobile, email language, marketing choice, password change, delete account) and saved addresses (add, edit, make default, remove), English and Arabic, to the approved panel mockup.
+- API: customer saved addresses `/customer/addresses` (brand and customer scoped, emirate must be an active delivery area of the brand, max 10); customer order lines now carry `productId` so photos can be shown.
+- The CSRF token from sign-in is kept in a script-readable cookie `mf_csrf` set by the storefront customer route and sent back as `X-CSRF-Token`; the route handler allowlists methods and paths.
+- Date and time text helpers moved to `lib/dates.ts`.
+
+## 2026-12-09 — Order tracking on or off per market
+
+- New market setting `orderTrackingEnabled` (migration `20261209100000_market_order_tracking`, default on), changed in the admin market screen by anyone with `markets.manage`. Off: the guest order lookup answers as for an unknown order, the storefront hides the Track an order links and the Track order button, and `/track` is not found.
+
+## 2026-12-09 — Account area mockup
+
+- Panel version: `docs/design/storefront-mockups/account-area-panels.html` (the list layout on a light page, each order, address and section in its own white panel with a light border).
+- Card version for comparison: `docs/design/storefront-mockups/account-area-cards.html` (orders and addresses as a grid of cards, order and details in cards).
+
+- Signed-in account area designed for review (`docs/design/storefront-mockups/account-area.html`): orders, one order, details and password, addresses. Third pass: title and tabs on one line, one slim row per order and address, order and details each fit one screen, new address replaces the list while open.
+
+## 2026-12-09 — Sign-in, sign-up and password screens
+
+- Storefront screens to the account mockup: sign in (`/account`), create account, forgot password, new password and email confirmation (`/account/register`, `/account/forgot-password`, `/account/reset-password`, `/account/verify-email`), English and Arabic. They reach the API only through an allowlisted route (`/api/v1/customer/auth/*`).
+
 ## 2026-12-08 — Order tracking
 
 - Guest order tracking at `/track` (order number and email), linked from the footer and the thank-you page. `track` is a reserved category address.

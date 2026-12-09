@@ -6,7 +6,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useScope } from '@/components/scope-context';
-import { DataTable, Drawer, PageHeader, SelectField, StatusTag } from '@/components/ui/kit';
+import {
+  Checkbox,
+  DataTable,
+  Drawer,
+  PageHeader,
+  SelectField,
+  StatusTag,
+} from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useAdminContext, useCan } from '@/lib/auth';
 import { applyApiError, parseCodes } from '@/lib/forms';
@@ -19,6 +26,7 @@ const schema = z.object({
   code: z.string().trim(),
   timezone: z.string().trim().min(3, 'Enter a timezone such as Asia/Dubai.').max(64),
   status: z.enum(['DRAFT', 'ACTIVE', 'SUSPENDED']),
+  orderTrackingEnabled: z.boolean(),
   defaultCurrency: z.string().trim().length(3, 'Use a 3-letter currency code.'),
   otherCurrencies: z.string().trim(),
   defaultLanguage: z.string().trim().min(2, 'Enter a language code such as en.').max(10),
@@ -32,6 +40,7 @@ const EMPTY: Values = {
   code: '',
   timezone: '',
   status: 'DRAFT',
+  orderTrackingEnabled: true,
   defaultCurrency: '',
   otherCurrencies: '',
   defaultLanguage: '',
@@ -148,6 +157,7 @@ function MarketDrawer({
         code: target.code,
         timezone: target.timezone,
         status: target.status,
+        orderTrackingEnabled: target.orderTrackingEnabled,
         defaultCurrency: cur,
         otherCurrencies: target.currencies
           .filter((c) => !c.isDefault)
@@ -188,12 +198,14 @@ function MarketDrawer({
             code: v.code.toLowerCase(),
             timezone: v.timezone,
             status: v.status,
+            orderTrackingEnabled: v.orderTrackingEnabled,
             currencies,
             languages,
           })
         : http.patch(`/admin/markets/${(target as Market).id}`, {
             timezone: v.timezone,
             status: v.status,
+            orderTrackingEnabled: v.orderTrackingEnabled,
             currencies,
             languages,
           });
@@ -277,7 +289,13 @@ function MarketDrawer({
           <option value="ACTIVE">Active</option>
           <option value="SUSPENDED">Suspended</option>
         </SelectField>
-        <div className="grid grid-cols-2 gap-x-3">
+        <Checkbox
+          label="Customers can track orders"
+          help="Switch off for a shop without its own delivery. This hides the Track order page and the delivery progress in the shop."
+          disabled={!canManage}
+          {...register('orderTrackingEnabled')}
+        />
+        <div className="mt-4 grid grid-cols-2 gap-x-3">
           <TextField
             label="Default currency"
             disabled={!canManage}

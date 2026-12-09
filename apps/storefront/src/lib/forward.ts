@@ -8,12 +8,18 @@ const API = `${(process.env.API_INTERNAL_URL?.trim() || 'http://localhost:4000')
  * paths may come through.
  */
 export function forward(request: NextRequest, path: string, body: string | undefined) {
-  const market = request.nextUrl.searchParams.get('market') ?? '';
+  const params = request.nextUrl.searchParams;
+  const market = params.get('market') ?? '';
+  // Paging is the only thing besides the market that a browser may add.
+  const paging = ['page', 'limit']
+    .filter((name) => params.has(name))
+    .map((name) => `&${name}=${encodeURIComponent(params.get(name) ?? '')}`)
+    .join('');
   // The header in which the server in front of this one puts the visitor's address. Unset means
   // none is trusted: a visitor could write the header themselves and dodge the request limit.
   const ipHeader = process.env.CLIENT_IP_HEADER?.trim();
   const visitorIp = ipHeader ? request.headers.get(ipHeader) : null;
-  return fetch(`${API}${path}?market=${encodeURIComponent(market)}`, {
+  return fetch(`${API}${path}?market=${encodeURIComponent(market)}${paging}`, {
     method: request.method,
     headers: {
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
@@ -22,6 +28,10 @@ export function forward(request: NextRequest, path: string, body: string | undef
       'X-Forwarded-Host': request.headers.get('host') ?? '',
       'X-Matilda-Proxy-Secret': process.env.TRUSTED_PROXY_SECRET ?? '',
       'X-Matilda-Visitor': '1',
+      // The signed-in customer's own token; the API checks it against the session.
+      ...(request.headers.get('x-csrf-token') && {
+        'X-CSRF-Token': request.headers.get('x-csrf-token') ?? '',
+      }),
       ...(visitorIp && { 'X-Matilda-Visitor-Ip': visitorIp }),
     },
     body,

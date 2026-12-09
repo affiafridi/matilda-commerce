@@ -53,7 +53,7 @@ These mockups replace `refined.html` as the design reference. The header, home p
 | Hearts (saved items) | Later (decision D8-06). Hide the hearts at launch, or build now |
 | Newsletter sign-up | Later; hide or keep "not open yet" |
 | Emails (verify, reset, order) | Needs an email provider |
-| Saved addresses | Table exists, no API (step 9) |
+| Saved addresses | Built (step 9): customer API `/customer/addresses`, account screen |
 
 To confirm while building: category together with "For whom" filtering, colour choice on a product (needs colour sizes in the catalog), flower and size filters (need products tagged), "add a password" on the thank-you page linking the guest order to the new account.
 
@@ -74,7 +74,7 @@ Search results (reuses the shop page), order tracking, account area (orders, add
 | 6 | Checkout with cash on delivery | Place a test order |
 | 7 | Thank you and order tracking | |
 | 8 | CCAvenue payment | Needs credentials |
-| 9 | Account screens and saved addresses | |
+| 9 | Account screens and saved addresses (sign-in, sign-up and password screens built; the account area mockup is waiting for approval) | |
 | 10 | Email, SEO, consent, analytics | |
 | 11 | Arabic, phone, accessibility, speed, security | Approve the phase |
 

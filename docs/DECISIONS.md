@@ -134,6 +134,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 20. Full audit of Cake and Cookies WooCommerce setups (plugins, custom code, workflows) — see [FEATURE-PARITY](FEATURE-PARITY.md).
 21. SEO inventory (URLs, rankings, backlinks) and the 301 map — see [SEO](SEO.md).
 
+## 2026-12-09
+
+- **Order tracking is a per-market switch.** Some shops have a website only, with no drivers or delivery to follow. The platform owner turns tracking off per market (`markets.manage`); the API refuses the guest lookup and the storefront hides the links. Order history in a signed-in account is a separate thing and stays.
+
 ## Assumptions
 
 - A-001: Initial market is UAE; default currency AED; timezone Asia/Dubai; VAT applies (to be confirmed).

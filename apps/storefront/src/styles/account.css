@@ -1,0 +1,430 @@
+/* Account screens: the approved account mockup, kept as it is and scoped to .acct. */
+.acct .u {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+.acct .u:hover {
+  color: var(--green);
+}
+.acct .muted {
+  color: var(--muted);
+}
+.acct h1 {
+  font-weight: 300;
+  font-size: clamp(2rem, 3.2vw, 2.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.acct h1[tabindex='-1']:focus {
+  outline: none;
+}
+.acct .btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  background: var(--green);
+  color: #fff;
+  border: 0;
+  padding: 0 28px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.acct .btn:hover {
+  background: #0f3b2f;
+}
+.acct .btn.line {
+  background: none;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.acct .btn.line:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+.acct .btn[aria-busy='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.acct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: calc(100vh - 187px);
+}
+.acct .pane {
+  display: flex;
+  justify-content: center;
+  padding: clamp(28px, 4vw, 52px) var(--pad);
+}
+.acct .inner {
+  width: 100%;
+  max-width: 420px;
+}
+.acct .photo {
+  position: relative;
+  background: #77747a;
+}
+.acct .photo img {
+  position: sticky;
+  top: 0;
+  height: min(100vh, 100%);
+  min-height: 100%;
+}
+.acct .photo figcaption {
+  position: absolute;
+  inset-inline-start: 24px;
+  bottom: 20px;
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+.acct .lead {
+  margin: 12px 0 32px;
+  color: var(--muted);
+  max-width: 38ch;
+}
+.acct .back {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+.acct .back:hover {
+  color: var(--green);
+}
+[dir='rtl'] .acct .flip {
+  transform: scaleX(-1);
+}
+.acct form {
+  display: grid;
+  gap: 20px;
+}
+.acct .field label,
+.acct .field .lbl {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.acct .field input {
+  width: 100%;
+  height: 52px;
+  border: 1px solid var(--field);
+  background: #fff;
+  padding: 0 14px;
+  font-size: 16px;
+  border-radius: 0;
+}
+.acct .field input:hover {
+  border-color: var(--ink);
+}
+.acct .field input:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.acct .field .opt {
+  color: var(--muted);
+}
+.acct .pw {
+  position: relative;
+}
+.acct .pw input {
+  padding-inline-end: 72px;
+}
+.acct .pw button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 68px;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.acct .pw button:hover {
+  color: var(--green);
+}
+.acct .phone {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.acct .phone span {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--field);
+  border-inline-end: 0;
+  background: var(--cream);
+  color: var(--muted);
+}
+[dir='rtl'] .acct .phone {
+  direction: ltr;
+}
+.acct .hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.acct .rules {
+  list-style: none;
+  font-size: 13px;
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+}
+.acct .rules li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+}
+.acct .rules li::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--field);
+  flex: none;
+}
+.acct .rules li.ok {
+  color: var(--ink);
+}
+.acct .rules li.ok::before {
+  background: var(--green)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 6.2 2.3 2.3 4.7-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E")
+    center/11px no-repeat;
+  border-color: var(--green);
+}
+.acct .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.acct .check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.acct .check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--green);
+  flex: none;
+}
+.acct .small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.acct .or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 32px 0 20px;
+}
+.acct .or::before,
+.acct .or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.acct .invalid input {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.acct .err {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--error);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.acct .err::before {
+  content: '!';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  margin-top: 2px;
+}
+.acct .alert {
+  border-inline-start: 2px solid var(--error);
+  background: #fbf1ef;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.acct .alert b {
+  font-weight: 500;
+  display: block;
+}
+.acct .done {
+  display: grid;
+  gap: 20px;
+}
+.acct .mark {
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--green);
+  display: grid;
+  place-items: center;
+  color: var(--green);
+}
+.acct .mail {
+  background: var(--cream);
+  padding: 16px 18px;
+  font-size: 14px;
+}
+.acct .mail b {
+  font-weight: 500;
+  word-break: break-all;
+}
+.acct .benefits {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0 0 32px;
+  font-size: 14px;
+}
+.acct .benefits li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.acct .benefits svg {
+  flex: none;
+  color: var(--green);
+}
+@media (max-width: 900px) {
+  .acct {
+    grid-template-columns: 1fr;
+  }
+  .acct .photo {
+    order: -1;
+    height: 150px;
+  }
+  .acct .photo img {
+    position: static;
+    height: 150px;
+    min-height: 0;
+    object-position: 50% 40%;
+  }
+  .acct .photo figcaption {
+    display: none;
+  }
+  .acct .pane {
+    padding-top: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acct * {
+    transition: none !important;
+  }
+}
+.acct .pane {
+  padding-block: 20px 24px;
+}
+.acct h1 {
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem);
+}
+.acct .lead {
+  margin: 4px 0 14px;
+}
+.acct .back {
+  margin-bottom: 12px;
+}
+.acct form {
+  gap: 11px;
+}
+.acct .field label,
+.acct .field .lbl {
+  margin-bottom: 3px;
+}
+.acct .field input {
+  height: 44px;
+}
+.acct .btn {
+  min-height: 46px;
+}
+.acct .or {
+  margin: 16px 0 10px;
+}
+.acct .small {
+  line-height: 1.45;
+}
+.acct .rules {
+  margin-top: 6px;
+  gap: 1px;
+}
+.acct .hint {
+  margin-top: 3px;
+}
+.acct .field .opt {
+  box-shadow: none;
+  padding: 0;
+  background: none;
+}
+.acct .benefits {
+  gap: 3px;
+  margin-bottom: 14px;
+}
+.acct .done {
+  gap: 12px;
+}
+.acct .mark {
+  width: 46px;
+  height: 46px;
+}
+.acct .mail {
+  padding: 10px 14px;
+}
+.acct img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+.acct button,
+.acct input {
+  font: inherit;
+  color: inherit;
+}
+.acct [hidden] {
+  display: none !important;
+}
+.acct :focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.acct .link {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.acct .btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+/* The browser's own reveal icon would sit beside our Show button. */
+.acct input::-ms-reveal,
+.acct input::-ms-clear {
+  display: none;
+}

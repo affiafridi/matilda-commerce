@@ -40,6 +40,7 @@ const CUSTOMER_ORDER = {
     select: {
       revision: true,
       kind: true,
+      productId: true,
       name: true,
       sku: true,
       options: true,
@@ -91,6 +92,7 @@ const view = (o: CustomerOrderRow) => ({
     .filter((l) => l.revision === o.currentRevision)
     .map((l) => ({
       kind: l.kind,
+      productId: l.productId,
       name: l.name,
       sku: l.sku,
       options: l.options,
@@ -149,7 +151,11 @@ export class CustomerOrdersService {
             deliveryDate: v.delivery.date,
             totalMinor: v.totals.totalMinor,
             currency: v.totals.currency,
-            lines: v.lines.map((l) => ({ name: l.name, quantity: l.quantity })),
+            lines: v.lines.map((l) => ({
+              productId: l.productId,
+              name: l.name,
+              quantity: l.quantity,
+            })),
           };
         }),
         total,
@@ -170,7 +176,10 @@ export class CustomerOrdersService {
     });
   }
 
-  /** Guest orders only: an order of a signed-in customer is read after sign-in, not by email. */
+  /**
+   * Guest orders only: an order of a signed-in customer is read after sign-in, not by email. A
+   * market with tracking switched off answers as for an unknown order.
+   */
   lookup(brandId: string, input: GuestOrderLookupInput) {
     return this.scoped(brandId, async (tx) => {
       const o = await tx.customerOrder.findFirst({
@@ -180,6 +189,7 @@ export class CustomerOrdersService {
           customerId: null,
           contactEmail: { equals: input.email, mode: 'insensitive' },
           status: { not: 'DRAFT' },
+          market: { orderTrackingEnabled: true },
         },
         select: CUSTOMER_ORDER,
       });

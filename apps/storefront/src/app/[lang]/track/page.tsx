@@ -14,7 +14,7 @@ export default async function Page({ params }: Props) {
   const { lang } = await params;
   const store = await getStore(lang);
   const words = checkoutWords(store);
-  if (!words) notFound();
+  if (!words || !store.market.orderTrackingEnabled) notFound();
   const areas = await api<{ items: Array<{ id: string; name: string }> }>(
     '/delivery/areas',
     store.query,

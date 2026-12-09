@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
+import { dayText, slotText, todayIn } from '@/lib/dates';
 import { money } from '@/lib/money';
+import { stageOf as stage } from '@/lib/order-stage';
 import type { CheckoutWords } from '@/lib/words';
-import { dayText, slotText, todayIn } from './delivery-picker';
 import { placedOrder } from './placed-order';
 
 /** The parts of the API's order that are shown. */
@@ -27,14 +28,6 @@ interface Order {
     paidMinor: number;
   };
   lines: Array<{ name: Record<string, string>; quantity: number; totalMinor: number }>;
-}
-
-/** How far along the order is: 0 received, 1 being arranged, 2 on the way, 3 delivered. */
-function stage(order: Order) {
-  const f = order.fulfillmentStatus;
-  if (f === 'DELIVERED' || f === 'PICKED_UP' || order.status === 'COMPLETED') return 3;
-  if (f === 'OUT_FOR_DELIVERY' || f === 'FAILED_DELIVERY' || f === 'RETURNED') return 2;
-  return order.status === 'IN_PROGRESS' ? 1 : 0;
 }
 
 export function TrackOrder({
@@ -102,7 +95,7 @@ export function TrackOrder({
       o.status === 'CANCELLED'
         ? words.cancelled
         : ['FAILED_DELIVERY', 'RETURNED'].includes(o.fulfillmentStatus) && words.undelivered;
-    const line: CSSProperties & { '--done': string } = { '--done': `${Math.max(at, 1) * 25}%` };
+    const line: CSSProperties & { '--done': string } = { '--done': `${at * 25}%` };
     return (
       <>
         <p className="no">

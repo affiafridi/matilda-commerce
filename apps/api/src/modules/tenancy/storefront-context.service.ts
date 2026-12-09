@@ -25,6 +25,7 @@ export class StorefrontContextService {
               code: true,
               status: true,
               timezone: true,
+              orderTrackingEnabled: true,
               country: { select: { iso2: true, name: true } },
               currencies: {
                 select: { isDefault: true, currency: true },
@@ -44,6 +45,7 @@ export class StorefrontContextService {
         status: m.status,
         country: m.country,
         timezone: m.timezone,
+        orderTrackingEnabled: m.orderTrackingEnabled,
         currencies: m.currencies.map((c) => ({
           code: c.currency.code,
           symbol: c.currency.symbol,

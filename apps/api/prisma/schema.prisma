@@ -117,6 +117,8 @@ model Market {
   taxRateBps                    Int                    @default(0) @map("tax_rate_bps")
   /// True when shelf prices already contain the tax, false when it is added on top.
   taxInclusive                  Boolean                @default(true) @map("tax_inclusive")
+  /// Whether customers can follow an order here (the /track page and delivery progress). Switched by the platform owner when the market has no delivery of its own.
+  orderTrackingEnabled          Boolean                @default(true) @map("order_tracking_enabled")
   createdAt                     DateTime               @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt                     DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
   brand                         Brand                  @relation(fields: [brandId], references: [id], onDelete: Restrict)

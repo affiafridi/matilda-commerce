@@ -144,6 +144,7 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
       mobile={shop.published.MOBILE.length ? shop.published.MOBILE.map(fromMenu) : entries}
       cities={cities}
       base={store.base}
+      tracking={store.market.orderTrackingEnabled}
       logo={`/brands/${store.brand.themeKey}/logo.png`}
       brand={store.brand.name}
       language={other ? { code: other.code, name: other.nativeName } : null}
