@@ -682,6 +682,7 @@ model Product {
   cartLines                         CartLine[]            @relation("c5_cart_line_product")
   promotionGifts                    Promotion[]           @relation("c5_promotion_gift_product")
   promotionTargets                  PromotionTarget[]     @relation("c5_promotion_target_product")
+  addonAssignments                  AddonAssignment[]     @relation("addon_assignment_product")
 
   @@unique([id, brandId])
   @@unique([brandId, sku])
@@ -830,6 +831,7 @@ model Category {
   translations                   CategoryTranslation[] @relation("category_translation_0")
   DeliveryRestrictionCategoryRel DeliveryRestriction[] @relation("delivery_restriction_28")
   promotionTargets               PromotionTarget[]     @relation("c5_promotion_target_category")
+  addonAssignments               AddonAssignment[]     @relation("addon_assignment_category")
 
   @@unique([id, brandId])
   @@index([brandId, parentId, sortOrder])
@@ -868,6 +870,7 @@ model Collection {
   translations                     CollectionTranslation[] @relation("collection_translation_0")
   DeliveryRestrictionCollectionRel DeliveryRestriction[]   @relation("delivery_restriction_29")
   promotionTargets                 PromotionTarget[]       @relation("c5_promotion_target_collection")
+  addonAssignments                 AddonAssignment[]       @relation("addon_assignment_collection")
 
   @@unique([id, brandId])
   @@index([brandId, status, sortOrder])
@@ -1219,20 +1222,69 @@ model OptionPrice {
 model AddonGroup {
   id           String                  @id @default(uuid(7)) @db.Uuid
   brandId      String                  @map("brand_id") @db.Uuid
-  productId    String                  @map("product_id") @db.Uuid
+  /// Null for a shared group of the extras library; set for a group that belongs to one product only.
+  productId    String?                 @map("product_id") @db.Uuid
   key          String
   required     Boolean                 @default(false)
   minSelect    Int                     @default(0) @map("min_select")
   maxSelect    Int?                    @map("max_select")
   sortOrder    Int                     @default(0) @map("sort_order")
-  product      Product                 @relation("addon_group_0", fields: [productId, brandId], references: [id, brandId], onDelete: Cascade)
+  /// A shared group can be switched off without losing where it was assigned.
+  active       Boolean                 @default(true)
+  /// A shared group can also be browsed on products it is not assigned to.
+  browsable    Boolean                 @default(false)
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  product      Product?                @relation("addon_group_0", fields: [productId, brandId], references: [id, brandId], onDelete: Cascade)
   items        AddonItem[]             @relation("addon_item_0")
   translations AddonGroupTranslation[] @relation("addon_group_translation_0")
+  assignments  AddonAssignment[]       @relation("addon_assignment_group")
 
   @@unique([id, brandId])
   @@unique([productId, key])
   @@index([productId, brandId])
   @@map("addon_group")
+}
+
+enum AddonScope {
+  BRAND
+  CATEGORY
+  COLLECTION
+  PRODUCT
+}
+
+enum AddonEffect {
+  SHOW
+  HIDE
+}
+
+/// Where a shared extras group appears: on the whole brand, a category (and its sub-categories),
+/// a collection or one product; or, with HIDE, where it must not appear. Dates make a set seasonal.
+model AddonAssignment {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  brandId      String      @map("brand_id") @db.Uuid
+  addonGroupId String      @map("addon_group_id") @db.Uuid
+  scope        AddonScope
+  categoryId   String?     @map("category_id") @db.Uuid
+  collectionId String?     @map("collection_id") @db.Uuid
+  productId    String?     @map("product_id") @db.Uuid
+  effect       AddonEffect @default(SHOW)
+  /// Order among sets of the same reach: lower comes first.
+  sortOrder    Int         @default(0) @map("sort_order")
+  startsAt     DateTime?   @map("starts_at") @db.Timestamptz()
+  endsAt       DateTime?   @map("ends_at") @db.Timestamptz()
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  group        AddonGroup  @relation("addon_assignment_group", fields: [addonGroupId, brandId], references: [id, brandId], onDelete: Cascade)
+  category     Category?   @relation("addon_assignment_category", fields: [categoryId, brandId], references: [id, brandId], onDelete: Cascade)
+  collection   Collection? @relation("addon_assignment_collection", fields: [collectionId, brandId], references: [id, brandId], onDelete: Cascade)
+  product      Product?    @relation("addon_assignment_product", fields: [productId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@index([brandId, scope])
+  @@index([addonGroupId, brandId])
+  @@index([categoryId, brandId])
+  @@index([collectionId, brandId])
+  @@index([productId, brandId])
+  @@map("addon_assignment")
 }
 
 model AddonItem {
@@ -1245,6 +1297,8 @@ model AddonItem {
   key                          String?
   maxQuantity                  Int                    @default(1) @map("max_quantity")
   sortOrder                    Int                    @default(0) @map("sort_order")
+  mediaAssetId                 String?                @map("media_asset_id") @db.Uuid
+  mediaAsset                   MediaAsset?            @relation("addon_item_media", fields: [mediaAssetId, brandId], references: [id, brandId], onDelete: Restrict)
   addonGroup                   AddonGroup             @relation("addon_item_0", fields: [addonGroupId, brandId], references: [id, brandId], onDelete: Cascade)
   addonProduct                 Product?               @relation("addon_item_1", fields: [addonProductId, brandId], references: [id, brandId], onDelete: Restrict)
   addonVariation               Variation?             @relation("addon_item_2", fields: [addonVariationId, brandId], references: [id, brandId], onDelete: Restrict)
@@ -1258,6 +1312,7 @@ model AddonItem {
   @@index([addonProductId])
   @@index([addonVariationId, addonProductId])
   @@index([addonGroupId, brandId])
+  @@index([mediaAssetId, brandId])
   @@index([addonProductId, brandId])
   @@index([addonVariationId, brandId])
   @@map("addon_item")
@@ -1344,6 +1399,7 @@ model MediaAsset {
   createdAt                  DateTime                @default(now()) @map("created_at") @db.Timestamptz()
   ProductMediaMediaAssetRel1 ProductMedia[]          @relation("product_media_1")
   CategoryMediaAssetRel2     Category[]              @relation("category_2")
+  addonItems                 AddonItem[]             @relation("addon_item_media")
   VariationMediaAssetRel1    Variation[]             @relation("variation_1")
   brand                      Brand                   @relation("media_asset_0", fields: [brandId], references: [id], onDelete: Restrict)
   translations               MediaAssetTranslation[] @relation("media_asset_translation_0")

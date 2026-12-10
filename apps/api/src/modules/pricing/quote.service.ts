@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { QuoteLine, QuoteTotals, TranslatedText } from '@matilda/validation';
+import { AddonResolver } from '../catalog/addon-resolver';
 import { ApiException } from '../../common/errors/api-exception';
 import type { AppliedPromotion } from '../promotions/promotion-engine';
 import { type CouponState, PromotionEvaluator } from '../promotions/promotion-evaluator.service';
@@ -112,6 +113,9 @@ const priceOf = (
  */
 @Injectable()
 export class QuoteService {
+  /** Stateless: decides which extras a product offers. */
+  private readonly addons = new AddonResolver();
+
   constructor(private readonly promotions: PromotionEvaluator) {}
 
   /** Prices cart lines, or throws 422 `CART_INVALID` listing each problem by line. */
@@ -383,28 +387,6 @@ export class QuoteService {
             },
           },
         },
-        AddonGroupProductRel0: {
-          orderBy: { sortOrder: 'asc' },
-          select: {
-            id: true,
-            key: true,
-            required: true,
-            minSelect: true,
-            maxSelect: true,
-            items: {
-              orderBy: { sortOrder: 'asc' },
-              select: {
-                id: true,
-                key: true,
-                kind: true,
-                maxQuantity: true,
-                addonProductId: true,
-                translations: { select: { language: true, label: true } },
-                prices: { where: money, select: { deltaMinor: true } },
-              },
-            },
-          },
-        },
         BundleItemBundleProductRel0: {
           orderBy: { sortOrder: 'asc' },
           select: {
@@ -412,6 +394,41 @@ export class QuoteService {
             componentProductId: true,
             componentVariationId: true,
             quantity: true,
+          },
+        },
+      },
+    });
+
+    // The extras each product offers: its own, assigned ones, and browsable ones (the resolver decides).
+    const placed = await this.addons.resolve(
+      tx,
+      ctx.brandId,
+      products.map((p) => p.id),
+      ctx.at,
+    );
+    const groupRows = await tx.addonGroup.findMany({
+      where: {
+        brandId: ctx.brandId,
+        id: {
+          in: [...new Set([...placed.values()].flatMap((list) => list.map((g) => g.groupId)))],
+        },
+      },
+      select: {
+        id: true,
+        key: true,
+        required: true,
+        minSelect: true,
+        maxSelect: true,
+        items: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            id: true,
+            key: true,
+            kind: true,
+            maxQuantity: true,
+            addonProductId: true,
+            translations: { select: { language: true, label: true } },
+            prices: { where: money, select: { deltaMinor: true } },
           },
         },
       },
@@ -495,22 +512,35 @@ export class QuoteService {
           deltaMinor: choiceDelta.get(c.id) ?? 0,
         })),
       }));
-      const addonGroups: AddonGroupDef[] = p.AddonGroupProductRel0.map((g) => ({
-        id: g.id,
-        key: g.key,
-        required: g.required,
-        minSelect: g.minSelect,
-        maxSelect: g.maxSelect,
-        items: g.items.map((i) => ({
-          id: i.id,
-          key: i.key,
-          kind: i.kind,
-          label: texts(i.translations, (t) => t.label),
-          maxQuantity: i.maxQuantity,
-          unitMinor: i.prices[0]?.deltaMinor ?? null,
-          productId: i.addonProductId,
-        })),
-      }));
+      const addonGroups: AddonGroupDef[] = (placed.get(p.id) ?? [])
+        .flatMap((place) => {
+          const g = groupRows.find((row) => row.id === place.groupId);
+          if (!g) return [];
+          // A group offered only for browsing is never required.
+          return [
+            {
+              ...g,
+              required: place.matched && g.required,
+              minSelect: place.matched ? g.minSelect : 0,
+            },
+          ];
+        })
+        .map((g) => ({
+          id: g.id,
+          key: g.key,
+          required: g.required,
+          minSelect: g.minSelect,
+          maxSelect: g.maxSelect,
+          items: g.items.map((i) => ({
+            id: i.id,
+            key: i.key,
+            kind: i.kind,
+            label: texts(i.translations, (t) => t.label),
+            maxQuantity: i.maxQuantity,
+            unitMinor: i.prices[0]?.deltaMinor ?? null,
+            productId: i.addonProductId,
+          })),
+        }));
       const bundleItems: BundleItemDef[] = p.BundleItemBundleProductRel0.map((b) => {
         const component = componentById.get(b.componentProductId);
         return {

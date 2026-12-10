@@ -12,6 +12,8 @@ Carts are brand-scoped (and market-scoped for currency/pricing).
 
 Guest and registered checkout; saved addresses; separate billing and delivery details; recipient name/contact; gift message; anonymous gifting (hide sender); delivery date/time selection; order instructions; payment method selection; delivery charges; tax calculation; order confirmation.
 
+**Storefront steps (2026-12-10):** Recipient → Delivery time → Card message (only with a card add-on; message required) → Your details → Review and pay. The last step shows everything entered, each part with Edit, before Place order. Driver note and order note are optional links, not open boxes.
+
 ## Pricing pipeline [Proposed]
 
 1. Resolve brand/market/currency from context.

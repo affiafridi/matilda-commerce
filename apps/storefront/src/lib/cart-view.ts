@@ -17,7 +17,12 @@ export interface ApiCart {
     issues: unknown[];
   }>;
   quote: {
-    lines: Array<{ cartLineId: string | null; quantity: number; unitMinor: number }>;
+    lines: Array<{
+      cartLineId: string | null;
+      addonItemId?: string | null;
+      quantity: number;
+      unitMinor: number;
+    }>;
     totals: {
       currency: string;
       subtotalMinor: number;
@@ -37,6 +42,16 @@ export interface CartLine {
   image: string | null;
   variation: Array<{ attribute: string; valueLabel: string }>;
   extras: string[];
+  /** The extras with what each costs, for the order summary. */
+  extraPrices: Array<{
+    label: string;
+    group: string;
+    image: string | null;
+    quantity: number;
+    total: number;
+  }>;
+  /** The bouquet alone, without its extras; null like `total`. */
+  ownTotal: number | null;
   note: string | null;
   /** True when a written card is among the extras: checkout then asks what to write on it. */
   card: boolean;
@@ -86,6 +101,25 @@ export async function describeCart(cart: ApiCart, language: string, market: stri
           ? null
           : priced.reduce((sum, q) => sum + q.unitMinor * q.quantity, 0);
       const addons = product?.addons.flatMap((g) => g.items) ?? [];
+      const extraPrices = priced.flatMap((q) => {
+        const group = q.addonItemId
+          ? product?.addons.find((g) => g.items.some((i) => i.id === q.addonItemId))
+          : undefined;
+        const item = q.addonItemId ? addons.find((i) => i.id === q.addonItemId) : undefined;
+        return item
+          ? [
+              {
+                label: item.label,
+                group: group?.key ?? '',
+                image: item.image?.urls.thumbnail ?? null,
+                quantity: q.quantity,
+                total: q.unitMinor * q.quantity,
+              },
+            ]
+          : [];
+      });
+      const ownTotal =
+        total === null ? null : total - extraPrices.reduce((sum, e) => sum + e.total, 0);
       return {
         id: line.id,
         quantity: line.quantity,
@@ -101,6 +135,8 @@ export async function describeCart(cart: ApiCart, language: string, market: stri
           if (!item) return [];
           return a.quantity > 1 ? `${item.label} × ${a.quantity}` : item.label;
         }),
+        extraPrices,
+        ownTotal,
         note: line.note,
         card: line.addOns.some((a) =>
           product?.addons.some(

@@ -519,3 +519,60 @@ body:has(.co) .foot > :not(.fbottom) {
   font-weight: 500;
   color: var(--ink);
 }
+
+/* the last step: everything entered, for one look before paying */
+.co .rvh {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.co .review {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.co .rv {
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  gap: 4px 16px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.co .rv dt {
+  color: var(--muted);
+}
+.co .rv dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.co .rv button {
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .co .rv {
+    grid-template-columns: 1fr auto;
+  }
+  .co .rv dd {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+/* an optional note stays a quiet link until it is wanted */
+.co .more {
+  justify-self: start;
+  font-size: 14px;
+  color: var(--muted);
+}
+.co .more:hover {
+  color: var(--ink);
+}
+.co .hint {
+  font-size: 13px;
+  color: var(--muted);
+}

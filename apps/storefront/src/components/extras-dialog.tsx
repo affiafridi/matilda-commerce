@@ -48,6 +48,7 @@ export function ExtrasDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [tab, setTab] = useState('');
+  const [query, setQuery] = useState('');
   const [message, setMessage] = useState(note);
   useEffect(() => {
     const el = dialog.current;
@@ -59,6 +60,24 @@ export function ExtrasDialog({
   const chosen = (group: AddonGroup) => group.items.filter((i) => picked[i.id]).length;
   const missing = groups.some((g) => chosen(g) < Math.max(g.minSelect, g.required ? 1 : 0));
   const cards = items.some((i) => picked[i.id] && i.group.key.includes('card'));
+  const total = items.length;
+  const needle = query.trim().toLowerCase();
+  const found = needle
+    ? items.filter(
+        (i) =>
+          i.label.toLowerCase().includes(needle) || i.group.label.toLowerCase().includes(needle),
+      )
+    : [];
+  /** The sets made for this product come first, then everyday ones, then the ones to browse. */
+  const featured = groups.filter((g) => g.matched && g.level !== 'BRAND');
+  const everyday = groups.filter((g) => g.matched && g.level === 'BRAND');
+  const more = groups.filter((g) => !g.matched);
+  const sections: Array<{ kicker?: string; group: AddonGroup }> = [
+    ...featured.map((group, i) => ({ group, ...(i === 0 ? { kicker: words.forThis } : {}) })),
+    ...everyday.map((group) => ({ group })),
+    ...more.map((group, i) => ({ group, ...(i === 0 ? { kicker: words.moreExtras } : {}) })),
+  ];
+  const visible = tab ? sections.filter((s) => s.group.key === tab) : sections;
 
   const step = (item: (typeof items)[number], by: 1 | -1) => {
     const now = picked[item.id] ?? 0;
@@ -66,6 +85,65 @@ export function ExtrasDialog({
     if (by > 0 && !now && full) return;
     const next = Math.max(0, Math.min(item.maxQuantity, now + by));
     setPicked({ ...picked, [item.id]: next });
+  };
+
+  const card = (item: (typeof items)[number]) => {
+    const quantity = picked[item.id] ?? 0;
+    const photo = item.image?.urls.medium ?? item.image?.urls.thumbnail;
+    return (
+      <li key={item.id}>
+        <div className={`xitem${quantity ? ' on' : ''}`}>
+          <div className="xart">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- sized by the API
+              <img src={photo} alt={item.image?.alt ?? ''} loading="lazy" />
+            ) : item.group.key.includes('balloon') ? (
+              <i className="ball" style={{ background: swatch(item.key ?? '') }} />
+            ) : (
+              <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden>
+                <path
+                  d="M4 5h16v14H4zM4 5l8 7 8-7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                />
+              </svg>
+            )}
+            {quantity ? (
+              <span className="xstep">
+                <button
+                  type="button"
+                  aria-label={`${words.less} ${item.label}`}
+                  onClick={() => step(item, -1)}
+                >
+                  −
+                </button>
+                <output aria-live="polite">{quantity}</output>
+                <button
+                  type="button"
+                  aria-label={`${words.more} ${item.label}`}
+                  disabled={quantity >= item.maxQuantity}
+                  onClick={() => step(item, 1)}
+                >
+                  +
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="xplus"
+                aria-label={`${words.add} ${item.label}`}
+                onClick={() => step(item, 1)}
+              >
+                +
+              </button>
+            )}
+          </div>
+          <span className="xname">{item.label}</span>
+          <small>{money(item.price, item.price.amount)}</small>
+        </div>
+      </li>
+    );
   };
 
   return (
@@ -88,7 +166,18 @@ export function ExtrasDialog({
         <button type="button" className="qx" aria-label={words.close} onClick={onClose}>
           ✕
         </button>
-        {groups.length > 1 && (
+        {total > 6 && (
+          <label className="xsearch">
+            <span className="vh">{words.searchExtras}</span>
+            <input
+              type="search"
+              value={query}
+              placeholder={words.searchExtras}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        )}
+        {groups.length > 1 && !needle && (
           <div className="xtabs" role="group" aria-label={words.special}>
             {[{ key: '', label: words.all }, ...groups].map((g) => (
               <button
@@ -104,62 +193,23 @@ export function ExtrasDialog({
         )}
       </div>
       <div className="xbody">
-        <ul className="xgrid">
-          {items.map((item) => {
-            const quantity = picked[item.id] ?? 0;
-            return (
-              <li key={item.id} hidden={!!tab && tab !== item.group.key}>
-                <div className={`xitem${quantity ? ' on' : ''}`}>
-                  <div className="xart">
-                    {item.group.key.includes('balloon') ? (
-                      <i className="ball" style={{ background: swatch(item.key ?? '') }} />
-                    ) : (
-                      <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden>
-                        <path
-                          d="M4 5h16v14H4zM4 5l8 7 8-7"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-                    )}
-                    {quantity ? (
-                      <span className="xstep">
-                        <button
-                          type="button"
-                          aria-label={`${words.less} ${item.label}`}
-                          onClick={() => step(item, -1)}
-                        >
-                          −
-                        </button>
-                        <output aria-live="polite">{quantity}</output>
-                        <button
-                          type="button"
-                          aria-label={`${words.more} ${item.label}`}
-                          disabled={quantity >= item.maxQuantity}
-                          onClick={() => step(item, 1)}
-                        >
-                          +
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="xplus"
-                        aria-label={`${words.add} ${item.label}`}
-                        onClick={() => step(item, 1)}
-                      >
-                        +
-                      </button>
-                    )}
-                  </div>
-                  <span className="xname">{item.label}</span>
-                  <small>{money(item.price, item.price.amount)}</small>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {needle ? (
+          found.length ? (
+            <ul className="xgrid">{found.map(card)}</ul>
+          ) : (
+            <p className="xnone" role="status">
+              {words.noExtras}
+            </p>
+          )
+        ) : (
+          visible.map(({ kicker, group }) => (
+            <section key={group.key} className="xset" aria-label={group.label}>
+              {kicker && !tab && <p className="xkick">{kicker}</p>}
+              {(sections.length > 1 || kicker) && !tab && <h3>{group.label}</h3>}
+              <ul className="xgrid">{group.items.map((i) => card({ ...i, group }))}</ul>
+            </section>
+          ))
+        )}
       </div>
       <div className="xbottom">
         {cards && (

@@ -7,6 +7,7 @@ import type { CartLine } from '@/lib/cart-view';
 import { money } from '@/lib/money';
 import type { CartWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
+import { LineExtras } from './line-extras';
 import { CloseIcon } from './icons';
 
 /** The cart drawer opened from the header. */
@@ -71,7 +72,8 @@ export function MiniCart({
               </figure>
               <div>
                 {line.name || words.gone}
-                <small>{lineDetail(line, words.stems).join(' · ')}</small>
+                <small>{lineDetail({ ...line, extras: [] }, words.stems).join(' · ')}</small>
+                <LineExtras line={line} price={(m) => money(like, m)} label={words.extras} />
                 <small>
                   {words.qty} {line.quantity}
                 </small>
@@ -84,7 +86,7 @@ export function MiniCart({
                   {words.removeLine}
                 </button>
               </div>
-              <span>{line.total !== null && money(like, line.total)}</span>
+              <span>{line.ownTotal !== null && money(like, line.ownTotal)}</span>
             </li>
           ))
         ) : loading ? (

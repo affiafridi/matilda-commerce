@@ -1,87 +1,41 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Checkbox, SelectField } from '@/components/ui/kit';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { Gift, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { Drawer, Section, SelectField } from '@/components/ui/kit';
+import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
-import { type Attribute, type Product, itemsOf, labelIn, nameIn, useCatalog } from '@/lib/catalog';
+import {
+  type Attribute,
+  type Product,
+  itemsOf,
+  labelIn,
+  nameIn,
+  useCatalog,
+  useDraft,
+} from '@/lib/catalog';
+import {
+  type ApiExtrasGroup,
+  type GroupDraft,
+  emptyGroup,
+  freshKey,
+  toBodies,
+  toDraft,
+} from '../extras-model';
+import { ChoiceGrid, SetThumbs, usePriceSlots } from '../extras-parts';
 import { SaveBar, type TabProps, useSaveState } from '../product-editor';
-import { ChargeInputs } from './options-tab';
-import { fromMinor, toMinor, useDraft } from '@/lib/catalog';
 
-interface ApiPrice {
-  marketId: string;
-  currency: string;
-  delta: number;
-}
 interface ApiAddons {
-  groups: Array<{
-    key: string;
-    required: boolean;
-    minSelect: number;
-    maxSelect: number | null;
-    translations: Array<{ language: string; label: string }>;
-    items: Array<{
-      kind: 'INLINE' | 'PRODUCT';
-      key: string | null;
-      productId: string | null;
-      variationId: string | null;
-      maxQuantity: number;
-      translations: Array<{ language: string; label: string }>;
-      prices: ApiPrice[];
-    }>;
-  }>;
+  groups: Array<Omit<ApiExtrasGroup, 'id' | 'active' | 'browsable' | 'assignments'>>;
 }
 interface ApiBundle {
   items: Array<{ productId: string; variationId: string | null; quantity: number }>;
 }
 
-interface ItemDraft {
-  kind: 'INLINE' | 'PRODUCT';
-  key: string;
-  productId: string;
-  variationId: string;
-  maxQuantity: string;
-  en: string;
-  ar: string;
-  charges: Record<string, string>;
-}
-interface GroupDraft {
-  key: string;
-  required: boolean;
-  minSelect: string;
-  maxSelect: string;
-  en: string;
-  ar: string;
-  items: ItemDraft[];
-}
-
-const text = (rows: Array<{ language: string; label: string }>, lang: string) =>
-  rows.find((r) => r.language === lang)?.label ?? '';
-
-const toDraft = (g: ApiAddons['groups'][number]): GroupDraft => ({
-  key: g.key,
-  required: g.required,
-  minSelect: String(g.minSelect),
-  maxSelect: g.maxSelect?.toString() ?? '',
-  en: text(g.translations, 'en'),
-  ar: text(g.translations, 'ar'),
-  items: g.items.map((i) => ({
-    kind: i.kind,
-    key: i.key ?? '',
-    productId: i.productId ?? '',
-    variationId: i.variationId ?? '',
-    maxQuantity: String(i.maxQuantity),
-    en: text(i.translations, 'en'),
-    ar: text(i.translations, 'ar'),
-    charges: Object.fromEntries(
-      i.prices.map((p) => [`${p.marketId}|${p.currency}`, fromMinor(p.delta, p.currency)]),
-    ),
-  })),
-});
-
 /** Products that can be an add-on or a bundle component: not bundles, not the product itself. */
-function useChoosableProducts(excludeId: string) {
+export function useChoosableProducts(excludeId: string) {
   const { brandId, api } = useCatalog();
   return useQuery({
     queryKey: ['catalog', brandId, 'products', 'choosable'],
@@ -94,14 +48,17 @@ function useChoosableProducts(excludeId: string) {
 }
 
 /** Product chooser; a variable product also needs the exact variation. */
-function ProductPicker({
+export function ProductPicker({
   label,
   products,
   productId,
   variationId,
   disabled,
+  stack,
   onChange,
 }: {
+  /** One field above the other, for narrow places. */
+  stack?: boolean;
   label: string;
   products: Product[];
   productId: string;
@@ -144,7 +101,7 @@ function ProductPicker({
       .filter(Boolean)
       .join(' / ') || v.sku;
   return (
-    <div className="grid grid-cols-2 gap-x-3">
+    <div className={cx('grid gap-x-3', stack ? 'gap-y-2' : 'grid-cols-2')}>
       <SelectField
         label={label}
         disabled={disabled}
@@ -186,10 +143,178 @@ function ProductPicker({
   );
 }
 
+interface SetSummary {
+  id: string;
+  label: string;
+  itemCount: number;
+  preview: Array<{ label: string; mediaAssetId: string | null }>;
+}
+interface ProductExtras {
+  offered: Array<SetSummary & { level: string; matched: boolean }>;
+  hiddenHere: string[];
+  shownHere: string[];
+  library: Array<SetSummary & { active: boolean; offered: boolean }>;
+}
+
+const SOURCE: Record<string, string> = {
+  PRODUCT: 'Added to this product',
+  COLLECTION: 'From its collection',
+  CATEGORY: 'From its category',
+  BRAND: 'On every product',
+  BROWSE: 'Suggested on every product',
+};
+
+/** The library sets that reach this product, each with a switch, and a way to add another. */
+function LibraryExtras({ product, canEdit }: { product: Product; canEdit: boolean }) {
+  const { brandId, api } = useCatalog();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const loaded = useQuery({
+    queryKey: ['catalog', brandId, 'product', product.id, 'extras'],
+    queryFn: () => api.get<ProductExtras>(`extras/product/${product.id}`),
+  });
+  const change = useMutation({
+    mutationFn: (next: { show: string[]; hide: string[] }) =>
+      api.put(`extras/product/${product.id}`, next),
+    onSuccess: async () => {
+      setProblem(null);
+      await loaded.refetch();
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const data = loaded.data;
+  const set = (show: string[], hide: string[]) => data && change.mutate({ show, hide });
+
+  const rows = data
+    ? [
+        ...data.offered.map((o) => ({ ...o, on: true })),
+        ...data.hiddenHere.flatMap((id) => {
+          const l = data.library.find((x) => x.id === id);
+          return l ? [{ ...l, level: 'HIDDEN', matched: false, on: false }] : [];
+        }),
+      ]
+    : [];
+  const flip = (id: string, on: boolean) => {
+    if (!data) return;
+    if (on)
+      return set(
+        data.shownHere,
+        data.hiddenHere.filter((x) => x !== id),
+      );
+    if (data.shownHere.includes(id)) {
+      return set(
+        data.shownHere.filter((x) => x !== id),
+        data.hiddenHere,
+      );
+    }
+    set(data.shownHere, [...data.hiddenHere, id]);
+  };
+  const addable =
+    data?.library.filter((l) => l.active && !l.offered && !data.hiddenHere.includes(l.id)) ?? [];
+
+  return (
+    <Section
+      title="Extras from your library"
+      description="Customers see these in the pop-up when they add this product. Switch one off to hide it on this product only."
+      action={
+        canEdit &&
+        addable.length > 0 && (
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus size={14} aria-hidden /> Add a set
+          </Button>
+        )
+      }
+    >
+      {problem && (
+        <Alert tone="danger" className="mb-3">
+          {problem}
+        </Alert>
+      )}
+      {loaded.isError && <Alert tone="danger">{errorMessage(loaded.error)}</Alert>}
+      {data && rows.length === 0 && (
+        <p className="rounded-md border border-dashed border-line px-3 py-4 text-[13px] text-muted">
+          No extras reach this product yet.{' '}
+          <Link href="/extras" className="text-link underline-offset-2 hover:underline">
+            Open Extras
+          </Link>{' '}
+          to make a set.
+        </p>
+      )}
+      {rows.length > 0 && (
+        <ul className="divide-y divide-line rounded-md border border-line">
+          {rows.map((r) => (
+            <li
+              key={r.id}
+              className={cx('flex items-center gap-3 px-3 py-2.5', !r.on && 'bg-raised')}
+            >
+              <span className={cx('flex', !r.on && 'opacity-50')}>
+                <SetThumbs preview={r.preview} total={r.itemCount} size="sm" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <Link
+                  href={`/extras/${r.id}`}
+                  className={cx(
+                    'block truncate text-[13px] font-medium underline-offset-2 hover:underline',
+                    !r.on && 'text-muted',
+                  )}
+                >
+                  {r.label}
+                </Link>
+                <span className="block text-xs text-muted">
+                  {r.on ? (SOURCE[r.level] ?? '') : 'Hidden on this product'} · {r.itemCount}{' '}
+                  {r.itemCount === 1 ? 'choice' : 'choices'}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-label={`Show ${r.label} on this product`}
+                disabled={!canEdit || change.isPending}
+                checked={r.on}
+                onChange={(e) => flip(r.id, e.target.checked)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Drawer open={adding} title="Add a set to this product" onClose={() => setAdding(false)}>
+        <p className="mb-3 text-[13px] text-muted">
+          Only this product gets it. To show a set on many products, choose where in Extras.
+        </p>
+        <ul className="divide-y divide-line rounded-md border border-line">
+          {addable.map((l) => (
+            <li key={l.id} className="flex items-center gap-3 px-3 py-2.5">
+              <SetThumbs preview={l.preview} total={l.itemCount} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">{l.label}</span>
+                <span className="block text-xs text-muted">
+                  {l.itemCount} {l.itemCount === 1 ? 'choice' : 'choices'}
+                </span>
+              </span>
+              <Button
+                size="sm"
+                disabled={change.isPending}
+                onClick={() => {
+                  if (data) set([...data.shownHere, l.id], data.hiddenHere);
+                  setAdding(false);
+                }}
+              >
+                Add
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Drawer>
+    </Section>
+  );
+}
+
 export function AddonsTab({ product, canEdit, refresh }: TabProps) {
   return (
     <div>
-      <AddonGroups product={product} canEdit={canEdit} refresh={refresh} />
+      <LibraryExtras product={product} canEdit={canEdit} />
+      <OwnExtras product={product} canEdit={canEdit} refresh={refresh} />
       {product.type === 'BUNDLE' && (
         <BundleComponents product={product} canEdit={canEdit} refresh={refresh} />
       )}
@@ -197,90 +322,40 @@ export function AddonsTab({ product, canEdit, refresh }: TabProps) {
   );
 }
 
-function AddonGroups({ product, canEdit, refresh }: TabProps) {
+/** A product's own extras: sets that belong to it alone, edited with the same cards. */
+function OwnExtras({ product, canEdit, refresh }: TabProps) {
   const { brandId, api } = useCatalog();
   const canPrice = useCan('pricing.edit');
   const state = useSaveState();
-  const products = useChoosableProducts(product.id);
+  const slots = usePriceSlots(product.marketIds);
   const loaded = useQuery({
     queryKey: ['catalog', brandId, 'product', product.id, 'addons'],
     queryFn: () => api.get<ApiAddons>(`products/${product.id}/addons`),
   });
   const [groups, setGroups] = useDraft<GroupDraft[]>(
     loaded.data ? String(loaded.dataUpdatedAt) : null,
-    () => (loaded.data?.groups ?? []).map(toDraft),
+    () =>
+      (loaded.data?.groups ?? []).map((g) =>
+        toDraft({ ...g, id: '', active: true, browsable: false, assignments: [] }),
+      ),
     [],
   );
   const patch = (i: number, p: Partial<GroupDraft>) =>
     setGroups((g) => g.map((x, n) => (n === i ? { ...x, ...p } : x)));
-  const patchItem = (i: number, n: number, p: Partial<ItemDraft>) =>
-    setGroups((g) =>
-      g.map((x, a) =>
-        a === i ? { ...x, items: x.items.map((y, b) => (b === n ? { ...y, ...p } : y)) } : x,
-      ),
-    );
+  const had = (loaded.data?.groups.length ?? 0) > 0;
 
   const save = useMutation({
     mutationFn: () => {
+      const taken = new Set(groups.flatMap((g) => (g.key ? [g.key] : [])));
       const body = groups.map((g, i) => {
-        const name = g.en.trim() || `group ${i + 1}`;
-        if (!g.key.trim() || !g.en.trim())
-          throw new Error(`Add-on group ${i + 1} needs a key and an English label.`);
-        const num = (v: string, what: string) => {
-          if (v.trim() === '') return null;
-          const n = Number(v);
-          if (!Number.isInteger(n) || n < 0)
-            throw new Error(`${what} of ${name} must be a whole number.`);
-          return n;
-        };
-        return {
-          key: g.key.trim(),
-          required: g.required,
-          minSelect: num(g.minSelect, 'The fewest') ?? 0,
-          maxSelect: num(g.maxSelect, 'The most'),
-          sortOrder: i,
-          translations: [
-            { language: 'en', label: g.en.trim() },
-            ...(g.ar.trim() ? [{ language: 'ar', label: g.ar.trim() }] : []),
-          ],
-          items: g.items.map((it, n) => {
-            const where = `item ${n + 1} of ${name}`;
-            if (!it.en.trim()) throw new Error(`Give ${where} an English label.`);
-            const maxQuantity = num(it.maxQuantity, 'The quantity limit') ?? 1;
-            const translations = [
-              { language: 'en', label: it.en.trim() },
-              ...(it.ar.trim() ? [{ language: 'ar', label: it.ar.trim() }] : []),
-            ];
-            if (it.kind === 'PRODUCT') {
-              if (!it.productId) throw new Error(`Choose the product for ${where}.`);
-              return {
-                kind: 'PRODUCT' as const,
-                productId: it.productId,
-                ...(it.variationId && { variationId: it.variationId }),
-                maxQuantity,
-                sortOrder: n,
-                translations,
-              };
-            }
-            if (!it.key.trim()) throw new Error(`Give ${where} a key.`);
-            const prices = Object.entries(it.charges)
-              .filter(([, v]) => v.trim() !== '')
-              .map(([k, v]) => {
-                const [marketId = '', currency = ''] = k.split('|');
-                const delta = toMinor(v, currency);
-                if (delta === null) throw new Error(`Enter a valid price for ${where}.`);
-                return { marketId, currency, delta };
-              });
-            return {
-              kind: 'INLINE' as const,
-              key: it.key.trim(),
-              maxQuantity,
-              sortOrder: n,
-              translations,
-              prices,
-            };
-          }),
-        };
+        let built;
+        try {
+          built = toBodies(g, i).group;
+        } catch (e) {
+          throw new Error(`${g.en.trim() || `Set ${i + 1}`}: ${(e as Error).message}`);
+        }
+        const { active: _a, browsable: _b, ...rest } = built;
+        return { ...rest, key: g.key || freshKey(g.en, taken, `set-${i + 1}`) };
       });
       return api.put(`products/${product.id}/addons`, { groups: body });
     },
@@ -294,211 +369,107 @@ function AddonGroups({ product, canEdit, refresh }: TabProps) {
 
   if (loaded.isError) return <Alert tone="danger">{errorMessage(loaded.error)}</Alert>;
 
+  const blank = (): GroupDraft => ({ ...emptyGroup(), assignments: [] });
+
   return (
-    <section aria-labelledby="addons-title">
-      <h2 id="addons-title" className="text-[13px] font-semibold">
-        Add-on groups
-      </h2>
-      <p className="mt-1 text-xs text-muted">
-        Extras sold with the product, such as a gift box or balloons. An add-on is either a priced
-        extra of its own, or another product sold at that product&apos;s own price.
-      </p>
+    <Section
+      title="Only for this product"
+      description="Extras no other product offers, like a vase made for this bouquet."
+      action={
+        canEdit &&
+        groups.length > 0 && (
+          <Button size="sm" onClick={() => setGroups((g) => [...g, blank()])}>
+            <Plus size={14} aria-hidden /> Add another set
+          </Button>
+        )
+      }
+    >
       {!canPrice && (
-        <Alert tone="info" className="mt-3">
-          Changing add-on prices needs the permission to edit prices.
+        <Alert tone="info" className="mb-3">
+          Changing prices needs the permission to edit prices.
         </Alert>
       )}
-      {groups.length === 0 && <p className="mt-4 text-[13px] text-muted">No add-ons yet.</p>}
-      {groups.map((g, i) => {
-        const name = g.en || `Group ${i + 1}`;
-        return (
-          <fieldset key={i} className="mt-5 rounded-md border border-line p-4">
-            <legend className="px-1 text-[13px] font-semibold">{name}</legend>
-            <div className="grid grid-cols-3 gap-x-3">
+      {groups.length === 0 && (
+        <div className="grid justify-items-center gap-2 rounded-md border border-dashed border-line px-4 py-8 text-center">
+          <span className="grid size-10 place-items-center rounded-full bg-sunken text-ink-2">
+            <Gift size={18} aria-hidden />
+          </span>
+          <p className="max-w-[44ch] text-[13px] text-muted">
+            Most extras are shared, so they live in the library above. Add one here only if it
+            belongs to this product alone.
+          </p>
+          {canEdit && (
+            <Button className="mt-1" onClick={() => setGroups([blank()])}>
+              Add extras just for this product
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="grid gap-4">
+        {groups.map((g, i) => (
+          <div key={i} className="rounded-lg border border-line">
+            <div className="grid gap-3 border-b border-line bg-raised p-3 sm:grid-cols-[1fr_1fr_11rem_auto] sm:items-end [&>*]:!mt-0">
               <TextField
-                label={`Key of ${name}`}
-                disabled={!canEdit}
-                value={g.key}
-                onChange={(e) => patch(i, { key: e.target.value })}
-              />
-              <TextField
-                label={`Label of ${name} (English)`}
+                label="Name"
+                placeholder="Add a vase"
                 disabled={!canEdit}
                 value={g.en}
                 onChange={(e) => patch(i, { en: e.target.value })}
               />
               <TextField
-                label={`Label of ${name} (Arabic)`}
+                label="Name in Arabic"
                 dir="rtl"
                 disabled={!canEdit}
                 value={g.ar}
                 onChange={(e) => patch(i, { ar: e.target.value })}
               />
-            </div>
-            <Checkbox
-              label={`${name} is required`}
-              disabled={!canEdit}
-              checked={g.required}
-              onChange={(e) => patch(i, { required: e.target.checked })}
-            />
-            <div className="grid grid-cols-2 gap-x-3">
-              <TextField
-                label={`Fewest items of ${name}`}
-                inputMode="numeric"
+              <SelectField
+                label="Customers"
                 disabled={!canEdit}
-                value={g.minSelect}
-                onChange={(e) => patch(i, { minSelect: e.target.value })}
-              />
-              <TextField
-                label={`Most items of ${name}`}
-                inputMode="numeric"
-                disabled={!canEdit}
-                value={g.maxSelect}
-                onChange={(e) => patch(i, { maxSelect: e.target.value })}
-              />
-            </div>
-            {g.items.map((it, n) => (
-              <div key={n} className="mt-4 rounded-md border border-line p-3">
-                <SelectField
-                  label={`Kind of item ${n + 1} in ${name}`}
-                  disabled={!canEdit}
-                  value={it.kind}
-                  onChange={(e) => patchItem(i, n, { kind: e.target.value as ItemDraft['kind'] })}
-                >
-                  <option value="INLINE">Extra with its own price</option>
-                  <option value="PRODUCT">Another product</option>
-                </SelectField>
-                {it.kind === 'PRODUCT' && (
-                  <ProductPicker
-                    label={`Product of item ${n + 1} in ${name}`}
-                    products={products.data ?? []}
-                    productId={it.productId}
-                    variationId={it.variationId}
-                    disabled={!canEdit}
-                    onChange={(next) =>
-                      patchItem(i, n, {
-                        productId: next.productId,
-                        variationId: next.variationId,
-                        ...(next.name && !it.en ? { en: next.name } : {}),
-                      })
-                    }
-                  />
-                )}
-                <div className="grid grid-cols-3 gap-x-3">
-                  {it.kind === 'INLINE' && (
-                    <TextField
-                      label={`Key of item ${n + 1} in ${name}`}
-                      disabled={!canEdit}
-                      value={it.key}
-                      onChange={(e) => patchItem(i, n, { key: e.target.value })}
-                    />
-                  )}
-                  <TextField
-                    label={`English label of item ${n + 1} in ${name}`}
-                    disabled={!canEdit}
-                    value={it.en}
-                    onChange={(e) => patchItem(i, n, { en: e.target.value })}
-                  />
-                  <TextField
-                    label={`Arabic label of item ${n + 1} in ${name}`}
-                    dir="rtl"
-                    disabled={!canEdit}
-                    value={it.ar}
-                    onChange={(e) => patchItem(i, n, { ar: e.target.value })}
-                  />
-                  <TextField
-                    label={`Most per order of item ${n + 1} in ${name}`}
-                    inputMode="numeric"
-                    disabled={!canEdit}
-                    value={it.maxQuantity}
-                    onChange={(e) => patchItem(i, n, { maxQuantity: e.target.value })}
-                  />
-                </div>
-                {it.kind === 'INLINE' && (
-                  <ChargeInputs
-                    legend={`Price of ${it.en || `item ${n + 1}`} in ${name}`}
-                    marketIds={product.marketIds}
-                    charges={it.charges}
-                    disabled={!canEdit || !canPrice}
-                    onChange={(charges) => patchItem(i, n, { charges })}
-                  />
-                )}
-                {canEdit && (
-                  <Button
-                    className="mt-3"
-                    onClick={() => patch(i, { items: g.items.filter((_, m) => m !== n) })}
-                  >
-                    Remove item {n + 1} of {name}
-                  </Button>
-                )}
-              </div>
-            ))}
-            {canEdit && (
-              <Button
-                className="mt-4"
-                onClick={() =>
+                value={g.required ? 'required' : 'optional'}
+                onChange={(e) =>
                   patch(i, {
-                    items: [
-                      ...g.items,
-                      {
-                        kind: 'INLINE',
-                        key: '',
-                        productId: '',
-                        variationId: '',
-                        maxQuantity: '1',
-                        en: '',
-                        ar: '',
-                        charges: {},
-                      },
-                    ],
+                    required: e.target.value === 'required',
+                    minSelect: e.target.value === 'required' ? '1' : '0',
                   })
                 }
               >
-                Add item to {name}
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                variant="danger"
-                className="ms-2 mt-4"
-                onClick={() => setGroups((x) => x.filter((_, n) => n !== i))}
-              >
-                Remove {name}
-              </Button>
-            )}
-          </fieldset>
-        );
-      })}
-      {canEdit && (
-        <Button
-          className="mt-5"
-          onClick={() =>
-            setGroups((g) => [
-              ...g,
-              {
-                key: '',
-                required: false,
-                minSelect: '0',
-                maxSelect: '',
-                en: '',
-                ar: '',
-                items: [],
-              },
-            ])
-          }
-        >
-          Add add-on group
-        </Button>
-      )}
-      {canEdit && (
+                <option value="optional">Can skip it</option>
+                <option value="required">Must pick one</option>
+              </SelectField>
+              {canEdit && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${g.en || `set ${i + 1}`}`}
+                  onClick={() => setGroups((x) => x.filter((_, n) => n !== i))}
+                  className="grid size-[34px] place-items-center rounded-md text-muted hover:bg-danger-bg hover:text-danger"
+                >
+                  <Trash2 size={16} aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className="p-3">
+              <ChoiceGrid
+                items={g.items}
+                onChange={(items) => patch(i, { items })}
+                slots={slots}
+                canEdit={canEdit}
+                canPrice={canPrice}
+                excludeProductId={product.id}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      {canEdit && (groups.length > 0 || had) && (
         <SaveBar
           state={state}
           busy={save.isPending}
           onSave={() => save.mutate()}
-          label="Save add-ons"
+          label="Save these extras"
         />
       )}
-    </section>
+    </Section>
   );
 }
 

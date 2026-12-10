@@ -163,3 +163,14 @@ Super Admin can turn storefront features on or off per brand. Stored in `brand_f
 ## 2026-12-10 — Skeletons without losing 404s and redirects
 
 A route `loading.tsx` makes Next.js start the answer before the page knows whether it exists, so a missing page answers 200 (with noindex) and an old address redirects only in the browser. Pages that can be missing or moved (home, categories and pages, products, collections, journal, account) therefore have no `loading.tsx`; their skeleton shows on the client the moment a link is followed. Cart, checkout and search, which never 404, keep theirs. Pages share the root address with categories; a page cannot take a category's address or a shop word, and the reverse.
+
+## 2026-12-10 — Extras library: shared sets assigned to places (owner request)
+
+Add-ons were groups copied onto every product. They are now a library of shared **extras sets** (`addon_group` with no product), each with its choices, prices and pictures, and an assignment table (`addon_assignment`) that says where a set appears: the whole brand, a category (and its sub-categories), a collection or one product, with an optional start and end date for seasons and a HIDE effect to keep a set off a place. A group tied to one product (`product_id` set) still works for something that belongs to that product alone.
+
+- **One resolver decides, for the shop and for pricing** (`addon-resolver.ts`): the more specific reach wins (product, then collection or category, then brand) and HIDE wins a tie. The pricing engine takes its groups from the same resolver, so a customer can only buy what the pop-up offered.
+- **Order in the pop-up:** the sets made for the product (its own, collection, category) first, then brand-wide ones, then "browse" sets: a set marked browsable is offered on products it is not assigned to, never required.
+- **Add-on pictures:** an inline choice may carry a picture (`addon_item.media_asset_id`); a choice that is a product shows that product's photo. The storefront falls back to an icon.
+- **Cart check:** the database trigger that tied a cart add-on to its product now also accepts shared sets (`product_id` null); which sets a product offers stays the pricing engine's job.
+- **Name:** "Extras" for customers and in admin; "add-on" remains the technical name in code.
+- The WooCommerce importer now writes balloons and cards once as brand-wide library sets instead of copying them to every product; `consolidate-extras` turned the existing copies into library sets and moved carts across.

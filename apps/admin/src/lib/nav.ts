@@ -67,6 +67,7 @@ export const NAV: Nav = {
         item('collections', 'Collections', '/collections', 'products.view'),
         item('tags', 'Tags', '/tags', 'products.view'),
         item('attributes', 'Attributes', '/attributes', 'products.view'),
+        item('extras', 'Extras', '/extras', 'products.view'),
         item('media', 'Media library', '/media', 'media.manage'),
         item('reviews', 'Reviews', '/reviews', 'reviews.view'),
       ],

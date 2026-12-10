@@ -17,6 +17,7 @@ import { csrfToken } from '@/lib/csrf';
 import { money } from '@/lib/money';
 import type { CheckoutWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
+import { LineExtras } from './line-extras';
 import { type PlacedOrder, rememberOrder } from './placed-order';
 import { addDays, dayText, slotText, todayIn } from '@/lib/dates';
 import { type Days, DeliveryPicker, type Slot, type When } from './delivery-picker';
@@ -37,14 +38,18 @@ const EMPTY = {
 };
 type Field = keyof typeof EMPTY;
 
-/** What each step must hold before moving on. */
-const REQUIRED: Field[][] = [
-  ['rname', 'rphone', 'area', 'addr'],
-  [],
-  [],
-  ['name', 'email', 'phone'],
-  [],
-];
+/**
+ * The steps, in order. The card step is there only when a card is in the cart; the last step
+ * shows everything entered for one look before paying.
+ */
+type StepKey = 'to' | 'when' | 'card' | 'you' | 'pay';
+
+/** What each step must hold before moving on. A card must say something: it is handwritten. */
+const REQUIRED: Partial<Record<StepKey, Field[]>> = {
+  to: ['rname', 'rphone', 'area', 'addr'],
+  card: ['msg'],
+  you: ['name', 'email', 'phone'],
+};
 
 interface Totals {
   currency: string;
@@ -104,6 +109,11 @@ export function Checkout({
   const router = useRouter();
   const cart = useSyncExternalStore(onCart, theCart, () => null);
   const hasCard = !!cart?.lines.some((l) => l.card);
+  const steps: StepKey[] = hasCard
+    ? ['to', 'when', 'card', 'you', 'pay']
+    : ['to', 'when', 'you', 'pay'];
+  const last = steps.length - 1;
+  const at = (key: StepKey) => steps.indexOf(key);
   const local = (phone: string) => phone.replace(/^\+971\s*/, '');
   const fromAddress = (a: NonNullable<typeof account>['addresses'][number]) => ({
     rname: a.recipientName,
@@ -132,6 +142,7 @@ export function Checkout({
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState({ note: false, onote: false });
   const form = useRef<HTMLFormElement>(null);
   const key = useRef('');
   const order = useRef<Placed | null>(null);
@@ -228,7 +239,7 @@ export function Checkout({
     // The chosen time went: fetch the free ones again and go back to choosing.
     if (code === 'SLOT_UNAVAILABLE' || code === 'HOLD_EXPIRED') {
       await findTimes().catch(() => setDays(null));
-      setStep(1);
+      setStep(at('when'));
     }
   };
 
@@ -244,7 +255,7 @@ export function Checkout({
 
   const check = (i: number) => {
     const bad: Partial<Record<Field, string>> = {};
-    for (const field of REQUIRED[i] ?? []) {
+    for (const field of REQUIRED[steps[i]!] ?? []) {
       const value = values[field].trim();
       if (!value) bad[field] = words.required;
       else if (field === 'email' && !/^\S+@\S+\.\S+$/.test(value)) bad[field] = words.badEmail;
@@ -284,8 +295,8 @@ export function Checkout({
     setProblem('');
     setBusy(true);
     try {
-      if (i === 0 && !days) await findTimes();
-      if (i === 3) await hold();
+      if (steps[i] === 'to' && !days) await findTimes();
+      if (steps[i] === 'you') await hold();
       setDone((d) => Math.max(d, i + 1));
       setStep(i + 1);
     } catch (error) {
@@ -322,7 +333,7 @@ export function Checkout({
 
   const place = async (event: FormEvent) => {
     event.preventDefault();
-    if (step < 4) {
+    if (step < last) {
       await next(step);
       return;
     }
@@ -385,16 +396,20 @@ export function Checkout({
   const total = totals?.totalMinor ?? subtotal - discount + (fee ?? 0);
   const cityName = cities.find((c) => c.id === values.city)?.name ?? '';
 
-  const summaries = [
-    `${values.rname} · ${values.area}, ${cityName}`,
+  const whenText =
     when && slot
       ? `${dayText(language, words, today, when.date)}, ${slotText(language, slot)}`
-      : '',
-    [hasCard && values.msg ? `“${values.msg}”` : '', values.onote.trim()]
-      .filter(Boolean)
-      .join(' · ') || (hasCard ? words.noMessage : words.noNote),
-    values.email,
-  ];
+      : '';
+  const signedBy = hasCard && values.from.trim() && !anonymous ? values.from.trim() : '';
+
+  /** One line under a finished step's title. */
+  const summaries: Record<StepKey, string> = {
+    to: `${values.rname} · ${values.area}, ${cityName}`,
+    when: whenText,
+    card: values.msg ? `“${values.msg}”` : '',
+    you: values.email,
+    pay: '',
+  };
 
   const input = (
     field: Field,
@@ -433,7 +448,40 @@ export function Checkout({
     </div>
   );
 
-  const section = (i: number, title: string, body: ReactNode) => {
+  /** An optional note: a quiet link until the customer wants it, so the form stays short. */
+  const optional = (
+    field: 'note' | 'onote',
+    label: string,
+    link: string,
+    max: number,
+    hint: string,
+  ) =>
+    shown[field] || values[field] ? (
+      <label className="field">
+        <span>{label}</span>
+        <textarea
+          name={field}
+          maxLength={max}
+          rows={2}
+          value={values[field]}
+          onChange={(e) => set(field, e.target.value)}
+          autoFocus={shown[field] && !values[field]}
+        />
+        <small className="hint">{hint}</small>
+      </label>
+    ) : (
+      <button
+        type="button"
+        className="more u"
+        onClick={() => setShown((s) => ({ ...s, [field]: true }))}
+      >
+        + {link}
+      </button>
+    );
+
+  const section = (key: StepKey, title: string, body: ReactNode) => {
+    const i = at(key);
+    if (i < 0) return null;
     const isDone = i < done && i !== step;
     return (
       <section className={`step${i === step ? ' cur' : ''}${isDone ? ' done' : ''}`}>
@@ -448,7 +496,7 @@ export function Checkout({
               <span>{i + 1}</span>
             </i>
             <span className="st">{title}</span>
-            <span className="sum1">{isDone ? summaries[i] : ''}</span>
+            <span className="sum1">{isDone ? summaries[key] : ''}</span>
             {isDone && <span className="ed u">{words.edit}</span>}
           </button>
         </h2>
@@ -460,7 +508,7 @@ export function Checkout({
                 {problem}
               </p>
             )}
-            {i < 4 && (
+            {i < last && (
               <button type="button" className="btn" disabled={busy} onClick={() => void next(i)}>
                 {words.next}
               </button>
@@ -471,12 +519,33 @@ export function Checkout({
     );
   };
 
+  /** One part of the review: what was entered, and a way back to change it. */
+  const review = (key: StepKey, label: string, lines: ReactNode[]) =>
+    at(key) >= 0 && (
+      <div className="rv">
+        <dt>{label}</dt>
+        <dd>
+          {lines.filter(Boolean).map((line, n) => (
+            <span key={n}>{line}</span>
+          ))}
+        </dd>
+        <button
+          type="button"
+          className="u"
+          onClick={() => setStep(at(key))}
+          aria-label={`${words.edit}: ${label}`}
+        >
+          {words.edit}
+        </button>
+      </div>
+    );
+
   return (
     <div className="co">
       <h1 className="vh">{words.title}</h1>
       <form ref={form} noValidate onSubmit={(e) => void place(e)}>
         {section(
-          0,
+          'to',
           words.recipient,
           <>
             {account && account.addresses.length > 0 && (
@@ -537,9 +606,7 @@ export function Checkout({
                 </label>
               </fieldset>
             )}
-            {pick !== 'new' && account ? (
-              input('note', words.note, { maxLength: 300 })
-            ) : (
+            {pick !== 'new' && account ? null : (
               <>
                 <div className="two">
                   {input('rname', words.name, { autoComplete: 'off', maxLength: 120 })}
@@ -559,7 +626,6 @@ export function Checkout({
                   {input('area', words.area, { maxLength: 100 })}
                 </div>
                 {input('addr', words.address, { maxLength: 200 })}
-                {input('note', words.note, { maxLength: 300 })}
                 {account && (
                   <label className="check">
                     <input
@@ -575,7 +641,7 @@ export function Checkout({
           </>,
         )}
         {section(
-          1,
+          'when',
           words.when,
           days && when && (
             <DeliveryPicker
@@ -593,46 +659,37 @@ export function Checkout({
           ),
         )}
         {section(
-          2,
-          hasCard ? words.cardAndNote : words.orderNote,
+          'card',
+          words.card,
           <>
-            {hasCard && (
-              <>
-                <p className="hint">{words.cardHelp}</p>
-                <label className="field">
-                  <span>{words.message}</span>
-                  <textarea
-                    maxLength={200}
-                    value={values.msg}
-                    onChange={(e) => set('msg', e.target.value)}
-                  />
-                  {!values.msg.trim() && <small className="hint">{words.cardEmpty}</small>}
-                </label>
-                {input('from', words.from, { maxLength: 80 })}
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={anonymous}
-                    onChange={(e) => setAnonymous(e.target.checked)}
-                  />
-                  <i />
-                  <span>{words.anon}</span>
-                </label>
-              </>
-            )}
-            <label className="field">
-              <span>{words.orderNote}</span>
+            <p className="hint">{words.cardHelp}</p>
+            <label className={errors.msg ? 'field err' : 'field'}>
+              <span>{words.message}</span>
               <textarea
-                maxLength={500}
-                value={values.onote}
-                onChange={(e) => set('onote', e.target.value)}
+                name="msg"
+                required
+                maxLength={200}
+                rows={3}
+                value={values.msg}
+                aria-invalid={!!errors.msg}
+                onChange={(e) => set('msg', e.target.value)}
               />
-              <small className="hint">{words.noteHelp}</small>
+              {errors.msg && <span className="msg">{errors.msg}</span>}
+            </label>
+            {!anonymous && input('from', words.fromOptional, { maxLength: 80 })}
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={anonymous}
+                onChange={(e) => setAnonymous(e.target.checked)}
+              />
+              <i />
+              <span>{words.anon}</span>
             </label>
           </>,
         )}
         {section(
-          3,
+          'you',
           words.you,
           <>
             {account && (
@@ -654,12 +711,38 @@ export function Checkout({
               })}
               {phone('phone')}
             </div>
+            <small className="hint">{words.youHelp}</small>
           </>,
         )}
         {section(
-          4,
-          words.payment,
+          'pay',
+          words.reviewPay,
           <>
+            <h3 className="rvh">{words.review}</h3>
+            <dl className="review">
+              {review('to', words.deliverTo2, [
+                values.rname,
+                <bdi key="p" dir="ltr">
+                  +971 {values.rphone}
+                </bdi>,
+                [values.addr, values.area, cityName].filter(Boolean).join(', '),
+                values.note.trim(),
+              ])}
+              {review('when', words.when, [whenText])}
+              {review('card', words.card, [
+                `“${values.msg.trim()}”`,
+                anonymous ? words.anon : signedBy ? `${words.from}: ${signedBy}` : '',
+              ])}
+              {review('you', words.you, [
+                values.name,
+                values.email,
+                <bdi key="p" dir="ltr">
+                  +971 {values.phone}
+                </bdi>,
+              ])}
+            </dl>
+            {optional('onote', words.orderNote, words.addOrderNote, 500, words.noteHelp)}
+            <h3 className="rvh">{words.payment}</h3>
             <div className="pays" role="radiogroup" aria-label={words.payment}>
               <label className="pay1">
                 <input type="radio" name="pay" defaultChecked />
@@ -703,17 +786,20 @@ export function Checkout({
               </div>
             ))}
           {cart?.lines.map((line) => (
-            <div className="oline" key={line.id}>
-              <figure>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
-                {line.image && <img src={line.image} alt="" />}
-                {line.quantity > 1 && <b>{line.quantity}</b>}
-              </figure>
-              <div>
-                {line.name}
-                <small>{lineDetail(line, words.stems).join(' · ')}</small>
+            <div className="oitem" key={line.id}>
+              <div className="oline">
+                <figure>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
+                  {line.image && <img src={line.image} alt="" />}
+                  {line.quantity > 1 && <b>{line.quantity}</b>}
+                </figure>
+                <div>
+                  {line.name}
+                  <small>{lineDetail({ ...line, extras: [] }, words.stems).join(' · ')}</small>
+                </div>
+                <span>{line.ownTotal !== null && price(line.ownTotal)}</span>
               </div>
-              <span>{line.total !== null && price(line.total)}</span>
+              <LineExtras line={line} price={price} label={words.extras} />
             </div>
           ))}
           {cart && (
@@ -741,7 +827,7 @@ export function Checkout({
         </div>
       </aside>
 
-      {busy && step === 4 && (
+      {busy && step === last && (
         <div className="busy" role="status">
           <div className="spin" />
           <span className="vh">{words.placing}</span>

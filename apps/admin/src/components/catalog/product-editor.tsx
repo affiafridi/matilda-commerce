@@ -163,7 +163,7 @@ export function ProductEditor({ productId }: { productId: string }) {
     variations: ['Sizes and options', VariationsTab],
     pricing: ['Sale dates and price preview', PricingTab],
     options: ['Customisation', OptionsTab],
-    addons: [p.type === 'BUNDLE' ? 'Add-ons and bundle' : 'Add-ons', AddonsTab],
+    addons: [p.type === 'BUNDLE' ? 'Extras and bundle' : 'Extras', AddonsTab],
     media: ['Photos', MediaTab],
   };
   const Body = panel ? panels[panel][1] : null;

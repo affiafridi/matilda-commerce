@@ -72,6 +72,8 @@ export class MediaService {
     brandId: string,
     file: { buffer: Buffer; originalname: string } | undefined,
     altText: string | undefined,
+    /** Return the picture already in the library instead of refusing the same file twice. */
+    reuse = false,
   ) {
     this.access.require(actor, brandId, 'media.manage');
     if (!file || file.buffer.length === 0) {
@@ -100,6 +102,7 @@ export class MediaService {
           where: { brandId, sha256 },
           select: { id: true },
         });
+        if (duplicate && reuse) return this.describe(tx, brandId, duplicate.id);
         if (duplicate) {
           throw new ApiException(409, 'DUPLICATE_MEDIA', 'This picture is already in the library');
         }

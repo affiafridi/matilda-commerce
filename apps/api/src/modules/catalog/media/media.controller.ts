@@ -48,17 +48,18 @@ export class AdminMediaController {
   @RequirePermission('media.manage')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Upload a picture (JPEG, PNG or WebP); fields: file, altText (English)',
+    summary:
+      'Upload a picture (JPEG, PNG or WebP); fields: file, altText (English), reuse ("true" returns the same picture already in the library)',
   })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PARSER_LIMIT, files: 1 } }))
   upload(
     @Actor() actor: AdminActor,
     @Param('brandId', uuidPipe) brandId: string,
     @UploadedFile() file: UploadedImage | undefined,
-    @Body() body: { altText?: unknown } | undefined,
+    @Body() body: { altText?: unknown; reuse?: unknown } | undefined,
   ) {
     const altText = typeof body?.altText === 'string' ? body.altText : undefined;
-    return this.media.upload(actor, brandId, file, altText);
+    return this.media.upload(actor, brandId, file, altText, body?.reuse === 'true');
   }
 
   @Get('media')

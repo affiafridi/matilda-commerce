@@ -1,3 +1,4 @@
+import { AddonResolver } from '../addon-resolver';
 import { Injectable } from '@nestjs/common';
 import { effectivePrice, formatMinorUnits, languageCodeSchema, z } from '@matilda/validation';
 import { ApiException } from '../../../common/errors/api-exception';
@@ -142,6 +143,8 @@ interface AddonItemOut {
   maxQuantity: number;
   productId?: string;
   variationId?: string | null;
+  /** The add-on's own picture, or its product's main photo; null when there is none. */
+  image: { alt: string; urls: Record<string, string> } | null;
   price: { currency: string; amount: number; display: string };
 }
 
@@ -1079,9 +1082,11 @@ export class PublicCatalogService {
   }
 
   private async addons(tx: Tx, ctx: Ctx, productId: string) {
-    const groups = await tx.addonGroup.findMany({
-      where: { productId },
-      orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+    const placed =
+      (await new AddonResolver().resolve(tx, ctx.brandId, [productId])).get(productId) ?? [];
+    if (placed.length === 0) return [];
+    const stored = await tx.addonGroup.findMany({
+      where: { id: { in: placed.map((p) => p.groupId) } },
       include: {
         translations: true,
         items: {
@@ -1092,6 +1097,10 @@ export class PublicCatalogService {
           },
         },
       },
+    });
+    const groups = placed.flatMap((place) => {
+      const group = stored.find((s) => s.id === place.groupId);
+      return group ? [{ ...group, place }] : [];
     });
     if (groups.length === 0) return [];
     // Add-ons that are products: sold at that product's own price, only while it is live here.
@@ -1112,6 +1121,21 @@ export class PublicCatalogService {
     const linkedPrices = linked.length
       ? await this.priceRows(tx, ctx, linkedProductIds, linkedVariationIds)
       : [];
+    const ownAssets = groups.flatMap((g) =>
+      g.items.flatMap((i) => (i.mediaAssetId ? [i.mediaAssetId] : [])),
+    );
+    const photos = linked.length
+      ? await tx.productMedia.findMany({
+          where: { productId: { in: linkedProductIds } },
+          orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { mediaAssetId: 'asc' }],
+          select: { productId: true, mediaAssetId: true },
+        })
+      : [];
+    const images = await this.images(tx, ctx, [...ownAssets, ...photos.map((p) => p.mediaAssetId)]);
+    const imageOf = (assetId: string | undefined | null) => {
+      const found = assetId ? images.get(assetId) : undefined;
+      return found ? { alt: found.alt, urls: found.urls } : null;
+    };
     return groups.flatMap((g) => {
       const t = pick(g.translations, ctx.language);
       if (!t) return [];
@@ -1127,6 +1151,7 @@ export class PublicCatalogService {
               kind: i.kind,
               label,
               maxQuantity: i.maxQuantity,
+              image: imageOf(i.mediaAssetId),
               price: {
                 currency: ctx.currency,
                 amount: price.deltaMinor,
@@ -1153,6 +1178,7 @@ export class PublicCatalogService {
             maxQuantity: i.maxQuantity,
             productId: product.id,
             variationId: i.addonVariationId,
+            image: imageOf(photos.find((p) => p.productId === product.id)?.mediaAssetId),
             price: { currency: money.currency, amount: money.amount, display: money.display },
           },
         ];
@@ -1161,8 +1187,11 @@ export class PublicCatalogService {
         {
           key: g.key,
           label: t.label,
-          required: g.required,
-          minSelect: g.minSelect,
+          /** Where it applies: the shop shows the sets made for this product first. */
+          level: g.place.level,
+          matched: g.place.matched,
+          required: g.place.matched && g.required,
+          minSelect: g.place.matched ? g.minSelect : 0,
           maxSelect: g.maxSelect,
           items,
         },

@@ -38,6 +38,12 @@ Goal [Approved]: a flexible engine comparable to the relevant WooCommerce produc
 - Made-to-order flag so stock is not required ([INVENTORY](INVENTORY.md)).
 - Final price is computed by the backend pricing service from base + variation + options + add-ons + promotions ([CART-AND-CHECKOUT](CART-AND-CHECKOUT.md)).
 
+## Extras library [Approved 2026-12-10]
+
+Add-ons are managed as reusable **sets** (Admin → Products → Extras). A set holds choices (an inline extra with its own price and picture, or one of your products) and rules (required, fewest, most). Where it appears is a list of places: the whole brand, a category, a collection or a product, each showing or hiding it, optionally between two dates (an Eid set that switches itself on and off). The product's Add-ons tab shows which sets reach it and lets staff hide one there or add one that does not reach it.
+
+The shop shows sets in this order: made for the product, then brand-wide, then "More extras" (sets marked browsable). A search box and tabs reach everything offered. Details and the reasoning are in [DECISIONS](DECISIONS.md).
+
 ## Uploads
 
 Customer reference images/files: type and size limits, malware/content validation, private storage in R2, attached to order item ([SECURITY](SECURITY.md)).

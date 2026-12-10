@@ -2,6 +2,29 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-10 — Extras admin redesign
+
+- Extras sets have their own page (`/extras/:id`): choices as photo cards (add, click to edit, reorder), a plain-language "Where it shows" panel (every product or chosen categories, collections and products, leave-offs, a season, suggest elsewhere) with a one-sentence summary, and simple optional/required rules.
+- A choice is edited in one panel: photo (upload in one step or pick from the library), name, price with currency, most per order. A product choice shows its photo and sizes with prices and follows the product name.
+- The product's Extras panel lists library sets with a switch each, "Add a set", and "Only for this product" using the same cards.
+- API: `GET .../extras/product-cards?ids=` (name, photo, variations, prices); set lists return photos of product choices; media upload accepts `reuse=true` to return the picture already in the library.
+
+## 2026-12-10 — Extras library
+
+- Extras are shared sets assigned to the whole brand, a category, a collection or a product, with dates for seasons and hide rules (new table `addon_assignment`; `addon_group.product_id` is optional; `addon_item.media_asset_id`; migrations `extras_library`, `addon_item_image`, `extras_cart_check`).
+- API: `/admin/brands/:brandId/catalog/extras` (list, create, update, assign, delete, per-product overrides). The public product detail lists each set with its `level`, `matched` and pictures. Pricing uses the same resolver.
+- Admin: Products → Extras (table and editor with photos, prices, places, dates); the product's Add-ons tab shows the shared sets that reach it.
+- Storefront pop-up: the sets for the product first, then the rest; tabs, search, photos; the cart and checkout show each extra with its photo and price.
+- `consolidate-extras` merged the identical per-product balloon and card groups into two library sets; the WooCommerce importer now writes library sets.
+
+## 2026-12-10 — Shorter checkout with a final review
+
+- The checkout order summary lists the extras chosen in the pop-up (balloons, cards) as their own priced rows under their bouquet; the bouquet row shows its own price. The cart page and mini cart do the same: the price on the right is the bouquet alone and each extra has its own priced row (`line-extras.tsx`).
+- Steps: Recipient, Delivery time, Card message (only when a card is in the cart), Your details, Review and pay.
+- The last step lists everything entered (deliver to with phone, address and driver note; time; card message and sender; your details), each with Edit, above the payment choice and Place order.
+- Optional fields are quiet links until wanted: "Add a note for the driver", "Add a note for us". "From" on the card is marked optional and hidden when the name is kept off the card.
+- A card in the cart needs a message before continuing (checked in the browser; not yet enforced by the API).
+
 ## 2026-12-10 — Storefront polish
 
 - Adding to the cart opens the mini cart after the photo lands (no more small toast); failures still show a message.

@@ -7,6 +7,7 @@ import type { CartLine } from '@/lib/cart-view';
 import { money } from '@/lib/money';
 import type { CartWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
+import { LineExtras } from './line-extras';
 import { Arrow, BagIcon } from './icons';
 
 type Method = Parameters<typeof callCart>[1];
@@ -122,7 +123,8 @@ export function CartPage({
                     </Link>
                     <div className="info">
                       <Link href={to}>{line.name || words.gone}</Link>
-                      <small>{lineDetail(line, words.stems).join(' · ')}</small>
+                      <small>{lineDetail({ ...line, extras: [] }, words.stems).join(' · ')}</small>
+                      <LineExtras line={line} price={(m) => money(like, m)} label={words.extras} />
                       {line.total === null && line.name && <small>{words.gone}</small>}
                       {line.note && (
                         <p className="note">
@@ -182,10 +184,10 @@ export function CartPage({
                       </div>
                     </div>
                     <p className="lp">
-                      {line.total !== null && <span>{money(like, line.total)}</span>}
-                      {line.unit !== null && line.quantity > 1 && (
+                      {line.ownTotal !== null && <span>{money(like, line.ownTotal)}</span>}
+                      {line.ownTotal !== null && line.quantity > 1 && (
                         <small>
-                          {money(like, line.unit)} × {line.quantity}
+                          {money(like, Math.round(line.ownTotal / line.quantity))} × {line.quantity}
                         </small>
                       )}
                     </p>

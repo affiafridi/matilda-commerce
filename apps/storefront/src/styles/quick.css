@@ -682,3 +682,54 @@
 [dir='rtl'] .ctitle .flip {
   transform: scaleX(-1);
 }
+
+/* extras pop-up: the sets made for the product first, then the rest, with a search */
+.xsearch {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.xsearch input {
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--field);
+  padding: 0 12px;
+  font: inherit;
+  background: #fff;
+}
+.xsearch input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+.xtabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.xtabs::-webkit-scrollbar {
+  display: none;
+}
+.xtabs button {
+  flex: none;
+  white-space: nowrap;
+}
+.xset + .xset {
+  margin-top: 26px;
+}
+.xset h3 {
+  font-weight: 400;
+  font-size: 1.05rem;
+  margin: 0 0 12px;
+}
+.xkick {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+.xnone {
+  color: var(--muted);
+  padding: 28px 0;
+  text-align: center;
+}

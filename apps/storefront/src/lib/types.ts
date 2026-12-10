@@ -32,6 +32,10 @@ export interface Variation {
 export interface AddonGroup {
   key: string;
   label: string;
+  /** How the set reaches this product: its own and its category's or collection's come first. */
+  level: 'PRODUCT' | 'COLLECTION' | 'CATEGORY' | 'BRAND' | 'BROWSE';
+  /** False for sets offered only for browsing: they are never required. */
+  matched: boolean;
   required: boolean;
   minSelect: number;
   maxSelect: number | null;
@@ -41,6 +45,8 @@ export interface AddonGroup {
     label: string;
     maxQuantity: number;
     price: Money;
+    /** Its own picture, or its product's photo; null when it has none. */
+    image: { alt: string; urls: Record<string, string> } | null;
   }>;
 }
 

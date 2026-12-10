@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useScope } from '@/components/scope-context';
 import { SaveBar, SplitLayout, StatusTag } from '@/components/ui/kit';
+import { SetThumbs } from './extras-parts';
 import { Alert, Button, cx, FIELD_CONTROL } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import { primaryDomain, useBrandDetails } from '@/lib/brands';
@@ -258,6 +259,19 @@ export function ProductOverview({
   const addons = useQuery({
     queryKey: key('addons'),
     queryFn: () => api.get<{ groups: AddonGroup[] }>(`products/${product.id}/addons`),
+  });
+  const extras = useQuery({
+    queryKey: key('extras'),
+    queryFn: () =>
+      api.get<{
+        offered: Array<{
+          id: string;
+          label: string;
+          level: string;
+          itemCount: number;
+          preview: Array<{ label: string; mediaAssetId: string | null }>;
+        }>;
+      }>(`extras/product/${product.id}`),
   });
   const library = useQuery({
     queryKey: ['catalog', brandId, 'attributes'],
@@ -788,23 +802,54 @@ export function ProductOverview({
 
       <Card
         flush
-        title={product.type === 'BUNDLE' ? 'Add-ons and bundle' : 'Add-ons offered'}
-        action={open('addons', 'Edit add-ons')}
+        title={product.type === 'BUNDLE' ? 'Extras and bundle' : 'Extras'}
+        action={open('addons', 'Edit extras')}
       >
-        {(addons.data?.groups ?? []).length === 0 ? (
-          <p className="px-4 pb-4 text-[13px] text-muted">No add-ons are offered.</p>
-        ) : (
-          <ul>
-            {addons.data!.groups.map((g, i) => (
-              <li key={i} className="border-t border-line px-4 py-2.5 text-[13px]">
-                {g.translations?.find((x) => x.language === 'en')?.label ??
-                  g.key ??
-                  `Group ${i + 1}`}
-                <span className="block text-muted">{g.items?.length ?? 0} choices</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {(() => {
+          const shared = extras.data?.offered ?? [];
+          const own = addons.data?.groups ?? [];
+          if (shared.length + own.length === 0) {
+            return (
+              <p className="px-4 pb-4 text-[13px] text-muted">
+                No extras are offered with this product.
+              </p>
+            );
+          }
+          const rows = [
+            ...shared.map((s) => ({
+              id: s.id,
+              label: s.label,
+              count: s.itemCount,
+              preview: s.preview,
+              note: s.level === 'PRODUCT' ? 'Added to this product' : 'From your Extras library',
+            })),
+            ...own.map((g, i) => ({
+              id: `own-${i}`,
+              label: g.translations?.find((x) => x.language === 'en')?.label ?? g.key ?? 'Extras',
+              count: g.items?.length ?? 0,
+              preview: [],
+              note: 'Only this product',
+            })),
+          ];
+          return (
+            <ul>
+              {rows.map((r) => (
+                <li
+                  key={r.id}
+                  className="flex items-center gap-3 border-t border-line px-4 py-2.5 text-[13px]"
+                >
+                  <SetThumbs preview={r.preview} total={r.count} size="sm" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{r.label}</span>
+                    <span className="block text-xs text-muted">
+                      {r.note} · {r.count} {r.count === 1 ? 'choice' : 'choices'}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
       </Card>
 
       <Card title="Customisation" action={open('options', 'Edit customisation options')}>

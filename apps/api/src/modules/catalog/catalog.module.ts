@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AddonsService } from './addons.service';
+import { AdminExtrasController } from './extras.controller';
+import { ExtrasService } from './extras.service';
 import { BundlesService } from './bundles.service';
 import { AttributesService } from './attributes.service';
 import { CatalogAccess } from './catalog-common';
@@ -26,6 +28,7 @@ import { VariationsService } from './variations.service';
   controllers: [
     AdminAttributesController,
     AdminProductsController,
+    AdminExtrasController,
     AdminMediaController,
     PublicMediaController,
     PublicCatalogController,
@@ -40,6 +43,7 @@ import { VariationsService } from './variations.service';
     PricingService,
     OptionsService,
     AddonsService,
+    ExtrasService,
     BundlesService,
     MediaService,
     PublicCatalogService,
