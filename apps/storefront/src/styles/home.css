@@ -403,6 +403,11 @@
     gap: 36px 18px;
     min-height: 420px;
   }
+  /* the loved-this-week section shows five in a row */
+  #products .pgrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: 0;
+  }
   .card {
     position: relative;
     opacity: 0;
@@ -419,9 +424,6 @@
   }
   .card .ph img {
     transition: transform 1s var(--ease);
-  }
-  .card:hover .ph img {
-    transform: scale(1.05);
   }
   .tag {
     position: absolute;
@@ -610,6 +612,12 @@
     grid-auto-columns: calc((100% - 3 * 18px) / 4);
     gap: 18px;
   }
+  /* the home page shows five at a time */
+  section:has(#newh) .rail,
+  section:has(#xh) .rail,
+  section:has(#alsoh) .rail {
+    grid-auto-columns: calc((100% - 4 * 18px) / 5);
+  }
   .rail .card {
     animation: none;
     opacity: 1;
@@ -657,16 +665,24 @@
   .promise {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 24px;
+    gap: 18px;
     padding-top: clamp(32px, 3.6vw, 52px);
     padding-bottom: 0;
   }
   .promise div {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     align-items: flex-start;
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
+    background: var(--cream);
+    border: 1px solid var(--line);
+    padding: 22px 24px;
+    transition:
+      border-color 0.25s,
+      background 0.25s;
+  }
+  .promise div:hover {
+    background: #fff;
+    border-color: var(--green);
   }
   .promise p {
     color: var(--muted);
@@ -692,7 +708,8 @@
     .next-peek {
       display: none;
     }
-    .pgrid {
+    .pgrid,
+    #products .pgrid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 28px 12px;
     }
@@ -705,7 +722,10 @@
     .banners {
       grid-template-columns: 1fr;
     }
-    .rail {
+    .rail,
+    section:has(#newh) .rail,
+    section:has(#xh) .rail,
+    section:has(#alsoh) .rail {
       grid-auto-columns: 64%;
     }
     .flowers {

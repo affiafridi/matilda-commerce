@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { NotificationEvent } from '@matilda/validation';
 import { ApiException } from '../../common/errors/api-exception';
 import { RequestContextService } from '../../common/context/request-context.service';
+import { EmailComposer } from '../notifications/email-composer.service';
+import type { TemplateValues } from '../notifications/notification-content';
 import { MailPort } from '../../common/mail/mail.port';
 import { useSecureCookies } from '../../common/security/cookies';
 import { generateToken, hashToken } from '../../common/security/tokens';
@@ -30,6 +33,7 @@ export interface RegisterInput {
   fullName: string;
   phone?: string;
   marketingConsent?: boolean;
+  language?: 'en' | 'ar';
 }
 
 export interface ProfilePatch {
@@ -72,6 +76,7 @@ export class CustomerAuthService {
     private readonly attempts: AuthAttemptService,
     private readonly audit: AuditService,
     private readonly mail: MailPort,
+    private readonly composer: EmailComposer,
     private readonly context: RequestContextService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
@@ -84,6 +89,27 @@ export class CustomerAuthService {
 
   private link(tenant: ResolvedTenant, path: string, token: string): string {
     return `${this.origin(tenant)}/${path}?token=${token}`;
+  }
+
+  /** Writes an account email from its template and sends it. Never throws: see the mail adapter. */
+  private async notify(
+    brandId: string,
+    to: string,
+    event: NotificationEvent,
+    template: string,
+    language: string | null | undefined,
+    values: TemplateValues,
+  ): Promise<void> {
+    const lang = language === 'ar' ? 'ar' : 'en';
+    const mail = await this.composer.compose({ brandId, event, language: lang, values });
+    await this.mail.send({
+      to,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+      brandId,
+      template,
+    });
   }
 
   private assertPassword(password: string, email: string, fullName?: string): void {
@@ -163,6 +189,7 @@ export class CustomerAuthService {
           passwordHash,
           fullName: input.fullName,
           phone: input.phone,
+          preferredLanguage: input.language ?? null,
           marketingConsent: input.marketingConsent === true,
           marketingConsentAt: input.marketingConsent ? new Date() : null,
           marketingConsentSource: input.marketingConsent ? 'registration' : null,
@@ -181,25 +208,28 @@ export class CustomerAuthService {
     });
 
     if (outcome.created) {
-      await this.mail.send({
-        to: email,
-        subject: 'Confirm your email address',
-        template: 'customer.verify',
-        text: `Confirm your email within 24 hours:\n${this.link(tenant, 'account/verify-email', outcome.token)}`,
+      await this.notify(brandId, email, 'ACCOUNT_VERIFY_EMAIL', 'customer.verify', input.language, {
+        customerName: input.fullName,
+        link: this.link(tenant, 'account/verify-email', outcome.token),
+        expires: input.language === 'ar' ? '24 ساعة' : '24 hours',
       });
     } else {
-      await this.mail.send({
-        to: email,
-        subject: 'You already have an account',
-        template: 'customer.exists',
-        text: `An account with this email already exists. Sign in, or reset your password:\n${this.origin(tenant)}/account/forgot-password`,
-      });
+      await this.notify(
+        brandId,
+        email,
+        'ACCOUNT_ALREADY_EXISTS',
+        'customer.exists',
+        input.language,
+        {
+          link: `${this.origin(tenant)}/account/forgot-password`,
+        },
+      );
     }
   }
 
   async verifyEmail(tenant: ResolvedTenant, token: string): Promise<void> {
     const brandId = tenant.brand.id;
-    await this.sessions.inBrand(brandId, async (tx) => {
+    const welcome = await this.sessions.inBrand(brandId, async (tx) => {
       const customerId = await this.consumeToken(tx, brandId, token, 'VERIFY_EMAIL');
       const verified = await tx.customer.updateMany({
         where: { id: customerId, emailVerifiedAt: null },
@@ -228,7 +258,25 @@ export class CustomerAuthService {
         actor: { type: 'CUSTOMER', id: customerId },
         brandId,
       });
+      if (verified.count === 0) return null;
+      return tx.customer.findUniqueOrThrow({
+        where: { id: customerId },
+        select: { email: true, fullName: true, preferredLanguage: true },
+      });
     });
+    if (welcome) {
+      await this.notify(
+        brandId,
+        welcome.email,
+        'ACCOUNT_WELCOME',
+        'customer.welcome',
+        welcome.preferredLanguage,
+        {
+          customerName: welcome.fullName,
+          link: `${this.origin(tenant)}/account`,
+        },
+      );
+    }
   }
 
   async resendVerification(tenant: ResolvedTenant, session: CustomerSessionInfo): Promise<void> {
@@ -237,15 +285,26 @@ export class CustomerAuthService {
       const customer = await tx.customer.findUnique({ where: { id: session.customerId } });
       if (!customer || customer.emailVerifiedAt) return null;
       const token = await this.issueToken(tx, brandId, customer.id, 'VERIFY_EMAIL', VERIFY_TTL_MS);
-      return { email: customer.email, token };
+      return {
+        email: customer.email,
+        token,
+        name: customer.fullName,
+        language: customer.preferredLanguage,
+      };
     });
     if (issued) {
-      await this.mail.send({
-        to: issued.email,
-        subject: 'Confirm your email address',
-        template: 'customer.verify',
-        text: `Confirm your email within 24 hours:\n${this.link(tenant, 'account/verify-email', issued.token)}`,
-      });
+      await this.notify(
+        brandId,
+        issued.email,
+        'ACCOUNT_VERIFY_EMAIL',
+        'customer.verify',
+        issued.language,
+        {
+          customerName: issued.name,
+          link: this.link(tenant, 'account/verify-email', issued.token),
+          expires: issued.language === 'ar' ? '24 ساعة' : '24 hours',
+        },
+      );
     }
   }
 
@@ -328,7 +387,11 @@ export class CustomerAuthService {
   // ------------------------------------------------------------------ passwords
 
   /** Always resolves; mails a reset link only for an active account of this brand. */
-  async forgotPassword(tenant: ResolvedTenant, emailInput: string): Promise<void> {
+  async forgotPassword(
+    tenant: ResolvedTenant,
+    emailInput: string,
+    language?: 'en' | 'ar',
+  ): Promise<void> {
     const brandId = tenant.brand.id;
     const email = emailInput.trim().toLowerCase();
     const issued = await this.sessions.inBrand(brandId, async (tx) => {
@@ -344,22 +407,28 @@ export class CustomerAuthService {
         actor: { type: 'CUSTOMER', id: customer.id },
         brandId,
       });
-      return token;
+      return { token, language: customer.preferredLanguage ?? language, name: customer.fullName };
     });
     if (issued) {
-      await this.mail.send({
-        to: email,
-        subject: 'Reset your password',
-        template: 'customer.reset',
-        text: `Reset your password within 1 hour:\n${this.link(tenant, 'account/reset-password', issued)}`,
-      });
+      await this.notify(
+        brandId,
+        email,
+        'ACCOUNT_PASSWORD_RESET',
+        'customer.reset',
+        issued.language,
+        {
+          customerName: issued.name,
+          link: this.link(tenant, 'account/reset-password', issued.token),
+          expires: issued.language === 'ar' ? 'ساعة واحدة' : '1 hour',
+        },
+      );
     }
   }
 
   async resetPassword(tenant: ResolvedTenant, token: string, password: string): Promise<void> {
     const brandId = tenant.brand.id;
     const hash = await this.passwords.hash(password);
-    await this.sessions.inBrand(brandId, async (tx) => {
+    const changed = await this.sessions.inBrand(brandId, async (tx) => {
       const customerId = await this.consumeToken(tx, brandId, token, 'RESET');
       const customer = await tx.customer.findUniqueOrThrow({ where: { id: customerId } });
       this.assertPassword(password, customer.email, customer.fullName);
@@ -379,13 +448,24 @@ export class CustomerAuthService {
         actor: { type: 'CUSTOMER', id: customerId },
         brandId,
       });
+      return customer;
     });
+    await this.notify(
+      brandId,
+      changed.email,
+      'ACCOUNT_PASSWORD_CHANGED',
+      'customer.password_changed',
+      changed.preferredLanguage,
+      {
+        customerName: changed.fullName,
+      },
+    );
     // A weak password rolls back the transaction above, so the link stays usable for a retry.
   }
 
   async changePassword(session: CustomerSessionInfo, current: string, next: string): Promise<void> {
     const brandId = session.brandId;
-    await this.sessions.inBrand(brandId, async (tx) => {
+    const changed = await this.sessions.inBrand(brandId, async (tx) => {
       const customer = await tx.customer.findUniqueOrThrow({ where: { id: session.customerId } });
       if (!(await this.passwords.verify(customer.passwordHash, current))) {
         throw new ApiException(401, 'INVALID_CREDENTIALS', 'The current password is incorrect.');
@@ -403,7 +483,18 @@ export class CustomerAuthService {
         actor: { type: 'CUSTOMER', id: customer.id },
         brandId,
       });
+      return customer;
     });
+    await this.notify(
+      brandId,
+      changed.email,
+      'ACCOUNT_PASSWORD_CHANGED',
+      'customer.password_changed',
+      changed.preferredLanguage,
+      {
+        customerName: changed.fullName,
+      },
+    );
   }
 
   // ------------------------------------------------------------------ profile and deletion
@@ -450,7 +541,7 @@ export class CustomerAuthService {
    * (retention-aware: orders and invoices are kept as required) is a later, owner-reviewed step.
    */
   async requestDeletion(session: CustomerSessionInfo, password: string): Promise<void> {
-    await this.sessions.inBrand(session.brandId, async (tx) => {
+    const gone = await this.sessions.inBrand(session.brandId, async (tx) => {
       const customer = await tx.customer.findUniqueOrThrow({ where: { id: session.customerId } });
       if (!(await this.passwords.verify(customer.passwordHash, password))) {
         throw new ApiException(401, 'INVALID_CREDENTIALS', 'The password is incorrect.');
@@ -467,6 +558,17 @@ export class CustomerAuthService {
         actor: { type: 'CUSTOMER', id: customer.id },
         brandId: session.brandId,
       });
+      return customer;
     });
+    await this.notify(
+      session.brandId,
+      gone.email,
+      'ACCOUNT_DELETION_REQUESTED',
+      'customer.deletion',
+      gone.preferredLanguage,
+      {
+        customerName: gone.fullName,
+      },
+    );
   }
 }

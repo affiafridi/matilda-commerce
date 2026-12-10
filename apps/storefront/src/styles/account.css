@@ -57,6 +57,7 @@
 .acct .pane {
   display: flex;
   justify-content: center;
+  align-items: center;
   padding: clamp(28px, 4vw, 52px) var(--pad);
 }
 .acct .inner {

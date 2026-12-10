@@ -27,7 +27,7 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
 
   return (
     <footer className="foot">
-      {theme && (
+      {theme && store.features.newsletter !== false && (
         <Newsletter
           home={store.home}
           words={{
@@ -42,7 +42,10 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
       )}
       <div className="fcols">
         <div className="fbrand">
-          <p className="fmark">{store.brand.name}</p>
+          <p className="fmark">
+            {/* eslint-disable-next-line @next/next/no-img-element -- the brand mark */}
+            <img src={`/brands/${store.brand.themeKey}/logo-light.png`} alt={store.brand.name} />
+          </p>
           {theme && <p>{say(theme.text.about)}</p>}
         </div>
         {columns?.map((column) => (

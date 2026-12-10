@@ -16,6 +16,7 @@ import {
   Shield,
   Split,
   Store,
+  ToggleRight,
   Truck,
   UserCog,
   Users,
@@ -43,7 +44,9 @@ const KEYWORDS: Record<string, string> = {
   employees: 'Invite staff and choose where they can work',
   roles: 'What each role is allowed to do',
   audit: 'Every change, who made it and when',
-  messages: 'Order confirmations and delivery updates',
+  messages: 'The text of order, account and team emails, and what was sent',
+  features: 'Switch website features such as reviews on or off for a brand',
+  email: 'SMTP mail server, sender address, logo and who gets order alerts',
   tracking: 'Analytics tags and the consent banner',
   security: 'Password, two-step sign-in and sessions',
 };
@@ -63,7 +66,9 @@ const ICON: Record<string, typeof Store> = {
   employees: Users,
   roles: Shield,
   audit: ScrollText,
-  messages: Mail,
+  messages: ScrollText,
+  email: Mail,
+  features: ToggleRight,
   tracking: BarChart3,
   security: UserCog,
 };
@@ -78,10 +83,10 @@ export default function SettingsPage() {
       ? group
       : {
           ...group,
-          label: 'Customer messages and tracking',
+          label: 'Email, messages and tracking',
           items: [
             ...(held.has('notifications.view')
-              ? [{ id: 'messages', label: 'Email and WhatsApp messages', href: '/messages' }]
+              ? [{ id: 'messages', label: 'Email wording and sent log', href: '/messages' }]
               : []),
             ...group.items,
           ],

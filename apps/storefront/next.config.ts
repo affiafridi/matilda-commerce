@@ -17,6 +17,19 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: '/api/v1/media/:path*', destination: `${API_ORIGIN}/api/v1/media/:path*` }];
   },
+  // The old /products/<name> address (and the older WordPress one at /product/) lives at /product/<name>.
+  async redirects() {
+    return [
+      { source: '/pages/:slug', destination: '/:slug', permanent: true },
+      { source: '/:lang(en|ar)/pages/:slug', destination: '/:lang/:slug', permanent: true },
+      { source: '/products/:slug', destination: '/product/:slug', permanent: true },
+      {
+        source: '/:lang(en|ar)/products/:slug',
+        destination: '/:lang/product/:slug',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,3 +1,4 @@
+import { PAGE } from '@/lib/paging';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { href } from '@/lib/navigation';
@@ -17,7 +18,6 @@ export interface Scope {
   q?: string;
 }
 
-const PAGE = 12;
 const SLUGS = /^[\p{L}\p{N}-]+(,[\p{L}\p{N}-]+)*$/u;
 const isSort = (v: string): v is Selected['sort'] =>
   v === 'newest' || v === 'price_asc' || v === 'price_desc';
@@ -238,7 +238,8 @@ export async function Listing({
       {items.flatMap((p, i) => {
         const card = <ProductCard key={p.id} store={store} product={p} index={i % PAGE} />;
         // The picture tile sits after the sixth product.
-        return i === 5 && items.length > 6 && !chosen.who.length
+        // Only when the tile leaves every row full: 14, 42, ... products with the tile make whole rows.
+        return i === 5 && items.length > 6 && items.length % 4 === 2 && !chosen.who.length
           ? [
               card,
               <Link key="tile" className="edit" href={path('/collections/signature')}>

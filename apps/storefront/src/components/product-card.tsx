@@ -42,6 +42,13 @@ export function ProductCard({
         <Link href={to} tabIndex={-1} aria-hidden>
           <Picture image={product.image} sizes="(max-width: 980px) 50vw, 25vw" alt="" />
         </Link>
+        {photos.length > 1 && (
+          <span className="dots" aria-hidden>
+            {photos.map((url, i) => (
+              <i key={url} className={i === 0 ? 'on' : undefined} />
+            ))}
+          </span>
+        )}
         {words && (
           <CardAdd
             slug={product.slug}

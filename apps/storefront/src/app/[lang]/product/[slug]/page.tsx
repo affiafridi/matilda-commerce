@@ -3,13 +3,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BuyBox } from '@/components/buy-box';
 import { Gallery } from '@/components/gallery';
+import { ReviewForm } from '@/components/review-form';
+import { RatingLine, ReviewsSection, type ReviewList } from '@/components/reviews';
 import { ProductCard } from '@/components/product-card';
 import { Scroller } from '@/components/rows';
 import { href } from '@/lib/navigation';
+import { JsonLd, metadataOf, missing, seoMeta } from '@/lib/seo';
 import { api, getStore } from '@/lib/server';
 import { loadShop } from '@/lib/shop';
 import type { ProductCard as Card, ProductDetail } from '@/lib/types';
-import { buyWords } from '@/lib/words';
+import { buyWords, checkoutWords } from '@/lib/words';
 import { themeOf } from '@/themes';
 import '@/styles/product.css';
 
@@ -39,16 +42,16 @@ async function find(params: Props['params']) {
     `/catalog/products/${encodeURIComponent(decodeURIComponent(slug))}`,
     store.query,
   );
-  if (!product) notFound();
-  return { store, product };
+  if (!product) await missing();
+  return { store, product: product! };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { product } = await find(params);
-  return {
+  const { store, product } = await find(params);
+  return metadataOf(await seoMeta(store, 'PRODUCT', product.slug), {
     title: product.seoTitle ?? product.name,
     description: product.seoDescription ?? product.shortDescription ?? undefined,
-  };
+  });
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -58,6 +61,15 @@ export default async function ProductPage({ params }: Props) {
   if (!theme || !words) notFound();
   const word = (key: keyof typeof theme.text) => say(theme.text[key]);
   const shop = await loadShop(store);
+  const checkout = checkoutWords(store);
+  const areas = await api<{
+    items: Array<{ id: string; code: string; name: string; deliverable: boolean }>;
+  }>('/delivery/areas', store.query);
+  const cities = (areas?.items ?? []).filter((a) => a.deliverable);
+  const delivery =
+    checkout && cities.length
+      ? { timeZone: store.market.timezone, cities, words: checkout }
+      : undefined;
   const category = theme.flowerKinds.find((k) => product.categories.some((c) => c.slug === k));
   const kind = category ? shop.categories.get(category) : undefined;
   const colour = product.attributes.find((a) => a.key === 'colour')?.values[0]?.key;
@@ -68,10 +80,28 @@ export default async function ProductPage({ params }: Props) {
   });
   const also = (like?.items ?? []).filter((p) => p.id !== product.id).slice(0, 10);
   const images = product.images.length ? product.images : product.image ? [product.image] : [];
-  const description = [product.description, product.shortDescription].filter(Boolean);
+  const description = [...new Set([product.description, product.shortDescription].filter(Boolean))];
+  const reviewsOn = store.features.reviews !== false;
+  const reviews = (reviewsOn
+    ? await api<ReviewList>(`/catalog/products/${product.id}/reviews`)
+    : null) ?? {
+    count: 0,
+    average: null,
+    distribution: [],
+    items: [],
+  };
+  const reviewWords = {
+    reviews: word('reviews'),
+    noReviews: word('noReviews'),
+    reviewCount: word('reviewCount'),
+    outOf: word('outOf'),
+    star: word('star'),
+  };
 
+  const meta = await seoMeta(store, 'PRODUCT', product.slug);
   return (
     <>
+      <JsonLd data={meta?.structuredData} />
       <div className="pd">
         <nav className="crumb" aria-label={word('breadcrumb')}>
           <Link href={store.home}>{word('home')}</Link>
@@ -91,12 +121,14 @@ export default async function ProductPage({ params }: Props) {
         />
         <div className="buy">
           <h1>{product.name}</h1>
+          {reviewsOn && <RatingLine summary={reviews} words={reviewWords} />}
           <BuyBox
             key={product.id}
             product={product}
             shop={{ market: store.market.code, language: store.language.code }}
             vat={word('vat')}
             words={words}
+            delivery={delivery}
           />
           <div className="trust">
             <ul>
@@ -144,6 +176,35 @@ export default async function ProductPage({ params }: Props) {
           )}
         </div>
       </div>
+      {reviewsOn && (
+        <ReviewsSection
+          list={reviews}
+          words={reviewWords}
+          locale={store.language.code === 'ar' ? 'ar-AE' : 'en-GB'}
+          form={
+            <ReviewForm
+              productId={product.id}
+              market={store.market.code}
+              language={store.language.code}
+              account={`${store.base}/account`}
+              words={{
+                writeReview: word('writeReview'),
+                yourRating: word('yourRating'),
+                reviewTitle: word('reviewTitle'),
+                reviewText: word('reviewText'),
+                sendReview: word('sendReview'),
+                reviewThanks: word('reviewThanks'),
+                reviewPending: word('reviewPending'),
+                reviewRejected: word('reviewRejected'),
+                reviewOnlyBuyers: word('reviewOnlyBuyers'),
+                reviewSignIn: word('reviewSignIn'),
+                reviewFailed: word('reviewFailed'),
+                star: word('star'),
+              }}
+            />
+          }
+        />
+      )}
       {also.length > 0 && (
         <div className="home">
           <div className="band">

@@ -286,6 +286,25 @@ function assertAddressFree(entity: string, rows: readonly TranslationRow[]): voi
   }
 }
 
+/** ...and a category cannot take the address of a published page. */
+async function assertNoPage(
+  tx: Tx,
+  brandId: string,
+  entity: string,
+  rows: readonly TranslationRow[],
+): Promise<void> {
+  if (entity !== 'category') return;
+  for (const r of rows) {
+    const page = await tx.contentRoute.findFirst({
+      where: { brandId, language: r.language, slug: r.slug, kind: { in: ['PAGE', 'LANDING'] } },
+      select: { id: true },
+    });
+    if (page) {
+      throw new ApiException(422, 'SLUG_RESERVED', 'A published page uses that address; choose another');
+    }
+  }
+}
+
 const summary = (r: TaxonomyRow) => ({
   status: r.status,
   sortOrder: r.sortOrder,
@@ -339,6 +358,7 @@ export class TaxonomyService {
     assertAddressFree(adapter.entity, rows);
     try {
       return await this.access.run(actor, brandId, 'taxonomy.manage', async (tx) => {
+        await assertNoPage(tx, brandId, adapter.entity, rows);
         if (body.parentId) await this.assertParentFits(tx, brandId, null, body.parentId);
         const id = await adapter.create(tx, brandId, {
           status: body.status,
@@ -414,6 +434,7 @@ export class TaxonomyService {
     assertAddressFree(adapter.entity, [row]);
     try {
       return await this.access.run(actor, brandId, 'taxonomy.manage', async (tx) => {
+        await assertNoPage(tx, brandId, adapter.entity, [row]);
         const before = await this.mustGet(tx, brandId, kind, id);
         const previous = before.translations.find((t) => t.language === language);
         if (previous && previous.slug !== row.slug) {

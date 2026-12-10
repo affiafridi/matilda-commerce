@@ -29,8 +29,9 @@ test('a missing value leaves no stray separator', () => {
 
 test('addresses carry country and language', () => {
   assert.equal(storefrontPath('en', 'HOME'), '/');
-  assert.equal(storefrontPath('ar', 'PRODUCT', 'ورد'), '/ar/products/%D9%88%D8%B1%D8%AF');
+  assert.equal(storefrontPath('ar', 'PRODUCT', 'ورد'), '/ar/product/%D9%88%D8%B1%D8%AF');
   assert.equal(storefrontPath('en', 'CATEGORY', 'roses'), '/roses');
+  assert.equal(storefrontPath('ar', 'PAGE', 'our-story'), '/ar/our-story');
   assert.equal(hreflangCode('ar', 'ae'), 'ar-AE');
 });
 
@@ -51,7 +52,7 @@ test('addresses have one spelling', () => {
   assert.equal(normalizeSitePath('/product/rose/?utm=1#top'), '/product/rose');
   assert.equal(normalizeSitePath('/'), '/');
   assert.equal(normalizeSitePath('//a//b/'), '/a/b');
-  const arabic = '/ar/products/ورد';
+  const arabic = '/ar/product/ورد';
   assert.equal(normalizeSitePath(arabic), normalizeSitePath(encodeURI(arabic)));
   assert.equal(normalizeSitePath(arabic), storefrontPath('ar', 'PRODUCT', 'ورد'));
   assert.equal(normalizeSitePath('/a%ZZ b'), '/a%25ZZ%20b');

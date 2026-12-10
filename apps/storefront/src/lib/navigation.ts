@@ -1,17 +1,16 @@
 import type { Category, Collection, MenuEntry, PublicLink } from './types';
 
 const SEGMENT = {
-  PAGE: 'pages',
   BLOG_POST: 'blog',
   COLLECTION: 'collections',
-  PRODUCT: 'products',
+  PRODUCT: 'product',
 } as const;
 
-/** The address of a link under a language, e.g. /products/rose or /ar/products/rose; a category is /roses. */
+/** The address of a link under a language, e.g. /product/rose or /ar/product/rose; a category or page is /roses or /our-story. */
 export function href(base: string, link: PublicLink): string {
   if (link.kind === 'EXTERNAL') return link.url;
   if (link.kind === 'PATH') return link.path === '/' ? base || '/' : `${base}${link.path}`;
-  const section = link.kind === 'CATEGORY' ? '' : `/${SEGMENT[link.kind]}`;
+  const section = link.kind === 'CATEGORY' || link.kind === 'PAGE' ? '' : `/${SEGMENT[link.kind]}`;
   return `${base}${section}/${encodeURIComponent(link.slug)}`;
 }
 

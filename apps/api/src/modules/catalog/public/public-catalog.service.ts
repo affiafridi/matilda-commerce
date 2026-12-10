@@ -759,6 +759,9 @@ export class PublicCatalogService {
     if (products.length === 0) return [];
     const ids = products.map((p) => p.id);
     const offers = await this.offers(tx, ctx, products, match);
+    // How many sizes a product really has, whatever the price or colour filter hides, so a card of
+    // a product with several sizes always offers the choice instead of a plain "+".
+    const allSizes = match ? await this.offers(tx, ctx, products) : offers;
     const media = await tx.productMedia.findMany({
       where: { productId: { in: ids } },
       orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
@@ -790,7 +793,7 @@ export class PublicCatalogService {
             .filter((m) => m.productId === p.id)
             .slice(0, 4)
             .flatMap((m) => images.get(m.mediaAssetId) ?? []),
-          options: p.type === 'VARIABLE' ? money.length : 0,
+          options: p.type === 'VARIABLE' ? (allSizes.get(p.id)?.length ?? money.length) : 0,
         },
       ];
     });

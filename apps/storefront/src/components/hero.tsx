@@ -36,22 +36,20 @@ export function Hero({
     setAt((s) => ({ cur: (n + slides.length) % slides.length, prev: s.cur }));
 
   useEffect(() => {
-    // After the first paint, so the first slide animates in; no motion means no autoplay.
+    // After the first paint, so the first slide animates in.
     const frame = requestAnimationFrame(() => {
       setReady(true);
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
     });
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  useEffect(() => {
-    if (paused || hover) return;
-    const timer = setTimeout(
-      () => setAt((s) => ({ cur: (s.cur + 1) % slides.length, prev: s.cur })),
-      LENGTH,
-    );
-    return () => clearTimeout(timer);
-  }, [cur, paused, hover, slides.length]);
+  // The filling bar is the clock: when it finishes the next slide starts, so the bar, pausing and
+  // hovering can never drift apart.
+  const advance = (e: React.AnimationEvent) => {
+    if (e.animationName === 'fill' && e.elapsedTime > 1) {
+      setAt((s) => ({ cur: (s.cur + 1) % slides.length, prev: s.cur }));
+    }
+  };
 
   const next = slides[(cur + 1) % slides.length];
   return (
@@ -106,6 +104,7 @@ export function Hero({
                 className={i < cur ? 'bar done' : i === cur ? 'bar now' : 'bar'}
                 aria-label={`${i + 1} / ${slides.length}`}
                 onClick={() => go(i)}
+                onAnimationEnd={advance}
               >
                 <i />
               </button>

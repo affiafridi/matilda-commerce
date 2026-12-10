@@ -5,8 +5,7 @@ import { useEffect } from 'react';
 /** Photos of a card change one by one while the pointer rests on it. */
 export function CardPhotos() {
   useEffect(() => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timers = new Map<HTMLElement, ReturnType<typeof setInterval> | undefined>();
+    const timers = new Map<HTMLElement, ReturnType<typeof setInterval>>();
     const show = (ph: HTMLElement, at: number) => {
       ph.querySelectorAll('a:first-child img').forEach((im, i) => {
         im.classList.toggle('on', i === at);
@@ -23,27 +22,26 @@ export function CardPhotos() {
       const urls = ph.dataset.imgs?.split(' ') ?? [];
       const link = ph.querySelector('a');
       if (!link || urls.length < 2) return;
-      if (!ph.querySelector('.dots')) {
+      if (link.querySelectorAll('img').length < urls.length) {
         urls.slice(1).forEach((url) => {
           const img = document.createElement('img');
           img.alt = '';
           img.src = url;
           link.append(img);
         });
-        const dots = document.createElement('span');
-        dots.className = 'dots';
-        dots.setAttribute('aria-hidden', 'true');
-        urls.forEach(() => dots.append(document.createElement('i')));
-        ph.append(dots);
         show(ph, 0);
       }
       let at = 0;
+      const photos = () => [...ph.querySelectorAll<HTMLImageElement>('a img')];
+      // Only move on to a photo that has finished loading, so a slow one never shows a blank card.
       const next = () => {
-        at = (at + 1) % urls.length;
+        const to = (at + 1) % urls.length;
+        const img = photos()[to];
+        if (img && !(img.complete && img.naturalWidth > 0)) return;
+        at = to;
         show(ph, at);
       };
-      if (still) next();
-      timers.set(ph, still ? undefined : setInterval(next, 1200));
+      timers.set(ph, setInterval(next, 1000));
     };
     const out = (e: PointerEvent) => {
       const ph = card(e);

@@ -98,6 +98,9 @@ model Brand {
   redirects                   Redirect[]             @relation("c7_redirect_brand")
   notFoundHits                NotFoundHit[]          @relation("c7_not_found_hit_brand")
   trackingConfigs             TrackingConfig[]       @relation("c7_tracking_config_brand")
+  emailSettings               EmailSettings[]        @relation("c9_email_settings_brand")
+  staffAlertRecipients        StaffAlertRecipient[]  @relation("c9_staff_alert_brand")
+  features                    BrandFeature[]         @relation("brand_feature_brand")
   consentRecords              ConsentRecord[]        @relation("c7_consent_record_brand")
   campaigns                   Campaign[]             @relation("c7_campaign_brand")
   marketingSuppressions       MarketingSuppression[] @relation("c7_marketing_suppression_brand")
@@ -530,6 +533,7 @@ model Customer {
   notificationPrefs      CustomerNotificationPreference[] @relation("c6_pref_customer")
   notificationJobs       NotificationJob[]                @relation("c6_job_customer")
   addresses              CustomerAddress[]                @relation("c5_address_customer")
+  reviews                ProductReview[]                  @relation("review_customer")
   consentRecords         ConsentRecord[]                  @relation("c7_consent_record_customer")
   campaignSends          CampaignSend[]                   @relation("c7_campaign_send_customer")
 
@@ -656,6 +660,7 @@ model Product {
   categoryLinks                     ProductCategory[]     @relation("product_category_0")
   collectionLinks                   ProductCollection[]   @relation("product_collection_0")
   tagLinks                          ProductTag[]          @relation("product_tag_0")
+  reviews                           ProductReview[]       @relation("review_product")
   ProductRelationProductRel0        ProductRelation[]     @relation("product_relation_0")
   ProductRelationRelatedProductRel1 ProductRelation[]     @relation("product_relation_1")
   ProductMarketProductRel0          ProductMarket[]       @relation("product_market_0")
@@ -3386,4 +3391,101 @@ model MarketingSuppression {
   @@unique([brandId, emailHash])
   @@index([campaignId, brandId])
   @@map("marketing_suppression")
+}
+
+/// How a brand's email leaves the server (SMTP). A row with no brand is the platform default: it
+/// sends staff emails and any brand that has no settings of its own.
+model EmailSettings {
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  brandId                String?   @map("brand_id") @db.Uuid
+  enabled                Boolean   @default(false)
+  smtpHost               String    @map("smtp_host")
+  smtpPort               Int       @map("smtp_port")
+  /// True for an implicit-TLS port (465); false uses STARTTLS when the server offers it.
+  smtpSecure             Boolean   @default(false) @map("smtp_secure")
+  smtpUsername           String?   @map("smtp_username")
+  /// AES-256-GCM, bound to this row; never returned by the API.
+  smtpPasswordCiphertext String?   @map("smtp_password_ciphertext")
+  fromName               String    @map("from_name")
+  fromEmail              String    @map("from_email")
+  replyTo                String?   @map("reply_to")
+  logoUrl                String?   @map("logo_url")
+  accentColor            String?   @map("accent_color")
+  footerText             String?   @map("footer_text")
+  lastTestAt             DateTime? @map("last_test_at") @db.Timestamptz()
+  lastTestOk             Boolean?  @map("last_test_ok")
+  lastTestError          String?   @map("last_test_error")
+  updatedByStaffId       String?   @map("updated_by_staff_id") @db.Uuid
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  brand                  Brand?    @relation("c9_email_settings_brand", fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@map("email_settings")
+}
+
+/// An address that receives a staff alert (new order, cancelled order, ...) for a brand.
+model StaffAlertRecipient {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  brandId   String   @map("brand_id") @db.Uuid
+  event     String
+  email     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  brand     Brand    @relation("c9_staff_alert_brand", fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@index([brandId, event])
+  @@map("staff_alert_recipient")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 8 step 8.10: product reviews (verified buyers only, staff approve before they show)
+// ---------------------------------------------------------------------------------------------
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProductReview {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  brandId     String       @map("brand_id") @db.Uuid
+  productId   String       @map("product_id") @db.Uuid
+  customerId  String       @map("customer_id") @db.Uuid
+  /// The delivered order that proves the purchase. No foreign key: order history is kept as it is.
+  orderId     String       @map("order_id") @db.Uuid
+  rating      Int
+  title       String?
+  body        String?
+  language    String       @default("en")
+  /// Shown with the review: first name and last initial only.
+  displayName String       @map("display_name")
+  status      ReviewStatus @default(PENDING)
+  moderatedAt DateTime?    @map("moderated_at") @db.Timestamptz()
+  moderatedBy String?      @map("moderated_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+  product     Product      @relation("review_product", fields: [productId, brandId], references: [id, brandId], onDelete: Cascade)
+  customer    Customer     @relation("review_customer", fields: [customerId, brandId], references: [id, brandId], onDelete: Cascade)
+
+  @@unique([id, brandId])
+  @@unique([productId, customerId])
+  @@index([brandId, status, createdAt])
+  @@index([productId, status])
+  @@map("product_review")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Feature switches: Super Admin turns storefront features on or off per brand. A feature with no
+// row is on, so nothing changes until someone switches it off.
+// ---------------------------------------------------------------------------------------------
+
+model BrandFeature {
+  brandId          String   @map("brand_id") @db.Uuid
+  key              String
+  enabled          Boolean
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedByStaffId String?  @map("updated_by_staff_id") @db.Uuid
+  brand            Brand    @relation("brand_feature_brand", fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@id([brandId, key])
+  @@map("brand_feature")
 }

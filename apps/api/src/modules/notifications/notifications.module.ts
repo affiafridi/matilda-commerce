@@ -3,6 +3,9 @@ import { CustomerSessionGuard } from '../customer-auth/customer-session.guard';
 import { CustomerSessionService } from '../customer-auth/customer-session.service';
 import { IamModule } from '../iam/iam.module';
 import { EmailChannelAdapter, InAppChannelAdapter } from './channel-adapters';
+import { EmailComposer } from './email-composer.service';
+import { EmailController, PlatformEmailController } from './email.controller';
+import { EmailSettingsService } from './email-settings.service';
 import {
   CustomerNotificationsController,
   NotificationsController,
@@ -16,15 +19,22 @@ import { NotificationsAccess, NotificationsService } from './notifications.servi
  */
 @Module({
   imports: [IamModule],
-  controllers: [NotificationsController, CustomerNotificationsController],
+  controllers: [
+    NotificationsController,
+    CustomerNotificationsController,
+    EmailController,
+    PlatformEmailController,
+  ],
   providers: [
     NotificationsAccess,
     NotificationsService,
     EmailChannelAdapter,
     InAppChannelAdapter,
+    EmailComposer,
+    EmailSettingsService,
     CustomerSessionService,
     CustomerSessionGuard,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, EmailComposer],
 })
 export class NotificationsModule {}

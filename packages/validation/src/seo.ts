@@ -121,8 +121,12 @@ export type SeoOverrideSave = z.infer<typeof seoOverrideSaveSchema>;
 
 // ---------------------------------------------------------------- storefront addresses (D7-07)
 
-/** First words of other storefront pages; a category cannot use them as its address. */
+/**
+ * First words of other storefront addresses. Categories and pages sit directly under the language,
+ * so neither can use them (or each other's address).
+ */
 export const RESERVED_CATEGORY_SLUGS: readonly string[] = [
+  'product',
   'products',
   'collections',
   'pages',
@@ -140,16 +144,16 @@ export const RESERVED_CATEGORY_SLUGS: readonly string[] = [
 ];
 
 const SECTION: Record<Exclude<SeoPageType, 'HOME'>, string> = {
-  PRODUCT: 'products',
+  PRODUCT: 'product',
   CATEGORY: '',
   COLLECTION: 'collections',
-  PAGE: 'pages',
+  PAGE: '',
   BLOG_POST: 'blog',
 };
 
 /**
  * The one place that knows how storefront addresses are built: English at `/…`, other languages at `/{language}/…`.
- * The domain decides the country. Categories have no section of their own.
+ * The domain decides the country. Categories and pages have no section of their own.
  * Canonical addresses, language links and (from step 7.8) sitemaps and feeds all use it.
  */
 export function storefrontPath(language: string, type: SeoPageType, slug?: string | null): string {

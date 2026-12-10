@@ -113,7 +113,7 @@ export function Gallery({
           ))}
         </div>
         {images.length > 1 && (
-          <div className="dots" aria-hidden>
+          <div className="gdots" aria-hidden>
             {images.map((image, i) => (
               <i key={image.urls.large} className={i === dot ? 'on' : undefined} />
             ))}

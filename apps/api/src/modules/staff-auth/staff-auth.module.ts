@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Request } from 'express';
@@ -16,6 +17,7 @@ import { TotpService } from './totp.service';
 @Module({
   // In-memory counters are per API instance; a shared store (Redis) replaces them when scaling out.
   imports: [
+    NotificationsModule,
     ThrottlerModule.forRootAsync({
       inject: [APP_ENV],
       useFactory: (env: Env) => ({

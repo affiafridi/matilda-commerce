@@ -1,6 +1,6 @@
-import { notFound } from 'next/navigation';
+import { missing } from '@/lib/seo';
 
-/** Unknown addresses inside the shop show the shop's own "not found", with its header. */
-export default function Unknown() {
-  notFound();
+/** Unknown addresses: a redirect staff set up, else the shop's own "not found", with its header. */
+export default async function Unknown() {
+  await missing();
 }

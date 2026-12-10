@@ -53,7 +53,7 @@ Each step ends with screens you can open. I continue without waiting, except at 
 | 8.7 | Confirmation and order tracking | |
 | 8.8 | CCAvenue card payment | Needs test credentials |
 | 8.9 | Customer account and saved addresses | |
-| 8.10 | Reviews: submit, approve in admin, show ratings | |
+| 8.10 | Reviews: submit, approve in admin, show ratings | Built, awaiting your review |
 | 8.11 | Real email service for account and order messages | Needs provider |
 | 8.12 | SEO, sitemaps, redirects, cookie consent, analytics | |
 | 8.13 | Arabic and right-to-left pass, phone, accessibility, speed, security | **You approve the phase** |

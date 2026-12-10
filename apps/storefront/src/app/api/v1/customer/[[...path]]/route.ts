@@ -7,10 +7,10 @@ import { answerHeaders, forward } from '@/lib/forward';
  * brand, the origin and the CSRF token; this list only keeps the browser to what the shop uses.
  */
 const ALLOWED: Record<string, RegExp> = {
-  GET: /^(me|addresses|orders\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}\/print)$/,
-  POST: /^(auth\/(register|verify-email|login|forgot-password|reset-password|logout)|me\/password|me\/deletion-request|addresses)$/,
+  GET: /^(me|addresses|reviews\/product\/[0-9a-f-]{36}|orders\/[0-9a-f-]{36}\/documents\/[0-9a-f-]{36}\/print)$/,
+  POST: /^(auth\/(register|verify-email|login|forgot-password|reset-password|logout)|me\/password|me\/deletion-request|addresses|reviews)$/,
   PATCH: /^(me|addresses\/[0-9a-f-]{36})$/,
-  DELETE: /^addresses\/[0-9a-f-]{36}$/,
+  DELETE: /^(addresses|reviews)\/[0-9a-f-]{36}$/,
 };
 
 type Context = { params: Promise<{ path?: string[] }> };

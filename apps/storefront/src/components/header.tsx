@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { sameDay } from '@/lib/delivery';
 import { href } from '@/lib/navigation';
+import { getCustomer } from '@/lib/customer';
 import { api, type Store } from '@/lib/server';
+import { meWords } from '@/lib/words';
 import type { Shop } from '@/lib/shop';
 import type { MenuEntry, ProductCard } from '@/lib/types';
 import { themeOf } from '@/themes';
@@ -10,6 +12,7 @@ import { Cutoff } from './countdown';
 import { Picture } from './picture';
 import { Price } from './product-card';
 import { type NavEntry, type NavLink, SiteHeader } from './site-header';
+import { SearchPanel } from './search-panel';
 
 export async function Header({ store, shop }: { store: Store; shop: Shop }) {
   const { theme, say } = themeOf(store);
@@ -124,7 +127,8 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
   });
 
   const menu = (theme?.menu ?? []).filter((m) => !m.needs || shop.categories.has(m.needs));
-  const [own, areas, today] = await Promise.all([
+  const [customer, own, areas, today] = await Promise.all([
+    getCustomer().catch(() => null),
     theme ? Promise.all(menu.map(designed)) : shop.fallback.map(fromMenu),
     api<{ items: Array<{ code: string; name: string; level: string; deliverable: boolean }> }>(
       '/delivery/areas',
@@ -136,6 +140,7 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
   const cities = (areas?.items ?? [])
     .filter((a) => a.level === 'EMIRATE' && a.deliverable)
     .map((a) => ({ code: a.code, name: a.name }));
+  const me = meWords(store)?.me;
   const other = store.market.languages.find((l) => l.code !== store.language.code);
 
   return (
@@ -158,12 +163,38 @@ export async function Header({ store, shop }: { store: Store; shop: Shop }) {
           />
         ) : null
       }
-      deliveryNote={
-        today.time ? word('sameDayUntil', '').replace('{time}', today.time) : word('nextDay', '')
+      panel={
+        theme ? (
+          <SearchPanel
+            base={store.base}
+            language={store.language.code}
+            terms={theme.searchHint.words.map(say)}
+            words={Object.fromEntries(
+              Object.entries(theme.searchPanel).map(([key, value]) => [key, say(value)]),
+            )}
+          />
+        ) : null
       }
       hint={
         theme
-          ? { start: say(theme.searchHint.start), words: theme.searchHint.words.map(say) }
+          ? {
+              start: say(theme.searchHint.start),
+              words: theme.searchHint.words.map(say),
+              icons: theme.searchHint.icons,
+            }
+          : null
+      }
+      account={
+        customer && me
+          ? {
+              name: customer.fullName,
+              email: customer.email,
+              market: store.market.code,
+              orders: me.n1,
+              details: me.n2,
+              addresses: me.n3,
+              signOut: me.n4,
+            }
           : null
       }
       words={{

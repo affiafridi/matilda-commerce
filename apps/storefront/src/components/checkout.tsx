@@ -1,5 +1,7 @@
 'use client';
 
+import { NOTE_KEY } from '@/lib/card';
+import { savedWhen } from '@/lib/when';
 import { useRouter } from 'next/navigation';
 import {
   type FormEvent,
@@ -27,6 +29,7 @@ const EMPTY = {
   addr: '',
   note: '',
   msg: '',
+  onote: '',
   from: '',
   name: '',
   email: '',
@@ -100,6 +103,7 @@ export function Checkout({
 }) {
   const router = useRouter();
   const cart = useSyncExternalStore(onCart, theCart, () => null);
+  const hasCard = !!cart?.lines.some((l) => l.card);
   const local = (phone: string) => phone.replace(/^\+971\s*/, '');
   const fromAddress = (a: NonNullable<typeof account>['addresses'][number]) => ({
     rname: a.recipientName,
@@ -149,8 +153,9 @@ export function Checkout({
         router.replace(`${base}/cart`);
         return;
       }
-      const note = found?.lines.find((l) => l.note)?.note;
-      if (note) setValues((v) => ({ ...v, msg: v.msg || note }));
+      const card = found?.lines.find((l) => l.card && l.note)?.note;
+      const note = localStorage.getItem(NOTE_KEY);
+      setValues((v) => ({ ...v, msg: v.msg || card || '', onote: v.onote || note || '' }));
     });
   }, [market, language, base, router]);
 
@@ -202,10 +207,18 @@ export function Checkout({
     const slot = first?.slots[0];
     if (!first || !slot) throw new Error('DELIVERY_UNAVAILABLE');
     setDays(found);
+    // The day and time chosen on the product page, when they still fit this city.
+    const saved = savedWhen();
+    const picked =
+      saved &&
+      cities.find((c) => c.id === values.city)?.code === saved.city &&
+      found.get(saved.date)?.some((s) => s.slotId === saved.slotId)
+        ? { date: saved.date, slotId: saved.slotId }
+        : null;
     setWhen((old) =>
       old && found.get(old.date)?.some((s) => s.slotId === old.slotId)
         ? old
-        : { date: first.date, slotId: slot.slotId },
+        : (picked ?? { date: first.date, slotId: slot.slotId }),
     );
   };
 
@@ -245,7 +258,8 @@ export function Checkout({
   };
 
   const details = () => {
-    const message = values.msg.trim();
+    // The card is written only when a card is in the cart; the note is always free.
+    const message = hasCard ? values.msg.trim() : '';
     const signed = message && values.from.trim() && !anonymous;
     return {
       contact: { name: values.name, email: values.email, phone: `+971 ${values.phone}` },
@@ -253,7 +267,8 @@ export function Checkout({
       address: { areaId: values.city, line1: values.addr, city: values.area, notes: values.note },
       delivery: { date: when?.date, slotId: when?.slotId },
       giftMessage: signed ? `${message}\n— ${values.from.trim()}` : message,
-      anonymousGift: anonymous,
+      anonymousGift: hasCard && anonymous,
+      instructions: values.onote.trim(),
     };
   };
 
@@ -343,6 +358,7 @@ export function Checkout({
           }),
         }).catch(() => undefined);
       }
+      localStorage.removeItem(NOTE_KEY);
       rememberOrder(receipt(order.current));
       router.replace(`${base}/orders/thank-you`);
       void callCart(shop, 'GET');
@@ -374,7 +390,9 @@ export function Checkout({
     when && slot
       ? `${dayText(language, words, today, when.date)}, ${slotText(language, slot)}`
       : '',
-    values.msg ? `“${values.msg}”` : words.noMessage,
+    [hasCard && values.msg ? `“${values.msg}”` : '', values.onote.trim()]
+      .filter(Boolean)
+      .join(' · ') || (hasCard ? words.noMessage : words.noNote),
     values.email,
   ];
 
@@ -576,25 +594,39 @@ export function Checkout({
         )}
         {section(
           2,
-          words.card,
+          hasCard ? words.cardAndNote : words.orderNote,
           <>
+            {hasCard && (
+              <>
+                <p className="hint">{words.cardHelp}</p>
+                <label className="field">
+                  <span>{words.message}</span>
+                  <textarea
+                    maxLength={200}
+                    value={values.msg}
+                    onChange={(e) => set('msg', e.target.value)}
+                  />
+                </label>
+                {input('from', words.from, { maxLength: 80 })}
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={anonymous}
+                    onChange={(e) => setAnonymous(e.target.checked)}
+                  />
+                  <i />
+                  <span>{words.anon}</span>
+                </label>
+              </>
+            )}
             <label className="field">
-              <span>{words.message}</span>
+              <span>{words.orderNote}</span>
               <textarea
-                maxLength={200}
-                value={values.msg}
-                onChange={(e) => set('msg', e.target.value)}
+                maxLength={500}
+                value={values.onote}
+                onChange={(e) => set('onote', e.target.value)}
               />
-            </label>
-            {input('from', words.from, { maxLength: 80 })}
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={anonymous}
-                onChange={(e) => setAnonymous(e.target.checked)}
-              />
-              <i />
-              <span>{words.anon}</span>
+              <small className="hint">{words.noteHelp}</small>
             </label>
           </>,
         )}

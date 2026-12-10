@@ -67,6 +67,8 @@ export interface StorefrontMarket {
 }
 
 export interface StorefrontContext {
+  /** Which storefront features are on for this brand (a feature missing here is on). */
+  features: Record<string, boolean>;
   brand: { slug: string; name: string; themeKey: string };
   /** The market of the requested domain; null for brand-level domains. */
   market: StorefrontMarket | null;

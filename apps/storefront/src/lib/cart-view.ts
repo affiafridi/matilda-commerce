@@ -1,3 +1,4 @@
+import { CARD_ADDON_GROUPS } from './card';
 import { api } from './server';
 import type { ProductCard, ProductDetail } from './types';
 
@@ -37,6 +38,8 @@ export interface CartLine {
   variation: Array<{ attribute: string; valueLabel: string }>;
   extras: string[];
   note: string | null;
+  /** True when a written card is among the extras: checkout then asks what to write on it. */
+  card: boolean;
   /** Null when the line cannot be bought now; it is not in the totals. */
   total: number | null;
   unit: number | null;
@@ -99,6 +102,11 @@ export async function describeCart(cart: ApiCart, language: string, market: stri
           return a.quantity > 1 ? `${item.label} × ${a.quantity}` : item.label;
         }),
         note: line.note,
+        card: line.addOns.some((a) =>
+          product?.addons.some(
+            (g) => CARD_ADDON_GROUPS.includes(g.key) && g.items.some((i) => i.id === a.addOnId),
+          ),
+        ),
         total,
         unit: total === null ? null : Math.round(total / line.quantity),
         again: {

@@ -2,6 +2,60 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-09 — Skeleton loading
+
+- Each loading screen is built with its page's own classes (listing, product, cart, checkout, account, home), so blocks sit where the content lands. Shimmering placeholder blocks (`.sk`, `components/skeletons.tsx`) replace loading text: in the search panel while results arrive, and as `loading.tsx` for pages, categories, search, collections and product pages. They respect reduced motion.
+
+## 2026-12-09 — Live search panel
+
+- Clicking the header search box (or the search icon on a phone) opens the search panel from the design: popular searches, new arrivals, and products matching what is typed as the visitor types (no page load, arrow keys, Enter, Escape). The hint text no longer overlaps what is typed. Served by `/api/v1/search`, which asks the catalog API.
+
+## 2026-12-09 — Pages have no parent address
+
+- A published page is at `/<name>` (`/ar/<name>`), like a category, instead of `/pages/<name>`. The old `/pages/<name>` address redirects permanently. Footer links and sitemaps follow (`storefrontPath`, storefront `href`).
+- Categories and pages share the root, so neither can take the other's address nor a shop word (cart, checkout, account, search, product, collections, blog...): publishing a page or saving a category now refuses a clash. Blog posts stay under `/blog`, collections under `/collections`.
+
+## 2026-12-09 — Storefront SEO wired up
+
+- Pages now carry the API's SEO data (`/seo/meta`): title, description, canonical address, language links, social (Open Graph, Twitter) data and structured data (product with sizes and prices, breadcrumbs, organisation on the home page). Product, category, collection and home pages (`apps/storefront/src/lib/seo.tsx`).
+- Product structured data includes the star rating from approved reviews when the Reviews switch is on.
+- `/robots.txt`, `/sitemap.xml` and `/sitemaps/<name>` are served by the storefront from the API. Until `STOREFRONT_INDEXABLE=true`, robots.txt disallows everything and every page is noindex.
+- Unknown addresses first ask the API for a redirect staff set up (301/302), otherwise show "not found" and note the address for staff.
+
+## 2026-12-09 — Product address is /product/<name>
+
+- Product pages moved from `/products/<name>` to `/product/<name>` (also `/ar/product/<name>`), matching the WordPress address already indexed. The old `/products/...` address redirects permanently (308). Sitemaps, language links and every storefront link use the new address through `storefrontPath` (packages/validation) and `href` (storefront).
+- Product page: the delivery day and time picker (real availability for the chosen size and city); checkout opens on the chosen time.
+
+## 2026-12-09 — Order note and written card are separate
+
+- Product page: "Add a note" (free, always available) replaces "Card message / Free". The note is kept until checkout, where it is the order note (`instructions`, already stored by the API and shown on the account order page).
+- Checkout step 3 is "Add a note"; when the cart holds a card (an add-on from the group keyed `cards`, see `apps/storefront/src/lib/card.ts`) it becomes "Card and note" and also asks what to write on the card. Without a card nothing is written on a card.
+- No API or schema change.
+
+## 2026-12-09 — Feature switches (Super Admin)
+
+- Settings → Features on or off: Super Admin switches storefront features per brand. First two: Product reviews and Newsletter sign-up. A feature without a saved switch is on, so nothing changes until it is switched off. Permission `features.manage` (sensitive); changes are audited. Table `brand_feature` (migration `20261209170000_brand_features`).
+- Reviews off: product pages hide the rating and reviews, the public reviews list answers empty, customers cannot write reviews, moderation in admin still works, and nothing is deleted. The storefront context now carries `features`; the storefront sees a change within about 30 seconds.
+- Add a feature by adding one line to `modules/features/feature-catalog.ts` and checking `featureOn` where it works.
+- Fixes found while checking: the role-name test failed because the code compared the Super Admin role by key; it now uses the role's locked flag (only Super Admin is locked). Product pages no longer show the same description twice. Lint errors in the review form and the messages screen fixed.
+
+## 2026-12-09 — Product reviews (Phase 8 step 8.10)
+
+- Customers who received a product (order delivered or collected, or completed) can review it once: 1 to 5 stars, optional title and text, English or Arabic. Reviews wait for staff approval (decision D8-04). Shoppers see first name and last initial only.
+- Product page: rating line under the name, rating summary with bars, approved reviews, and the write-a-review form for signed-in buyers (others see why they cannot).
+- Admin: Products → Reviews with Waiting, Shown, Not shown and All; approve, reject or hide. Permissions `reviews.view` and `reviews.moderate` (moderate already existed); given by default to Operations Manager, Marketing and SEO Manager and Customer Support.
+- API: public `GET /catalog/products/:id/reviews`, customer `/customer/reviews`, admin `/admin/brands/:id/reviews`. Migration `20261209150000_product_reviews`. Not yet: review-request email after delivery, photos, pagination beyond the latest 10, rating on product cards and search-engine rating data (step 8.12).
+
+## 2026-12-09 — Email module (SMTP, branded emails, staff alerts)
+
+- Per-brand SMTP settings (password encrypted, never shown), sender name/address, reply-to, logo, accent colour, footer; a platform default sender for staff emails and brands without their own; send-test button recording the last result. Admin → Other → Email (tabs: This brand, Order alerts, Default sender).
+- Branded HTML emails (table layout, English and Arabic right-to-left, plain-text twin, buttons from `[Label](link)` lines). Account emails now come from templates: confirm email, account exists, welcome, reset and changed password, deletion requested, staff invite and reset. Customer order emails use the same look; Arabic built-in wording for customer and account events.
+- Staff alerts to chosen addresses: new order, cancelled, payment failed, refund requested (low stock later).
+- Marketing emails carry an unsubscribe link in the footer and the plain text.
+- Permissions `email.view` and `email.manage` (sensitive). Messages screen lists the new events and variables (`brandName`, `link`, `expires`) and previews the finished page.
+- Without SMTP settings, mail is only written to the server log; in production queued order emails fail and retry instead of being lost silently. Migration `20261209120000_email_module`.
+
 ## 2026-12-09 — Checkout for signed-in customers
 
 - Signed-in checkout: saved addresses to choose from (default pre-selected) or a new one with "Save this address for next time"; name, email and mobile are filled in; "Signed in as … / Sign out" line. Guests are unchanged. Mockup: `docs/design/storefront-mockups/checkout-signed-in.html`.

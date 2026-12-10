@@ -62,6 +62,8 @@ export const getStore = cache(async (lang: string) => {
   if (!context || !market || !language) notFound();
   return {
     brand: context.brand,
+    /** Features Super Admin has switched off are false; anything not listed is on. */
+    features: context.features ?? {},
     market,
     language,
     // What links start with, and the home page itself.

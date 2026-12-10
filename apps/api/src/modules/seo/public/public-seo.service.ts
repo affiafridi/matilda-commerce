@@ -1,3 +1,4 @@
+import { featureOn } from '../../features/feature-catalog';
 import { Injectable } from '@nestjs/common';
 import {
   type SeoEntity,
@@ -375,9 +376,21 @@ export class PublicSeoService {
         const variesBy = [
           ...new Set(variations.flatMap((v) => v.choices.map((c) => c.attributeLabel))),
         ];
+        const reviewsOn = await featureOn(inner, ctx.brandId, 'reviews');
+        const stars = reviewsOn
+          ? await inner.productReview.aggregate({
+              where: { brandId: ctx.brandId, productId: product.id, status: 'APPROVED' },
+              _avg: { rating: true },
+              _count: { _all: true },
+            })
+          : null;
         return [
           productData({
             id: product.id,
+            rating:
+              stars?._avg.rating && stars._count._all
+                ? { average: Math.round(stars._avg.rating * 10) / 10, count: stars._count._all }
+                : null,
             name: t.name,
             description: page.description,
             url: page.url,

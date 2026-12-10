@@ -68,6 +68,7 @@ export const NAV: Nav = {
         item('tags', 'Tags', '/tags', 'products.view'),
         item('attributes', 'Attributes', '/attributes', 'products.view'),
         item('media', 'Media library', '/media', 'media.manage'),
+        item('reviews', 'Reviews', '/reviews', 'reviews.view'),
       ],
     },
     {
@@ -155,6 +156,8 @@ export const NAV: Nav = {
       id: 'other',
       label: 'Other',
       items: [
+        item('features', 'Features on or off', '/features', 'features.manage'),
+        item('email', 'Email sending (SMTP)', '/email', 'email.view'),
         item('tracking', 'Tracking and cookies', '/tracking', 'tracking.view'),
         item('security', 'Your account and security', '/account/security'),
       ],

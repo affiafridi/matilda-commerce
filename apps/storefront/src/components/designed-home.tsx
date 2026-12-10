@@ -46,7 +46,7 @@ export async function DesignedHome({
       }),
     ),
     Promise.all(
-      theme.tabs.map(async (tab) => ({ ...tab, items: (await products(tab.query, 8)).items })),
+      theme.tabs.map(async (tab) => ({ ...tab, items: (await products(tab.query, 10)).items })),
     ),
     Promise.all(
       theme.flowers.map(async (tile) => {
@@ -180,7 +180,7 @@ export async function DesignedHome({
 
       {shop.newest.length > 0 && (
         <Scroller id="newh" title={say(theme.text.newArrivals)} track="rail" words={row}>
-          {shop.newest.slice(0, 8).map((p, i) => (
+          {shop.newest.slice(0, 10).map((p, i) => (
             <ProductCard key={p.id} store={store} product={p} index={i} />
           ))}
         </Scroller>

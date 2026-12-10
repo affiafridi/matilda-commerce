@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { RequestContextService } from '../../common/context/request-context.service';
 import { ApiException } from '../../common/errors/api-exception';
 import { MailPort } from '../../common/mail/mail.port';
+import { EmailComposer } from '../notifications/email-composer.service';
 import { EncryptionService } from '../../common/security/encryption.service';
 import { hashToken } from '../../common/security/tokens';
 import { APP_ENV, type Env } from '../../config/env';
@@ -58,6 +59,7 @@ export class StaffAuthService {
     private readonly encryption: EncryptionService,
     private readonly audit: AuditService,
     private readonly mail: MailPort,
+    private readonly composer: EmailComposer,
     private readonly context: RequestContextService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
@@ -310,11 +312,18 @@ export class StaffAuthService {
       targetId: staff.id,
       actor: { type: 'GUEST' },
     });
+    const mail = await this.composer.compose({
+      brandId: null,
+      event: 'STAFF_PASSWORD_RESET',
+      language: 'en',
+      values: { link: this.link('reset-password', token), expires: '1 hour' },
+    });
     await this.mail.send({
       to: staff.email,
-      subject: 'Reset your Matilda admin password',
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
       template: 'staff.password_reset',
-      text: `Use this link within 1 hour to choose a new password:\n${this.link('reset-password', token)}\n\nIf you did not ask for this, ignore this email.`,
     });
   }
 
@@ -385,11 +394,18 @@ export class StaffAuthService {
       return issued;
     });
     const link = this.link('accept-invite', token);
+    const mail = await this.composer.compose({
+      brandId: null,
+      event: 'STAFF_INVITE',
+      language: 'en',
+      values: { link, expires: '72 hours' },
+    });
     await this.mail.send({
       to: staff.email,
-      subject: 'You have been invited to Matilda admin',
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
       template: 'staff.invite',
-      text: `Set your password within 72 hours:\n${link}`,
     });
     return { link };
   }

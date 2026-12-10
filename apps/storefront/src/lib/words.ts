@@ -26,7 +26,7 @@ export function buyWords(store: Store) {
     details: word('details'),
     options: word('options'),
     cardMessage: word('cardMessage'),
-    free: word('free'),
+    addNote: word('addNote'),
     ideas: theme.messageIdeas.map(say),
     viewCart: word('viewCart'),
   };

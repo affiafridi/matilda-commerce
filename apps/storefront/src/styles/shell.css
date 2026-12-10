@@ -294,6 +294,7 @@ h2 {
   transition: box-shadow 0.3s;
 }
 .row1 {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -303,10 +304,12 @@ h2 {
 }
 .logo {
   display: block;
-  width: 52px;
-  height: 56px;
+  width: 92px;
+  height: 64px;
 }
 .logo img {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .search {
@@ -666,9 +669,6 @@ h2 {
     transform 1s var(--ease),
     opacity 0.5s;
 }
-.card:hover .ph img {
-  transform: scale(1.05);
-}
 .tag {
   position: absolute;
   top: 12px;
@@ -812,7 +812,7 @@ h2 {
   background: var(--green);
   color: #e6e1d8;
 }
-main:not(.acct) {
+main:not(:has(> .acct)) {
   padding-bottom: 36px;
 }
 .foot a:hover {
@@ -838,9 +838,13 @@ main:not(.acct) {
   color: #c9d3cc;
 }
 .fmark {
-  font-size: 1.6rem;
-  font-weight: 300;
-  color: #fff;
+  width: 150px;
+  margin-bottom: 14px;
+}
+.fmark img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .fbottom {
   display: flex;
@@ -1097,8 +1101,8 @@ mark {
     justify-self: center;
     grid-column: 2;
     grid-row: 1;
-    width: 46px;
-    height: 50px;
+    width: 74px;
+    height: 52px;
   }
   .menubtn {
     grid-column: 1;
@@ -1223,7 +1227,7 @@ mark {
 
 /* fixed room for the city name, so the search box never moves when the city changes */
 .where > span {
-  min-width: 104px;
+  min-width: 0;
 }
 
 /* phone: the message spans the screen and sits above any bottom bar */
@@ -1255,4 +1259,357 @@ mark {
 .card .meta span:last-child {
   color: var(--green);
   font-weight: 600;
+}
+
+/* signed-in account menu */
+.acctmenu {
+  position: relative;
+}
+.acctpop {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 230px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  padding: 6px 0;
+}
+.acctpop .who {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.acctpop .who span {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.acctpop a,
+.acctpop button {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: start;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.acctpop a:hover,
+.acctpop button:hover {
+  background: var(--sand);
+}
+.acctpop .out {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  color: #b42318;
+}
+.acctpop .out:hover {
+  background: #fdf1ef;
+}
+
+/* the city list drops down from the button, like the account menu */
+@media (min-width: 981px) {
+  #wherebox.pop {
+    width: 280px;
+    padding: 6px 0;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  }
+  #wherebox h2 {
+    font-size: 15px;
+    font-weight: 500;
+    padding: 10px 16px 12px;
+    margin: 0 0 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  #wherebox .areas {
+    max-height: 260px;
+    margin-top: 0;
+  }
+  #wherebox .areas button {
+    padding: 10px 16px;
+  }
+}
+
+/* both drop-down menus open at the same place: the right edge, just under the first row */
+.acctmenu {
+  position: static;
+}
+.acctpop {
+  top: calc(100% - 1px);
+  inset-inline-end: var(--pad);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+@media (min-width: 981px) {
+  .acctpop,
+  #wherebox.pop {
+    width: 280px;
+    top: 100%;
+    inset-inline-end: var(--pad);
+  }
+}
+
+/* the suggestion types itself over the empty search box, followed by a small flower */
+.search .typed {
+  position: absolute;
+  inset-inline-start: 46px;
+  inset-inline-end: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.search .typed .i {
+  margin-inline-start: 6px;
+}
+
+/* the slides play on their own for everyone; the pause button stops them */
+.hero .bar.now i::after {
+  animation-duration: var(--dur, 6.5s) !important;
+}
+
+/* remove link under a line of the cart drawer */
+.dremove {
+  margin-top: 2px;
+  padding: 10px 0;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.dremove:hover {
+  color: #b42318;
+}
+.dremove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* typed hint steps aside as soon as the box is used */
+.search input:focus + .typed,
+.search input:not(:placeholder-shown) + .typed {
+  display: none;
+}
+
+/* the search panel: drops from the top, a scrim behind, popular searches and live results */
+.spanel {
+  position: fixed;
+  inset: 0 0 auto 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: 88vh;
+  overflow: auto;
+  border: 0;
+  padding: 22px var(--pad) 36px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 20px 40px -30px rgba(0, 0, 0, 0.4);
+}
+.spanel[open] {
+  animation: spanel-in 0.25s var(--ease);
+}
+.spanel::backdrop {
+  background: rgba(25, 24, 22, 0.4);
+}
+@keyframes spanel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.spanel .sbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ink);
+}
+.spanel .sbar svg {
+  flex: none;
+}
+.spanel .sbar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  font-weight: 300;
+}
+.spanel .sbar input:focus-visible {
+  outline: none;
+}
+.spanel .sclose {
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+}
+.spanel .sres {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: clamp(24px, 4vw, 56px);
+  max-width: 1100px;
+  margin: 24px auto 0;
+}
+.spanel h3 {
+  min-height: 1.4em;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.spanel .sterms a {
+  display: block;
+  padding: 7px 0;
+}
+.spanel .sterms a:hover {
+  color: var(--green);
+}
+.spanel .shits {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+}
+.spanel .shit {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 8px;
+}
+.spanel .shit figure {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--cream);
+}
+.spanel .shit img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.spanel .shit b {
+  font-weight: 500;
+  color: var(--green);
+  white-space: nowrap;
+}
+.spanel .shit[aria-selected='true'],
+.spanel .shit:hover {
+  background: var(--cream);
+}
+.spanel mark {
+  background: none;
+  color: var(--green);
+  font-weight: 500;
+}
+.spanel .sempty {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.spanel .sall {
+  display: inline-block;
+  margin-top: 14px;
+}
+@media (max-width: 760px) {
+  .spanel {
+    padding: 14px var(--pad) 28px;
+    max-height: 100dvh;
+  }
+  .spanel .sres {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    margin-top: 16px;
+  }
+  .spanel .shits {
+    grid-template-columns: 1fr;
+  }
+  .spanel .sterms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  .spanel .sterms h3 {
+    flex-basis: 100%;
+  }
+}
+.spanel .sbar input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* skeletons: quiet shimmering blocks that hold the shape of what is loading */
+.sk {
+  display: block;
+  background: linear-gradient(100deg, var(--cream) 30%, #fff 50%, var(--cream) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.1s linear infinite;
+}
+.sk-line {
+  height: 12px;
+  width: 70%;
+}
+.sk-line.short {
+  width: 40%;
+}
+.sk-line.tall {
+  height: 22px;
+}
+.sk-stack {
+  display: grid;
+  gap: 12px;
+}
+.sk-page {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 16px var(--pad) 48px;
+}
+.sk-hits {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+}
+.sk-hit {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 70px;
+  gap: 14px;
+  align-items: center;
+  padding: 8px;
+}
+.sk-hit .sk:first-child {
+  aspect-ratio: 1;
+}
+@media (max-width: 760px) {
+  .sk-hits {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+.spanel .shits[hidden] {
+  display: none;
+}
+/* on the cream hero a skeleton block needs the darker tone to show */
+.hero .sk {
+  background: linear-gradient(100deg, var(--sand) 30%, #fff 50%, var(--sand) 70%);
+  background-size: 300% 100%;
 }

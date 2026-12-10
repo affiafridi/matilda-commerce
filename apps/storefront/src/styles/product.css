@@ -102,7 +102,7 @@
   top: 16px;
   inset-inline-start: 16px;
 }
-.dots {
+.gdots {
   display: none;
 }
 
@@ -143,13 +143,15 @@
 }
 .sizes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .size {
   display: grid;
   gap: 2px;
-  padding: 14px 16px;
+  padding: 12px 10px;
+  font-size: 14px;
+  white-space: nowrap;
   text-align: start;
   box-shadow: inset 0 0 0 1px var(--line);
   transition:
@@ -158,6 +160,7 @@
 }
 .size small {
   color: var(--muted);
+  font-size: 13px;
 }
 .size[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1.5px var(--ink);
@@ -382,7 +385,7 @@
   .slides figure {
     scroll-snap-align: start;
   }
-  .dots {
+  .gdots {
     display: flex;
     gap: 6px;
     position: absolute;
@@ -390,7 +393,7 @@
     inset-inline: 0;
     justify-content: center;
   }
-  .dots i {
+  .gdots i {
     width: 6px;
     height: 6px;
     border-radius: 3px;
@@ -399,7 +402,7 @@
       width 0.3s var(--ease),
       background 0.3s;
   }
-  .dots i.on {
+  .gdots i.on {
     width: 18px;
     background: #fff;
   }
@@ -472,15 +475,6 @@
     margin-bottom: 14px;
   }
 }
-@media (min-width: 1100px) {
-  .home .band .track.rail {
-    grid-auto-columns: calc((100% - 4 * 14px) / 5);
-    gap: 14px;
-    margin-inline: 0;
-    padding-inline: 0;
-    scroll-padding-inline: 0;
-  }
-}
 #price {
   color: var(--green);
   font-weight: 600;
@@ -527,4 +521,242 @@
   padding: 10px;
   border-top: 1px solid var(--line);
   background: var(--cream);
+}
+
+/* ratings and reviews */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+.stars svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.stars svg.on {
+  fill: var(--green);
+}
+.rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rate:hover span {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.reviews {
+  max-width: 1360px;
+  margin: 40px auto 0;
+  padding: 0 var(--pad) 8px;
+}
+.reviews > * {
+  max-width: 880px;
+}
+.reviews > h2 {
+  border-top: 1px solid var(--line);
+  max-width: none;
+  padding-top: 32px;
+}
+.reviews h2 {
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0 0 18px;
+}
+.rv-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px 56px;
+  margin-bottom: 24px;
+}
+.rv-avg {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.rv-avg b {
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1;
+}
+.rv-avg span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.rv-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  min-width: 220px;
+  flex: 1;
+  max-width: 340px;
+}
+.rv-bars li {
+  display: grid;
+  grid-template-columns: 14px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rv-bars i {
+  height: 6px;
+  background: var(--sand);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.rv-bars u {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.rv-none,
+.rv-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 20px;
+}
+.rv-note.ok {
+  color: var(--green);
+}
+.rv-note.err {
+  color: var(--error, #a3261b);
+}
+.rv-note a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rv-list li {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.rv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.rv-head time {
+  color: var(--muted);
+}
+.rv-list h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 8px 0 2px;
+}
+.rv-list p {
+  margin: 6px 0 0;
+  line-height: 1.6;
+  font-size: 14.5px;
+  white-space: pre-line;
+}
+.rv-form {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+  padding: 20px 0 28px;
+}
+.rv-form h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+.rv-pick {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.rv-pick legend {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0;
+  margin-bottom: 6px;
+  float: none;
+}
+.rv-pick label {
+  position: relative;
+  cursor: pointer;
+  line-height: 0;
+}
+.rv-pick input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.rv-pick svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.rv-pick label.on svg {
+  fill: var(--green);
+}
+.rv-pick label:focus-within svg {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.rv-f {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rv-f input,
+.rv-f textarea {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--field);
+  border-radius: 0;
+  padding: 11px 12px;
+}
+.rv-send {
+  justify-self: start;
+  background: var(--green);
+  color: #fff;
+  border: 0;
+  padding: 13px 28px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.rv-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* "Add a note" opens like the Details row: a plus that turns into a minus */
+.msgbtn::after {
+  content: '+';
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+}
+.msgbtn[aria-expanded='true']::after {
+  content: '−';
 }

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { callCart, onCart, onOpenCart, theCart } from '@/lib/cart';
+import { callCart, onCart, onOpenCart, theCart, toast } from '@/lib/cart';
+import type { CartLine } from '@/lib/cart-view';
 import { money } from '@/lib/money';
 import type { CartWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
@@ -21,6 +22,7 @@ export function MiniCart({
   const dialog = useRef<HTMLDialogElement>(null);
   const cart = useSyncExternalStore(onCart, theCart, () => null);
   const [loading, setLoading] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const { market, language } = shop;
   useEffect(
     () =>
@@ -31,6 +33,19 @@ export function MiniCart({
       }),
     [market, language],
   );
+  const remove = async (line: CartLine) => {
+    setRemoving(line.id);
+    const result = await callCart(shop, 'DELETE', `/lines/${line.id}`);
+    setRemoving(null);
+    if (!result.ok) {
+      toast(words.failedChange);
+      return;
+    }
+    toast(`${words.removed}: ${line.name || words.gone}`, {
+      label: words.undo,
+      run: () => void callCart(shop, 'POST', '/lines', line.again),
+    });
+  };
   const like = { currency: cart?.totals.currency ?? '', display: '0.00' };
   const close = () => dialog.current?.close();
   return (
@@ -60,6 +75,14 @@ export function MiniCart({
                 <small>
                   {words.qty} {line.quantity}
                 </small>
+                <button
+                  type="button"
+                  className="dremove"
+                  disabled={removing === line.id}
+                  onClick={() => void remove(line)}
+                >
+                  {words.removeLine}
+                </button>
               </div>
               <span>{line.total !== null && money(like, line.total)}</span>
             </li>

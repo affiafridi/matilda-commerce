@@ -27,6 +27,7 @@ export interface AccountOrder {
   deliveryAddress: { line1?: string; city?: string; areaId?: string } | null;
   delivery: { date: string | null; start: string | null; end: string | null };
   giftMessage: string | null;
+  instructions: string | null;
   totals: {
     currency: string;
     subtotalMinor: number;

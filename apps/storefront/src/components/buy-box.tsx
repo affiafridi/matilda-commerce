@@ -1,11 +1,13 @@
 'use client';
 
+import { NOTE_KEY } from '@/lib/card';
 import { useEffect, useRef, useState } from 'react';
 import { addToCart, type CartAdd, flyToCart, openCart, toast } from '@/lib/cart';
 import { money } from '@/lib/money';
 import type { ProductDetail } from '@/lib/types';
-import type { BuyWords } from '@/lib/words';
+import type { BuyWords, CheckoutWords } from '@/lib/words';
 import { ExtrasDialog } from './extras-dialog';
+import { ProductDelivery } from './product-delivery';
 import { variationLabel } from './variation-label';
 
 /** Price, size, card message, quantity and the add button of the product page. */
@@ -14,15 +16,27 @@ export function BuyBox({
   shop,
   vat,
   words,
+  delivery,
 }: {
   product: ProductDetail;
   shop: { market: string; language: string };
   vat: string;
   words: BuyWords;
+  delivery?: {
+    timeZone: string;
+    cities: Array<{ id: string; code: string }>;
+    words: CheckoutWords;
+  };
 }) {
   const [at, setAt] = useState(0);
   const [quantity, setQuantity] = useState(Math.max(1, product.minQuantity));
   const [message, setMessage] = useState('');
+  const changeNote = (text: string) => {
+    setMessage(text);
+    // Kept for checkout, where it is the order note (free, separate from a written card).
+    if (text.trim()) localStorage.setItem(NOTE_KEY, text.trim());
+    else localStorage.removeItem(NOTE_KEY);
+  };
   const [writing, setWriting] = useState(false);
   const [extras, setExtras] = useState(false);
   const [done, setDone] = useState(false);
@@ -63,7 +77,7 @@ export function BuyBox({
     setDone(true);
     window.setTimeout(() => setDone(false), 1400);
   };
-  const press = () => (product.addons.length ? setExtras(true) : void add([], message.trim()));
+  const press = () => (product.addons.length ? setExtras(true) : void add([], ''));
 
   return (
     <>
@@ -92,6 +106,15 @@ export function BuyBox({
           </div>
         </div>
       )}
+      {delivery && product.type !== 'BUNDLE' && (
+        <ProductDelivery
+          shop={shop}
+          timeZone={delivery.timeZone}
+          cities={delivery.cities}
+          line={{ productId: product.id, variationId: size?.id, quantity }}
+          words={delivery.words}
+        />
+      )}
       <div className="grp">
         <button
           type="button"
@@ -100,27 +123,19 @@ export function BuyBox({
           aria-controls="msg"
           onClick={() => setWriting(!writing)}
         >
-          <b>{words.cardMessage}</b>
-          <span className="muted">{words.free}</span>
+          <b>{words.addNote}</b>
         </button>
         <div className="msg" id="msg" hidden={!writing}>
           <label className="vh" htmlFor="msgtext">
-            {words.cardMessage}
+            {words.addNote}
           </label>
           <textarea
             id="msgtext"
             maxLength={200}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => changeNote(e.target.value)}
           />
           <div className="msgfoot">
-            <div className="ideas">
-              {words.ideas.map((idea) => (
-                <button key={idea} type="button" onClick={() => setMessage(`${idea}, `)}>
-                  {idea}
-                </button>
-              ))}
-            </div>
             <span>{message.length}/200</span>
           </div>
         </div>
@@ -174,7 +189,7 @@ export function BuyBox({
           groups={product.addons}
           base={total}
           like={price}
-          note={message.trim()}
+          note=""
           words={words}
           onClose={() => setExtras(false)}
           onAdd={(addOns, note) => void add(addOns, note)}

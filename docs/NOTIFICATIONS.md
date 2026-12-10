@@ -37,3 +37,12 @@ Webhook signature verification; provider credentials stored like payment secrets
 - **Dispatch.** The 60-second commerce sweep sends what is due. Each message is claimed before sending (two dispatchers never send twice), failures retry after 1 minute, 5 minutes, 30 minutes, 2 hours and 2 hours, and after five attempts the message is dead for staff to look at in the log. Email goes through the mail port, which is still the console adapter until the owner chooses an email provider.
 - **Log and privacy.** `GET .../notifications/log` (`notifications.view`) shows each message with its status, attempts and last error, the recipient masked. Finished email messages lose their address and values after 30 days; the log line stays. Messages are never deleted.
 - **Known limits:** a message stuck in sending (the server stopped mid-send) is not picked up again by itself; the customer's in-app inbox reading and preferences endpoints arrive with step 6.11; the email provider and sender addresses per brand are open decisions.
+
+## Email module (2026-12-09)
+
+- Sending: `RoutedMailAdapter` picks the brand's enabled SMTP settings, else the platform default, else logs to console (dev). Queued messages throw when nothing is configured in production so the outbox retries.
+- Look: `email-layout.ts` builds the HTML and text; `EmailComposer` finds the wording (template, else built-in EN/AR) and the brand's branding.
+- Account emails are sent directly (not queued) through the composer; order and staff-alert emails go through the outbox.
+- Staff alerts: `staff_alert_recipient` per brand and event; `publish` adds one job per address.
+- API: `GET/PUT /admin/brands/:id/email/settings`, `POST .../settings/test`, `GET/PUT .../alerts`, `POST .../preview`; `GET/PUT /admin/email/platform`, `POST /admin/email/platform/test` (all-brand access).
+- Not yet: WhatsApp, SMS, low-stock alert.

@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cartCount, onCart, openCart } from '@/lib/cart';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { csrfToken } from '@/lib/csrf';
 import { inLanguage } from '@/lib/navigation';
+import { openSearch } from './search-panel';
 import {
   AccountIcon,
   Arrow,
@@ -37,7 +39,18 @@ type Word =
   | 'where'
   | 'sameDay'
   | 'track';
+export interface AccountMenu {
+  name: string;
+  email: string;
+  market: string;
+  orders: string;
+  details: string;
+  addresses: string;
+  signOut: string;
+}
 interface Props {
+  /** Set when a customer is signed in: the avatar then opens a menu. */
+  account: AccountMenu | null;
   entries: NavEntry[];
   mobile: NavEntry[];
   cities: Array<{ code: string; name: string }>;
@@ -49,8 +62,9 @@ interface Props {
   language: { code: string; name: string } | null;
   sameDayHref: string | null;
   cutoff: ReactNode;
-  deliveryNote: string;
-  hint: { start: string; words: string[] } | null;
+  /** The search panel the search box opens. */
+  panel: ReactNode;
+  hint: { start: string; words: string[]; icons: string[] } | null;
   words: Record<Word, string>;
 }
 
@@ -64,40 +78,139 @@ const Item = ({ link }: { link: NavLink }) =>
     <span>{link.label}</span>
   );
 
-/** The search box types suggestions, deletes them and types the next one. */
+/**
+ * The search box types a suggestion, holds it, deletes it and types the next one. It writes straight
+ * into the element (no re-render of the header per letter) so it stays smooth.
+ */
 function useTypedHint(hint: Props['hint']) {
-  const [typed, setTyped] = useState('');
+  const box = useRef<HTMLSpanElement>(null);
   const key = hint ? `${hint.start}|${hint.words.join('|')}` : '';
+  const icons = hint?.icons.join('|') ?? '';
   useEffect(() => {
-    if (!key) return;
+    const el = box.current;
+    if (!key || !el) return;
     const [start = '', ...words] = key.split('|');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let word = 0;
-    let length = 0;
-    let step = 1;
+    const startEl = el.querySelector('.s');
+    const wordEl = el.querySelector('.w');
+    const iconEl = el.querySelector('.i');
+    const marks = icons.split('|');
+    if (!startEl || !wordEl || !iconEl || !words.length) return;
+    startEl.textContent = start;
     let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const text = words[word % words.length] ?? '';
-      let wait = step > 0 ? 85 : 40;
-      length = still ? text.length : Math.max(0, Math.min(text.length, length + step));
-      setTyped(start + text.slice(0, length) + (still ? '' : '|'));
-      if (still) {
-        word += 1;
-        wait = 4000;
-      } else if (step > 0 && length === text.length) {
-        step = -1;
-        wait = 1400;
-      } else if (step < 0 && length === 0) {
-        step = 1;
-        word += 1;
-        wait = 300;
-      }
-      timer = setTimeout(tick, wait);
+    let i = 0;
+    const show = (text: string) => {
+      wordEl.textContent = text;
+      iconEl.textContent = text ? (marks[i % words.length] ?? '') : '';
     };
-    timer = setTimeout(tick, 0);
+    const type = (n: number) => {
+      const text = words[i % words.length] ?? '';
+      show(text.slice(0, n));
+      timer = setTimeout(
+        n < text.length ? () => type(n + 1) : () => erase(text.length),
+        n < text.length ? 55 : 1400,
+      );
+    };
+    const erase = (n: number) => {
+      const text = words[i % words.length] ?? '';
+      show(text.slice(0, n));
+      if (n > 0) timer = setTimeout(() => erase(n - 1), 24);
+      else {
+        i += 1;
+        timer = setTimeout(() => type(0), 300);
+      }
+    };
+    type(0);
     return () => clearTimeout(timer);
-  }, [key]);
-  return typed;
+  }, [key, icons]);
+  return box;
+}
+
+/** The avatar of a signed-in customer and the menu it opens. */
+function AccountDropdown({
+  account,
+  base,
+  label,
+  open,
+  setOpen,
+}: {
+  account: AccountMenu;
+  base: string;
+  label: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      box.current?.querySelector<HTMLElement>('button')?.focus();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('focusin', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('focusin', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  async function signOut() {
+    setBusy(true);
+    await fetch(`/api/v1/customer/auth/logout?market=${account.market}`, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken() },
+    }).catch(() => undefined);
+    window.location.assign(`${base}/account`);
+  }
+
+  return (
+    <div className="acctmenu hide-s" ref={box}>
+      <button
+        type="button"
+        className="ico"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <AccountIcon />
+      </button>
+      {open && (
+        <div className="acctpop" role="menu">
+          <p className="who">
+            <b>{account.name}</b>
+            <span>{account.email}</span>
+          </p>
+          <Link role="menuitem" href={`${base}/account`}>
+            {account.orders}
+          </Link>
+          <Link role="menuitem" href={`${base}/account/details`}>
+            {account.details}
+          </Link>
+          <Link role="menuitem" href={`${base}/account/addresses`}>
+            {account.addresses}
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            className="out"
+            disabled={busy}
+            onClick={() => void signOut()}
+          >
+            {account.signOut}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The header: logo, search, delivery city, language, account, cart and the menus. */
@@ -109,6 +222,8 @@ export function SiteHeader(props: Props) {
   const [menu, setMenu] = useState<{ index: number; on: string } | null>(null);
   const [drawerOn, setDrawerOn] = useState<string | null>(null);
   const [whereOn, setWhereOn] = useState<string | null>(null);
+  const [acctOn, setAcctOn] = useState<string | null>(null);
+  const acctOpen = acctOn === pathname;
   const [city, setCity] = useState(cities[0]?.code ?? '');
   const [compact, setCompact] = useState(false);
   const active = menu?.on === pathname ? menu.index : null;
@@ -178,6 +293,7 @@ export function SiteHeader(props: Props) {
   };
   const toggleWhere = () => {
     setMenu(null);
+    setAcctOn(null);
     setWhereOn(where ? null : pathname);
   };
   const logo = (
@@ -229,7 +345,25 @@ export function SiteHeader(props: Props) {
             <label className="vh" htmlFor="q">
               {words.search}
             </label>
-            <input id="q" name="q" type="search" autoComplete="off" placeholder={typed} />
+            <input
+              id="q"
+              name="q"
+              type="search"
+              autoComplete="off"
+              placeholder=" "
+              onFocus={(e) => {
+                if (!props.panel) return;
+                e.currentTarget.blur();
+                openSearch();
+              }}
+            />
+            {props.hint && (
+              <span className="typed" aria-hidden ref={typed}>
+                <span className="s" />
+                <span className="w" />
+                <span className="i" />
+              </span>
+            )}
             <SearchIcon size={18} />
           </form>
           <div className="right">
@@ -243,7 +377,6 @@ export function SiteHeader(props: Props) {
               >
                 <PinIcon />
                 <span>
-                  <small>{words.deliverTo}</small>
                   <b>
                     {cityName}
                     <Chevron />
@@ -252,12 +385,35 @@ export function SiteHeader(props: Props) {
               </button>
             )}
             {switcher('langbtn')}
-            <Link className="ico searchico" href={`${base}/search`} aria-label={words.search}>
+            <Link
+              className="ico searchico"
+              href={`${base}/search`}
+              aria-label={words.search}
+              onClick={(e) => {
+                if (!props.panel) return;
+                e.preventDefault();
+                openSearch();
+              }}
+            >
               <SearchIcon />
             </Link>
-            <Link className="ico hide-s" href={`${base}/account`} aria-label={words.account}>
-              <AccountIcon />
-            </Link>
+            {props.account ? (
+              <AccountDropdown
+                account={props.account}
+                base={base}
+                label={words.account}
+                open={acctOpen}
+                setOpen={(on) => {
+                  setMenu(null);
+                  setWhereOn(null);
+                  setAcctOn(on ? pathname : null);
+                }}
+              />
+            ) : (
+              <Link className="ico hide-s" href={`${base}/account`} aria-label={words.account}>
+                <AccountIcon />
+              </Link>
+            )}
             <Link
               className="ico"
               href={`${base}/cart`}
@@ -276,6 +432,25 @@ export function SiteHeader(props: Props) {
                 </span>
               )}
             </Link>
+          </div>
+          <div className="pop" id="wherebox" role="dialog" aria-labelledby="whereh" hidden={!where}>
+            <h2 id="whereh">{words.where}</h2>
+            <div className="areas">
+              {cities.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  aria-pressed={c.code === city}
+                  onClick={() => {
+                    setCity(c.code);
+                    localStorage.setItem('mf-city', c.code);
+                    setWhereOn(null);
+                  }}
+                >
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="phonerow">
@@ -349,27 +524,8 @@ export function SiteHeader(props: Props) {
             </div>
           ) : null,
         )}
-        <div className="pop" id="wherebox" role="dialog" aria-labelledby="whereh" hidden={!where}>
-          <h2 id="whereh">{words.where}</h2>
-          <div className="areas">
-            {cities.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                aria-pressed={c.code === city}
-                onClick={() => {
-                  setCity(c.code);
-                  localStorage.setItem('mf-city', c.code);
-                  setWhereOn(null);
-                }}
-              >
-                <span>{c.name}</span>
-              </button>
-            ))}
-          </div>
-          <p className="branchnote">{props.deliveryNote}</p>
-        </div>
       </header>
+      {props.panel}
       {active !== null && <div className="scrim" aria-hidden onClick={() => setMenu(null)} />}
       <dialog
         ref={drawer}

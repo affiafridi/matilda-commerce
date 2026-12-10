@@ -161,6 +161,12 @@ export default async function Page({ params }: Props) {
               <h2>{me.msg}</h2>“{order.giftMessage}”
             </div>
           )}
+          {order.instructions && (
+            <div>
+              <h2>{me.yourNote}</h2>
+              {order.instructions}
+            </div>
+          )}
         </div>
       </div>
     </AccountShell>

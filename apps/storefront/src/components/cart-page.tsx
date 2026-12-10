@@ -98,7 +98,7 @@ export function CartPage({
             )}
             {ready &&
               lines.map((line) => {
-                const to = line.slug ? `${base}/products/${line.slug}` : home;
+                const to = line.slug ? `${base}/product/${line.slug}` : home;
                 return (
                   <li key={line.id}>
                     <Link href={to} tabIndex={-1} aria-hidden>
@@ -205,11 +205,11 @@ export function CartPage({
               <span>{words.checkout}</span>
               <Arrow />
             </Link>
-            <details className="code">
-              <summary>
+            <div className="code">
+              <p className="codehead">
                 {words.giftCode}
                 {cart?.couponCode && ` · ${cart.couponCode}`}
-              </summary>
+              </p>
               <form onSubmit={(e) => void apply(e)}>
                 <label className="vh" htmlFor="codein">
                   {words.giftCode}
@@ -240,7 +240,7 @@ export function CartPage({
                   {words.removeLine}
                 </button>
               )}
-            </details>
+            </div>
             <p className="paynote">
               <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
                 <path

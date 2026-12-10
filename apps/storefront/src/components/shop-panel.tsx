@@ -1,5 +1,6 @@
 'use client';
 
+import { PAGE } from '@/lib/paging';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
@@ -113,7 +114,7 @@ export function ShopPanel({
 
   const go = (change: Partial<Selected>) => {
     // A new choice starts from the first products again.
-    const next = { ...selected, show: 12, ...change };
+    const next = { ...selected, show: PAGE, ...change };
     const q = new URLSearchParams();
     const search = params.get('q');
     if (search) q.set('q', search);
@@ -125,7 +126,7 @@ export function ShopPanel({
     if (next.max !== null) q.set('max', String(next.max));
     if (next.who.length) q.set('who', next.who.join(','));
     if (next.flower.length) q.set('flower', next.flower.join(','));
-    if (next.show > 12) q.set('show', String(next.show));
+    if (next.show > PAGE) q.set('show', String(next.show));
     const query = q.toString();
     setLoading(change.show !== undefined);
     start(() => {
@@ -469,7 +470,7 @@ export function ShopPanel({
                 type="button"
                 className="btn line"
                 disabled={pending}
-                onClick={() => go({ show: selected.show + 12 })}
+                onClick={() => go({ show: selected.show + PAGE })}
               >
                 {pending && loading ? '…' : more}
               </button>

@@ -4,7 +4,6 @@ import { PrismaService } from '../../../database/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { canAnywhere, type Grant } from '../authorization/scope';
 import { isCatalogPermission } from '../permissions/catalog';
-import { SUPER_ADMIN_SYSTEM_KEY } from '../permissions/role-templates';
 
 export interface CustomRoleInput {
   name: string;
@@ -172,7 +171,7 @@ export class RoleService {
   private async requireEditable(roleId: string) {
     const role = await this.prisma.client.role.findUnique({ where: { id: roleId } });
     if (!role) throw new ApiException(404, 'ROLE_NOT_FOUND', 'Role not found');
-    if (role.systemKey === SUPER_ADMIN_SYSTEM_KEY) {
+    if (role.isLocked) {
       throw new ApiException(
         409,
         'SYSTEM_ROLE_IMMUTABLE',

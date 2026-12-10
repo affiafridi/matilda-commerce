@@ -137,22 +137,14 @@
   margin-top: 12px;
   padding-top: 12px;
 }
-.code summary {
-  cursor: pointer;
-  list-style: none;
+.code .codehead {
   font-size: 14px;
-  display: flex;
-  justify-content: space-between;
-}
-.code summary::after {
-  content: '+';
-}
-.code[open] summary::after {
-  content: '−';
+  margin: 0;
 }
 .code form {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
   margin-top: 10px;
 }
 .code input {
@@ -168,9 +160,10 @@
   outline: none;
   border-color: var(--ink);
 }
-.code .btn {
+.sum .code .btn {
   margin: 0;
   height: 44px;
+  align-self: stretch;
   padding: 0 18px;
 }
 .code .msg {
@@ -362,14 +355,5 @@
   }
   .band .top {
     margin-bottom: 14px;
-  }
-}
-@media (min-width: 1100px) {
-  .home .band .track.rail {
-    grid-auto-columns: calc((100% - 4 * 14px) / 5);
-    gap: 14px;
-    margin-inline: 0;
-    padding-inline: 0;
-    scroll-padding-inline: 0;
   }
 }

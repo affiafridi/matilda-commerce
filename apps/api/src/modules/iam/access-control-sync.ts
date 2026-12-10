@@ -34,9 +34,14 @@ export async function syncAccessControl(client: PrismaClient): Promise<void> {
             description: t.description,
             kind: 'SYSTEM',
             systemKey: t.systemKey,
-            isLocked: true,
+            isLocked: t.systemKey === SUPER_ADMIN_SYSTEM_KEY,
           },
         }));
+      // Only Super Admin is locked (always every permission); the flag, not the name, is what the app checks.
+      const locked = t.systemKey === SUPER_ADMIN_SYSTEM_KEY;
+      if (role.isLocked !== locked) {
+        await tx.role.update({ where: { id: role.id }, data: { isLocked: locked } });
+      }
       // Edited roles keep their edits; only Super Admin follows the code.
       if (existing && t.systemKey !== SUPER_ADMIN_SYSTEM_KEY) continue;
       await tx.rolePermission.deleteMany({

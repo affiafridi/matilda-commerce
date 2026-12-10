@@ -2,7 +2,7 @@ import type { Organization } from '@matilda/validation';
 
 /**
  * Structured data (docs/SEO.md) as plain JSON-LD objects. Only facts the platform really holds are
- * stated: no ratings, no stock claims. The storefront must escape `<` when embedding them.
+ * stated: ratings only from approved shopper reviews, no stock claims. The storefront must escape `<` when embedding them.
  */
 
 const CONTEXT = 'https://schema.org';
@@ -101,6 +101,8 @@ export interface ProductFacts {
     price: { currency: string; display: string };
   }[];
   variesBy: string[];
+  /** Approved shopper reviews, when the shop shows reviews and there are some. */
+  rating?: { average: number; count: number } | null;
 }
 
 const offer = (url: string, price: { currency: string; display: string }) => ({
@@ -118,6 +120,15 @@ export function productData(p: ProductFacts): JsonLd {
     url: p.url,
     image: p.images,
     brand: { '@type': 'Brand', name: p.brandName },
+    aggregateRating: p.rating
+      ? {
+          '@type': 'AggregateRating',
+          ratingValue: p.rating.average,
+          reviewCount: p.rating.count,
+          bestRating: 5,
+          worstRating: 1,
+        }
+      : null,
   };
   if (p.variants.length === 0) {
     return compact({ ...shared, '@type': 'Product', offers: offer(p.url, p.price) });

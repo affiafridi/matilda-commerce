@@ -56,7 +56,7 @@
 }
 .qsizes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   max-height: 210px;
   overflow: auto;
@@ -72,9 +72,10 @@
 }
 .qsizes span {
   display: grid;
-  padding: 9px 12px;
+  padding: 9px 10px;
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 14px;
+  white-space: nowrap;
 }
 .qsizes small {
   color: var(--muted);
@@ -582,7 +583,8 @@
   transform: scale(0.94);
 }
 .cadd.opts {
-  padding: 0 10px 0 12px;
+  /* Jost sits high in its line box, so a little more room above puts the text at the true middle */
+  padding: 3px 12px 0;
 }
 .cadd.ok {
   background: #3f8a5f;
@@ -611,16 +613,12 @@
 }
 .dots {
   position: absolute;
-  bottom: 28px;
+  bottom: 10px;
   inset-inline-start: 12px;
+  pointer-events: none;
   z-index: 1;
   display: flex;
   gap: 4px;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-.card:hover .dots {
-  opacity: 1;
 }
 .dots i {
   width: 5px;
@@ -638,6 +636,9 @@
   border-radius: 3px;
 }
 @media (max-width: 700px) {
+  .dots {
+    bottom: 8px;
+  }
   .cadd {
     bottom: 8px;
     inset-inline-end: 8px;
@@ -645,7 +646,7 @@
     min-width: 36px;
   }
   .cadd.opts {
-    padding: 0 8px 0 10px;
+    padding: 3px 10px 0;
     font-size: 12px;
   }
 }

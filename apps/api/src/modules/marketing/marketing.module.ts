@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { CampaignDispatchService } from './campaign-dispatch.service';
 import { CampaignJob } from './campaign.job';
 import { CampaignsService } from './campaigns.service';
@@ -11,6 +12,7 @@ import { UnsubscribeService } from './unsubscribe.service';
  * abandoned-cart reminders and unsubscribe.
  */
 @Module({
+  imports: [NotificationsModule],
   controllers: [AdminCampaignsController, PublicUnsubscribeController],
   providers: [
     MarketingAccess,

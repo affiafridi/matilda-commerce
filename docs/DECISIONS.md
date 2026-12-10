@@ -149,3 +149,13 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 ## 2026-12-09 — Built-in roles are editable (owner request)
 
 The earlier rule (built-in roles immutable, reset from code) is replaced: they are editable except Super Admin, not deletable, and the seed no longer overwrites edits. Reason: the owner runs one coordinator who moves every status for now, and needs to adjust roles without code changes. Escalation checks and audit stay.
+
+## 2026-12-09 — Email sending with nodemailer over SMTP
+
+The email package was open; nodemailer (SMTP) is used so each brand can bring its own provider without code changes. Settings live in `email_settings` per brand, with a platform row (brand_id NULL) for staff emails and as fallback. One-time links are rendered only in direct account sends and never stored in notification job variables. WhatsApp and SMS follow as extra channel adapters.
+
+## 2026-12-09 — Feature switches per brand (owner request)
+
+Super Admin can turn storefront features on or off per brand. Stored in `brand_feature`; default is on; checked on the server (API refuses the action, public reads return nothing) and in the storefront (hides the screens). Switching off never deletes data. Market-level switches can be added later if a feature must differ by country.
+
+- **Product address (2026-12-09):** products live at `/product/<slug>` (`/ar/product/<slug>` in Arabic); categories stay at the root. The older `/products/<slug>` address redirects permanently. Closes the open URL-scheme question in [SEO](SEO.md); legacy WordPress `/product/...` addresses already match.

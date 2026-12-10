@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { href, inLanguage, shopMenu } from './navigation.ts';
 
 test('builds addresses: English plain, other languages prefixed', () => {
-  assert.equal(href('', { kind: 'PRODUCT', slug: 'rose' }), '/products/rose');
+  assert.equal(href('', { kind: 'PRODUCT', slug: 'rose' }), '/product/rose');
+  assert.equal(href('/ar', { kind: 'PAGE', slug: 'our-story' }), '/ar/our-story');
   assert.equal(href('', { kind: 'CATEGORY', slug: 'roses' }), '/roses');
   assert.equal(href('', { kind: 'PATH', path: '/' }), '/');
   assert.equal(href('/ar', { kind: 'PATH', path: '/' }), '/ar');
@@ -12,8 +13,8 @@ test('builds addresses: English plain, other languages prefixed', () => {
 });
 
 test('switches only the language of an address', () => {
-  assert.equal(inLanguage('/products/rose', 'ar'), '/ar/products/rose');
-  assert.equal(inLanguage('/ar/products/rose', 'en'), '/products/rose');
+  assert.equal(inLanguage('/product/rose', 'ar'), '/ar/product/rose');
+  assert.equal(inLanguage('/ar/product/rose', 'en'), '/product/rose');
   assert.equal(inLanguage('/', 'ar'), '/ar');
   assert.equal(inLanguage('/ar', 'en'), '/');
   assert.equal(inLanguage('/en', 'ar'), '/ar');

@@ -427,6 +427,10 @@
   color: var(--green);
   margin-inline-start: 16px;
 }
+.me .btnrow > .btn {
+  flex: none;
+  white-space: nowrap;
+}
 .me .btnrow {
   display: flex;
   align-items: center;
@@ -665,6 +669,7 @@
 }
 .me .btn.line {
   width: auto;
+  flex: none;
   white-space: nowrap;
   padding-inline: 24px;
 }
