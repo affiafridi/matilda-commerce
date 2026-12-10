@@ -111,9 +111,9 @@ export function CartSkeleton() {
   return (
     <div className="wrap" aria-busy="true">
       <section aria-hidden>
-        <h1>
+        <div style={{ marginBottom: 8 }}>
           <Line cls="tall" style={{ width: 170, height: 30 }} />
-        </h1>
+        </div>
         <ul className="lines">
           {Array.from({ length: 3 }, (_, i) => (
             <li key={i}>
@@ -182,16 +182,46 @@ export function CheckoutSkeleton() {
   );
 }
 
-/** The account area: a heading and rows of details or orders. */
+/** The account area: heading and tabs, then the list of orders. */
 export function AccountSkeleton() {
   return (
     <div className="me" aria-busy="true">
-      <div className="sk-stack" aria-hidden style={{ gap: 18 }}>
-        <Line cls="tall" style={{ width: 220, height: 30 }} />
-        <Line cls="short" />
-        {Array.from({ length: 3 }, (_, i) => (
-          <span key={i} className="sk" style={{ height: 76 }} />
+      <div className="bar" aria-hidden>
+        <div style={{ paddingBottom: 14 }}>
+          <Line cls="tall" style={{ width: 180, height: 30 }} />
+        </div>
+        <div className="tabs" style={{ paddingBottom: 15 }}>
+          {[70, 80, 90, 64].map((w) => (
+            <Line key={w} style={{ width: w }} />
+          ))}
+        </div>
+      </div>
+      <section className="on" aria-hidden>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="sk-orow">
+            <span className="sk" style={{ aspectRatio: '1' }} />
+            <div className="sk-stack">
+              <Line style={{ width: '50%', height: 14 }} />
+              <Line cls="short" />
+            </div>
+            <Line style={{ width: 80 }} />
+          </div>
         ))}
+      </section>
+    </div>
+  );
+}
+
+/** A short form in the middle of the page: order tracking, sign-in and password screens. */
+export function FormSkeleton() {
+  return (
+    <div className="sk-form" aria-busy="true">
+      <div className="sk-stack" aria-hidden style={{ gap: 14, justifyItems: 'center' }}>
+        <Line cls="tall" style={{ width: 240, height: 34 }} />
+        <Line style={{ width: '70%' }} />
+        <span className="sk" style={{ height: 52, width: '100%', marginTop: 18 }} />
+        <span className="sk" style={{ height: 52, width: '100%' }} />
+        <span className="sk" style={{ height: 52, width: '100%', marginTop: 6 }} />
       </div>
     </div>
   );

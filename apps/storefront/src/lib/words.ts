@@ -66,7 +66,6 @@ export function cartWords(store: Store) {
     gone: word('gone'),
     summary: word('summary'),
     failedChange: word('failedChange'),
-    loading: word('loading'),
     stems: word('stems'),
     close: word('close'),
     less: word('less'),

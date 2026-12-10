@@ -1,22 +1,14 @@
 import type { Metadata } from 'next';
 import { Listing, type SearchParams } from '@/components/listing';
-import { SectionView } from '@/components/home-sections';
+import { ContentPage, type ContentView } from '@/components/content-page';
 import { JsonLd, metadataOf, missing, seoMeta } from '@/lib/seo';
 import { api, getStore } from '@/lib/server';
 import { loadShop } from '@/lib/shop';
-import type { Section } from '@/lib/types';
 
 type Props = {
   params: Promise<{ lang: string; slug: string }>;
   searchParams: Promise<SearchParams>;
 };
-
-interface CmsPage {
-  title: string;
-  seoTitle: string | null;
-  seoDescription: string | null;
-  sections: Section[];
-}
 
 /** An address directly under the language is a category, or else a page staff published. */
 async function find({ params }: Pick<Props, 'params'>) {
@@ -26,7 +18,7 @@ async function find({ params }: Pick<Props, 'params'>) {
   const shop = await loadShop(store);
   const category = shop.categories.get(slug);
   if (category) return { store, shop, slug, category, page: null };
-  const page = await api<CmsPage>(`/content/pages/${encodeURIComponent(slug)}`, store.query);
+  const page = await api<ContentView>(`/content/pages/${encodeURIComponent(slug)}`, store.query);
   if (!page) await missing();
   return { store, shop, slug, category: null, page: page! };
 }
@@ -47,13 +39,10 @@ export default async function Page(props: Props) {
   if (!category) {
     const meta = await seoMeta(store, 'PAGE', slug);
     return (
-      <div className="home">
+      <>
         <JsonLd data={meta?.structuredData} />
-        <h1 className="vh">{page!.title}</h1>
-        {page!.sections.map((section, i) => (
-          <SectionView key={i} store={store} section={section} first={i === 0} />
-        ))}
-      </div>
+        <ContentPage store={store} page={page!} />
+      </>
     );
   }
   const meta = await seoMeta(store, 'CATEGORY', category.slug);

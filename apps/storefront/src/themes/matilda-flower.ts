@@ -98,7 +98,6 @@ export const matildaFlower = {
     gone: t('No longer available', 'لم يعد متوفراً'),
     summary: t('Order summary', 'ملخص الطلب'),
     failedChange: t('That did not work. Please try again.', 'لم يتم ذلك، حاول مرة أخرى.'),
-    loading: t('Loading…', 'جارٍ التحميل…'),
     proceed: t('Continue', 'متابعة'),
     vat: t('VAT included', 'شامل الضريبة'),
     cardMessage: t('Card message', 'رسالة البطاقة'),
@@ -603,6 +602,36 @@ export const matildaFlower = {
     payOnDelivery: t('To pay on delivery', 'المبلغ المطلوب عند التسليم'),
     shopMore: t('Keep shopping', 'متابعة التسوق'),
   },
+  /** The cookie choice: shown once, and again from "Cookie settings" in the footer. */
+  consent: {
+    /** Raise when the wording changes, so the choice is asked again. */
+    policy: '2026-12',
+    title: t('Cookies on this site', 'ملفات الارتباط في هذا الموقع'),
+    text: t(
+      'We use cookies the shop needs to work. With your permission we also use analytics, to see how the site is used, and marketing cookies, to show you our flowers elsewhere.',
+      'نستخدم ملفات الارتباط التي يحتاجها المتجر ليعمل. وبإذنك نستخدم أيضاً ملفات التحليل لمعرفة كيفية استخدام الموقع، وملفات التسويق لعرض باقاتنا في مواقع أخرى.',
+    ),
+    policyLink: t('Cookie policy', 'سياسة ملفات الارتباط'),
+    accept: t('Accept all', 'قبول الكل'),
+    reject: t('Only necessary', 'الضرورية فقط'),
+    choose: t('Choose', 'اختيار'),
+    save: t('Save my choice', 'حفظ اختياري'),
+    necessary: t('Necessary', 'ضرورية'),
+    necessaryText: t(
+      'Cart, sign-in and checkout. Always on.',
+      'السلة وتسجيل الدخول والدفع. تعمل دائماً.',
+    ),
+    analytics: t('Analytics', 'التحليل'),
+    analyticsText: t(
+      'Which pages are visited and how the site performs.',
+      'الصفحات التي تُزار وأداء الموقع.',
+    ),
+    marketing: t('Marketing', 'التسويق'),
+    marketingText: t(
+      'Lets us show you our flowers on other sites.',
+      'تتيح لنا عرض باقاتنا في مواقع أخرى.',
+    ),
+  },
   /** The search panel that opens when the search box is clicked. */
   searchPanel: {
     placeholder: t('Search bouquets, flowers or occasions', 'ابحث عن باقة أو زهرة أو مناسبة'),
@@ -851,7 +880,10 @@ export const matildaFlower = {
     {
       icon: 'card',
       title: t('A card, written for you', 'بطاقة مكتوبة لك'),
-      text: t('Free message card with every order.', 'بطاقة رسالة مجانية مع كل طلب.'),
+      text: t(
+        'Add a greeting card and we handwrite your message.',
+        'أضف بطاقة تهنئة ونكتب رسالتك بخط اليد.',
+      ),
     },
     {
       icon: 'lock',
@@ -882,6 +914,7 @@ export const matildaFlower = {
       title: t('Matilda', 'ماتيلدا'),
       links: [
         [t('Our story', 'قصتنا'), '/our-story'],
+        [t('Journal', 'المدونة'), '/blog'],
         [t('Corporate orders', 'طلبات الشركات'), '/corporate'],
         [t('Matilda Cake', 'Matilda Cake'), 'https://matildacake.com'],
         [t('Cookies by Matilda', 'Cookies by Matilda'), 'https://cookiesbymatilda.com'],
@@ -892,7 +925,7 @@ export const matildaFlower = {
     [t('Privacy policy', 'سياسة الخصوصية'), '/privacy'],
     [t('Terms of sale', 'شروط البيع'), '/terms'],
     [t('Delivery policy', 'سياسة التوصيل'), '/delivery'],
-    [t('Cookie settings', 'إعدادات ملفات الارتباط'), '/cookies'],
+    [t('Cookie settings', 'إعدادات ملفات الارتباط'), '#cookie-settings'],
   ] as Array<[Text, string]>,
 };
 

@@ -472,7 +472,7 @@ export function ShopPanel({
                 disabled={pending}
                 onClick={() => go({ show: selected.show + PAGE })}
               >
-                {pending && loading ? '…' : more}
+                {more}
               </button>
             </div>
           )}

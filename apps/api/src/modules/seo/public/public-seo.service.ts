@@ -268,20 +268,29 @@ export class PublicSeoService {
   private async home(tx: Tx, ctx: Ctx): Promise<Subject> {
     const found = await this.content.liveHomepage(tx, ctx);
     const t = found && pick(found.snapshot.translations, ctx.language);
-    if (!found || !t) throw notFound();
+    // The home page is always there: without one written in the content editor it is the brand's
+    // designed home, in every language of the market, described by the SEO settings.
+    const brand = t
+      ? null
+      : await tx.brand.findFirstOrThrow({ where: { id: ctx.brandId }, select: { name: true } });
     return {
       type: 'HOME',
-      override: { entity: 'PAGE', id: found.pageId },
-      name: t.title,
-      seoTitle: t.seoTitle ?? null,
-      seoDescription: t.seoDescription ?? null,
-      summary: t.excerpt ?? null,
+      override: found && t ? { entity: 'PAGE', id: found.pageId } : null,
+      name: t?.title ?? brand!.name,
+      seoTitle: t?.seoTitle ?? null,
+      seoDescription: t?.seoDescription ?? null,
+      summary: t?.excerpt ?? null,
       category: null,
       imageId: null,
-      slugs: new Map(found.snapshot.translations.map((x) => [x.language, null])),
+      slugs: new Map(
+        found && t
+          ? found.snapshot.translations.map((x) => [x.language, null])
+          : ctx.languages.map((language) => [language, null]),
+      ),
       availableIn: async (inner, other) => {
         const there = await this.content.liveHomepage(inner, other);
-        return !!there?.snapshot.translations.some((x) => x.language === other.language);
+        if (!there) return true;
+        return there.snapshot.translations.some((x) => x.language === other.language);
       },
       data: async (inner, page) => {
         const { organization } = page.settings;

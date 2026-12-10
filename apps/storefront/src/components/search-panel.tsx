@@ -138,6 +138,7 @@ export function SearchPanel({
           ref={input}
           type="search"
           role="combobox"
+          aria-label={words.placeholder}
           aria-expanded
           aria-controls="shits"
           aria-autocomplete="list"

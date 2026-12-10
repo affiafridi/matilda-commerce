@@ -87,9 +87,23 @@ export function MiniCart({
               <span>{line.total !== null && money(like, line.total)}</span>
             </li>
           ))
+        ) : loading ? (
+          Array.from({ length: 2 }, (_, i) => (
+            <li className="dline" key={i} aria-hidden>
+              <figure>
+                <span className="sk" style={{ display: 'block', height: '100%' }} />
+              </figure>
+              <div className="sk-stack" style={{ alignContent: 'start' }}>
+                <i className="sk sk-line" />
+                <i className="sk sk-line short" />
+                <i className="sk sk-line" style={{ width: 90, height: 24, marginTop: 6 }} />
+              </div>
+              <i className="sk sk-line" style={{ width: 56 }} />
+            </li>
+          ))
         ) : (
           <li className="muted" style={{ padding: '32px 0' }}>
-            {loading ? words.loading : words.emptyCart}
+            {words.emptyCart}
           </li>
         )}
       </ul>

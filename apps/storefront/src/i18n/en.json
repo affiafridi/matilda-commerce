@@ -16,5 +16,14 @@
   "errorText": "Please try again in a moment.",
   "retry": "Try again",
   "backHome": "Back to the home page",
-  "rights": "All rights reserved."
+  "rights": "All rights reserved.",
+  "journal": "Journal",
+  "breadcrumb": "Breadcrumb",
+  "journalLead": "Notes from the studio: flowers, seasons and the stories behind them.",
+  "noPosts": "Nothing here yet. New stories are on their way.",
+  "readMore": "Read",
+  "newer": "Newer",
+  "older": "Older",
+  "by": "By {name}",
+  "allPosts": "All stories"
 }

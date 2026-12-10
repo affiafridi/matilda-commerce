@@ -537,6 +537,10 @@ describe('SEO (HTTP + database)', () => {
         organization: { phone: '+971 4 000 0000', localBusinessBranchIds: [shop] },
       }),
     );
+    // Without a homepage in the content editor, the designed home is still described.
+    const bare = await meta('type=HOME');
+    expect(bare).toMatchObject({ title: 'Alpha', canonical: 'https://alpha.test/' });
+    expect(bare.structuredData[0]).toMatchObject({ '@type': 'Organization' });
     await published({
       kind: 'HOMEPAGE',
       translations: [{ language: 'en', title: 'Home' }],

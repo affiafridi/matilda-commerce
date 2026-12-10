@@ -14,8 +14,10 @@ export async function generateMetadata({
   params: Promise<{ lang: string }>;
 }): Promise<Metadata> {
   const store = await getStore((await params).lang);
+  const { theme, say } = themeOf(store);
   return metadataOf(await seoMeta(store, 'HOME'), {
     title: { absolute: store.brand.name },
+    description: theme ? say(theme.text.about) : undefined,
   });
 }
 

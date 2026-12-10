@@ -159,3 +159,7 @@ The email package was open; nodemailer (SMTP) is used so each brand can bring it
 Super Admin can turn storefront features on or off per brand. Stored in `brand_feature`; default is on; checked on the server (API refuses the action, public reads return nothing) and in the storefront (hides the screens). Switching off never deletes data. Market-level switches can be added later if a feature must differ by country.
 
 - **Product address (2026-12-09):** products live at `/product/<slug>` (`/ar/product/<slug>` in Arabic); categories stay at the root. The older `/products/<slug>` address redirects permanently. Closes the open URL-scheme question in [SEO](SEO.md); legacy WordPress `/product/...` addresses already match.
+
+## 2026-12-10 — Skeletons without losing 404s and redirects
+
+A route `loading.tsx` makes Next.js start the answer before the page knows whether it exists, so a missing page answers 200 (with noindex) and an old address redirects only in the browser. Pages that can be missing or moved (home, categories and pages, products, collections, journal, account) therefore have no `loading.tsx`; their skeleton shows on the client the moment a link is followed. Cart, checkout and search, which never 404, keep theirs. Pages share the root address with categories; a page cannot take a category's address or a shop word, and the reverse.

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookieSettings } from './consent';
 import { translator } from '@/i18n';
 import { href } from '@/lib/navigation';
 import type { Store } from '@/lib/server';
@@ -100,11 +101,15 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
         {theme && (
           <>
             <nav aria-label={say(theme.text.legal)}>
-              {theme.legal.map(([label, target]) => (
-                <Link key={label.en} href={to(target)}>
-                  {say(label)}
-                </Link>
-              ))}
+              {theme.legal.map(([label, target]) =>
+                target === '#cookie-settings' ? (
+                  <CookieSettings key={label.en} label={say(label)} />
+                ) : (
+                  <Link key={label.en} href={to(target)}>
+                    {say(label)}
+                  </Link>
+                ),
+              )}
             </nav>
             <ul className="pay" aria-label={say(theme.text.payments)}>
               {theme.payments.map(([file, name]) => (

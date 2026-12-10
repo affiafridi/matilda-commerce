@@ -2,9 +2,20 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-10 — Pages, journal, cookie choice and launch polish
+
+- Pages written in the content editor render at `/<name>`; the journal at `/blog` and `/blog/<name>` (list with paging, post with date, author and cover).
+- The home page always has SEO data (canonical, language links, Organization), even without a homepage in the content editor; the description falls back to the brand's own line until one is set in SEO settings.
+- Cookie choice: a corner card asks once (Accept all, Only necessary, Choose), "Cookie settings" in the footer reopens it; the choice is recorded by the API and only the tags it allows (GA4, GTM, Meta Pixel) are loaded. Orders note the choice through the `X-Consent-Visitor` header.
+- Loading: route `loading.tsx` removed from pages that can be missing or moved (they made a missing page answer 200 and an old address redirect only in the browser). Instead the next page's skeleton shows the moment a link is followed (`nav-skeleton.tsx`). Cart, checkout and search keep their loading screens.
+- Square favicon and Apple icon cut from the MF mark; "Journal" in the footer; home promise card now says "Add a greeting card and we handwrite your message."
+- Fixes: cookie switches mirror in Arabic; the search panel input has a name for screen readers; skeletons no longer add a second heading. Journal pages past the last answer 404 and each list page has its own canonical address; the post breadcrumb is named in Arabic; withdrawing cookie consent reloads the page so tags already running stop. `Cross-Origin-Opener-Policy` header, and HSTS in production (this host only, not subdomains).
+
 ## 2026-12-09 — Skeleton loading
 
-- Each loading screen is built with its page's own classes (listing, product, cart, checkout, account, home), so blocks sit where the content lands. Shimmering placeholder blocks (`.sk`, `components/skeletons.tsx`) replace loading text: in the search panel while results arrive, and as `loading.tsx` for pages, categories, search, collections and product pages. They respect reduced motion.
+- Each loading screen is built with its page's own classes (listing, product, cart, checkout, account, home), so blocks sit where the content lands. Shimmering placeholder blocks (`.sk`, `components/skeletons.tsx`) replace loading text: in the search panel while results arrive, and while the next page loads (see 2026-12-10). They respect reduced motion.
+
+- The mini cart and the cart page show skeleton lines while the cart loads; the "Loading…" word and the "…" on the load-more button are gone.
 
 ## 2026-12-09 — Live search panel
 

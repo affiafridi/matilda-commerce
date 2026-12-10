@@ -86,7 +86,20 @@ export function CartPage({
             </span>
           </h1>
           <ul className="lines" aria-busy={busy || !ready}>
-            {!ready && <li className="empty">{words.loading}</li>}
+            {!ready &&
+              Array.from({ length: 2 }, (_, i) => (
+                <li key={i} aria-hidden>
+                  <figure>
+                    <span className="sk" style={{ display: 'block', height: '100%' }} />
+                  </figure>
+                  <div className="sk-stack" style={{ alignContent: 'start' }}>
+                    <i className="sk sk-line" style={{ width: '55%', height: 16 }} />
+                    <i className="sk sk-line short" />
+                    <i className="sk sk-line" style={{ width: 110, height: 34, marginTop: 8 }} />
+                  </div>
+                  <i className="sk sk-line" style={{ width: 70 }} />
+                </li>
+              ))}
             {ready && empty && (
               <li className="empty">
                 <BagIcon />
@@ -181,6 +194,16 @@ export function CartPage({
               })}
           </ul>
         </section>
+        {!ready && (
+          <aside className="sum" aria-hidden>
+            <div className="sk-stack" style={{ gap: 16 }}>
+              <i className="sk sk-line" style={{ width: '100%' }} />
+              <i className="sk sk-line" style={{ width: '100%' }} />
+              <i className="sk sk-line" style={{ width: '100%', height: 20 }} />
+              <span className="sk" style={{ height: 54, marginTop: 8 }} />
+            </div>
+          </aside>
+        )}
         {ready && !empty && totals && (
           <aside className="sum" aria-label={words.summary}>
             <div className="row">

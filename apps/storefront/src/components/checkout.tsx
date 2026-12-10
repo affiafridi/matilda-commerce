@@ -684,9 +684,23 @@ export function Checkout({
               <path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.2" />
             </svg>
           </span>
-          <b style={{ fontWeight: 500 }}>{cart && price(total)}</b>
+          <b style={{ fontWeight: 500 }}>
+            {cart ? price(total) : <i className="sk sk-line" style={{ width: 60 }} />}
+          </b>
         </button>
         <div className="obody">
+          {!cart &&
+            Array.from({ length: 2 }, (_, i) => (
+              <div className="oline" key={i} aria-hidden>
+                <figure>
+                  <span className="sk" style={{ display: 'block', height: '100%' }} />
+                </figure>
+                <div className="sk-stack" style={{ alignContent: 'center' }}>
+                  <i className="sk sk-line" />
+                  <i className="sk sk-line short" />
+                </div>
+              </div>
+            ))}
           {cart?.lines.map((line) => (
             <div className="oline" key={line.id}>
               <figure>

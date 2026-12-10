@@ -2,6 +2,11 @@ import type { NextRequest } from 'next/server';
 
 const API = `${(process.env.API_INTERNAL_URL?.trim() || 'http://localhost:4000').replace(/\/+$/, '')}/api/v1`;
 
+/** The cookie that holds the random value the API gave the visitor's cookie choice. */
+export const CONSENT_COOKIE = 'mf_cv';
+export const consentVisitor = (request: NextRequest) =>
+  request.cookies.get(CONSENT_COOKIE)?.value ?? '';
+
 /**
  * Passes one browser call on to the API, with the shop's hostname, the visitor's cookie and the
  * page it came from. The API checks the origin, the items and every price. Callers decide which
@@ -33,6 +38,8 @@ export function forward(request: NextRequest, path: string, body: string | undef
         'X-CSRF-Token': request.headers.get('x-csrf-token') ?? '',
       }),
       ...(visitorIp && { 'X-Matilda-Visitor-Ip': visitorIp }),
+      // The random value of the visitor's cookie choice, so an order notes which choice was in force.
+      ...(consentVisitor(request) && { 'X-Consent-Visitor': consentVisitor(request) }),
     },
     body,
     cache: 'no-store',

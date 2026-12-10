@@ -43,9 +43,12 @@ export function metadataOf(meta: SeoMeta | null, fallback: Metadata): Metadata {
   if (!meta) return fallback;
   const indexable = process.env.STOREFRONT_INDEXABLE === 'true';
   const { openGraph: og } = meta;
+  // Until a description is written in the SEO settings, the page's own words stand in.
+  const description =
+    meta.description ?? (typeof fallback.description === 'string' ? fallback.description : null);
   return {
     title: { absolute: meta.title },
-    description: meta.description ?? undefined,
+    description: description ?? undefined,
     alternates: {
       canonical: meta.canonical,
       languages: Object.fromEntries(meta.alternates.map((a) => [a.hreflang, a.url])),
@@ -56,7 +59,7 @@ export function metadataOf(meta: SeoMeta | null, fallback: Metadata): Metadata {
       siteName: og.siteName,
       locale: og.locale,
       title: og.title,
-      description: og.description ?? undefined,
+      description: og.description ?? description ?? undefined,
       url: og.url,
       images: og.image
         ? [
@@ -72,7 +75,7 @@ export function metadataOf(meta: SeoMeta | null, fallback: Metadata): Metadata {
     twitter: {
       card: og.image ? 'summary_large_image' : 'summary',
       title: og.title,
-      description: og.description ?? undefined,
+      description: og.description ?? description ?? undefined,
       images: og.image ? [og.image.url] : undefined,
     },
   };
