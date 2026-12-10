@@ -78,6 +78,7 @@ export const SECTION_TYPES = [
   'CATEGORY_TILES',
   'TEXT',
   'FAQ',
+  'DELIVERY_AREAS',
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -124,6 +125,12 @@ export const pageSectionSchema = z.discriminatedUnion('type', [
       .array(z.object({ question: localizedText(240), answer: localizedText(2000) }))
       .min(1)
       .max(30),
+  }),
+  // The places the market delivers to and today's order-by time, read live from delivery settings.
+  z.strictObject({
+    ...sectionBase,
+    type: z.literal('DELIVERY_AREAS'),
+    heading: localizedText(120).optional(),
   }),
 ]);
 export type PageSection = z.infer<typeof pageSectionSchema>;

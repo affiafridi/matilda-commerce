@@ -8,7 +8,7 @@ SEO is a **first-class feature**: a dedicated SEO Manager comparable to the rele
 - Canonical URLs; index/noindex; nofollow where appropriate.
 - Automatic XML sitemaps and sitemap indexes (per brand/market/language); robots.txt management.
 - 301/302 redirect manager; 404 monitoring; broken-link monitoring; internal linking tools.
-- Structured data: Product, **ProductGroup and variants**, Breadcrumb, Organization, LocalBusiness where applicable.
+- Structured data: Product, **ProductGroup and variants**, Breadcrumb, Organization, LocalBusiness where applicable; BlogPosting for posts; FAQPage for any page or post with a visible questions-and-answers section (2026-12-10); Blog with its posts on the journal list (`/blog`, filtered by topic with `?category=`; each list page has its own canonical address).
 - Open Graph and social images; image alt text.
 - **hreflang** across languages/markets.
 - Google Merchant Center product feeds.

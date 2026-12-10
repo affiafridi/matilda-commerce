@@ -29,6 +29,7 @@ import {
   localBusiness,
   organizationData,
   productData,
+  faqPage,
 } from './structured-data';
 
 export const publicSeoQuery = publicContextQuery
@@ -541,7 +542,16 @@ export class PublicSeoService {
           ...(type === 'BLOG_POST' ? [{ name: 'Blog', type, slug: null }] : []),
           { name: t.title, type, slug: null },
         ]);
-        if (type !== 'BLOG_POST') return [trail];
+        // Only questions shown on the page are described.
+        const say = (text: { en: string; ar?: string }) =>
+          (ctx.language === 'ar' && text.ar) || text.en;
+        const questions = snapshot.sections.flatMap((s) =>
+          s.type === 'FAQ' && s.visible
+            ? s.items.map((i) => ({ question: say(i.question), answer: say(i.answer) }))
+            : [],
+        );
+        const faq = questions.length ? [faqPage(questions)] : [];
+        if (type !== 'BLOG_POST') return [trail, ...faq];
         const image = imageId ? (await page.images(inner, [imageId])).get(imageId) : undefined;
         return [
           blogPosting({
@@ -554,6 +564,7 @@ export class PublicSeoService {
             image: image?.url ?? null,
           }),
           trail,
+          ...faq,
         ];
       },
     };

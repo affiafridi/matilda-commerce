@@ -119,6 +119,7 @@ export type Section =
       categories: Array<{ slug: string; name: string; image: Picture | null }>;
     }
   | { type: 'TEXT'; html: string }
+  | { type: 'DELIVERY_AREAS'; heading: string | null }
   | { type: 'FAQ'; heading: string | null; items: Array<{ question: string; answer: string }> };
 
 export interface Filters {

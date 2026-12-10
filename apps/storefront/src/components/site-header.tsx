@@ -300,17 +300,18 @@ export function SiteHeader(props: Props) {
     // eslint-disable-next-line @next/next/no-img-element -- a small fixed brand file
     <img src={props.logo} alt={props.brand} />
   );
-  // A full load, so the page direction and fonts change with the language.
+  // A soft switch: the page's direction and language follow (HtmlLanguage) without a reload.
   const switcher = (className?: string) =>
     props.language && (
-      <a
+      <Link
         className={className}
         href={inLanguage(pathname, props.language.code)}
         lang={props.language.code}
         hrefLang={props.language.code}
+        prefetch={false}
       >
         {props.language.name}
-      </a>
+      </Link>
     );
   const sameDayLink = (className: string) =>
     props.sameDayHref && (

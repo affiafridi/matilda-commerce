@@ -224,6 +224,9 @@ export class ContentPagesService {
           .filter((s) => s.visible)
           .map((s) => {
             if (s.type === 'TEXT') return { type: s.type, html: renderRichText(pick(s.body)) };
+            if (s.type === 'DELIVERY_AREAS') {
+              return { type: s.type, heading: s.heading ? pick(s.heading) || s.heading.en : null };
+            }
             if (s.type === 'FAQ') {
               const local = (t: { en: string; ar?: string }) => pick(t) || t.en;
               return {

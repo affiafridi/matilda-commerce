@@ -163,6 +163,7 @@ export const matildaFlower = {
     flower: t('Flower', 'الزهرة'),
     clear: t('Clear', 'مسح'),
     clearAll: t('Clear filters', 'مسح الخيارات'),
+    clearSearch: t('Clear search', 'مسح البحث'),
     loadMore: t('Load more', 'عرض المزيد'),
     items: t('items', 'منتج'),
     showing: t('Showing', 'عرض'),
@@ -525,6 +526,10 @@ export const matildaFlower = {
     from: t('From', 'من'),
     anon: t('Keep my name off the card', 'لا تكتب اسمي على البطاقة'),
     noMessage: t('No message', 'بدون رسالة'),
+    cardEmpty: t(
+      'Your card is still blank. Write your message here, or we will send it without one.',
+      'بطاقتك ما زالت فارغة. اكتب رسالتك هنا، أو سنرسلها بدون رسالة.',
+    ),
     you: t('Your details', 'بياناتك'),
     email: t('Email', 'البريد الإلكتروني'),
     payment: t('Payment', 'الدفع'),

@@ -334,20 +334,20 @@ describe('Sitemaps, robots and feeds (HTTP + database)', () => {
     expect(index.some((url) => url.includes('/sa-') || url.includes('collections'))).toBe(false);
 
     expect(locations(await xmlOf('sitemaps/ae-en-products-1.xml'))).toEqual([
-      'https://alpha.test/products/rose',
+      'https://alpha.test/product/rose',
     ]);
     expect(locations(await xmlOf('sitemaps/ae-ar-products-1.xml'))).toEqual([
-      `https://alpha.test/ar/products/${encodeURIComponent('ورد')}`,
+      `https://alpha.test/ar/product/${encodeURIComponent('ورد')}`,
     ]);
     expect(locations(await xmlOf('sitemaps/ae-en-categories-1.xml'))).toEqual([
       'https://alpha.test/cakes',
     ]);
     expect(locations(await xmlOf('sitemaps/ae-en-pages-1.xml'))).toEqual([
       'https://alpha.test/blog',
-      'https://alpha.test/pages/about',
+      'https://alpha.test/about',
     ]);
     const ksa = await xmlOf('sitemaps/sa-en-pages-1.xml', 'alpha-ksa.test');
-    expect(locations(ksa)).toContain('https://alpha-ksa.test/pages/only-ksa');
+    expect(locations(ksa)).toContain('https://alpha-ksa.test/only-ksa');
     expect(ksa).toContain('<lastmod>');
 
     for (const name of ['sa-en-pages-1.xml', 'ae-en-products-2.xml', 'ae-en-users-1.xml', 'x']) {
@@ -397,7 +397,7 @@ describe('Sitemaps, robots and feeds (HTTP + database)', () => {
     const xml = await xmlOf('feed.xml?language=en');
     expect(xml).toContain(`<g:id>${rose}</g:id>`);
     expect(xml).toContain('<g:description>Fresh &amp; red</g:description>');
-    expect(xml).toContain('<g:link>https://alpha.test/products/rose</g:link>');
+    expect(xml).toContain('<g:link>https://alpha.test/product/rose</g:link>');
     expect(xml).toContain('<g:price>150.00 AED</g:price>');
     // Nothing is stocked anywhere.
     expect(xml).toContain('<g:availability>out_of_stock</g:availability>');

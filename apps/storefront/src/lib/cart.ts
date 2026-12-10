@@ -81,6 +81,12 @@ export const addToCart = async (shop: Shop, line: CartAdd): Promise<boolean> =>
 
 const OPEN = 'mf-cart-open';
 export const openCart = () => window.dispatchEvent(new Event(OPEN));
+/** After an add: opens the cart once the flying photo has landed (at once without motion). */
+export const openCartSoon = () =>
+  void window.setTimeout(
+    openCart,
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750,
+  );
 export function onOpenCart(open: () => void) {
   window.addEventListener(OPEN, open);
   return () => window.removeEventListener(OPEN, open);

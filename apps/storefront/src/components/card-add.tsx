@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { quickProduct } from '@/lib/actions';
-import { addToCart, type CartAdd, flyToCart, openCart, toast } from '@/lib/cart';
+import { addToCart, type CartAdd, flyToCart, openCartSoon, toast } from '@/lib/cart';
 import { money } from '@/lib/money';
 import type { ProductDetail } from '@/lib/types';
 import type { BuyWords } from '@/lib/words';
@@ -57,11 +57,12 @@ export function CardAdd({
         addOns,
       },
     );
-    if (ok) flyToCart(photo);
-    toast(
-      ok ? `${p.name} · ${words.added}` : words.failed,
-      ok ? { label: words.viewCart, run: openCart } : undefined,
-    );
+    if (!ok) {
+      toast(words.failed);
+      return;
+    }
+    flyToCart(photo);
+    openCartSoon();
   };
 
   const open = async () => {

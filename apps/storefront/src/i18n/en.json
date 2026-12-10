@@ -18,6 +18,8 @@
   "backHome": "Back to the home page",
   "rights": "All rights reserved.",
   "journal": "Journal",
+  "journalTopics": "Journal topics",
+  "allPosts": "All stories",
   "breadcrumb": "Breadcrumb",
   "journalLead": "Notes from the studio: flowers, seasons and the stories behind them.",
   "noPosts": "Nothing here yet. New stories are on their way.",
@@ -25,5 +27,9 @@
   "newer": "Newer",
   "older": "Older",
   "by": "By {name}",
-  "allPosts": "All stories"
+  "deliveryAreas": "Where we deliver",
+  "deliveryAreasNone": "Delivery areas are being updated. Enter your address at checkout to see what is available.",
+  "sameDayBy": "Order by {time} today for delivery today.",
+  "sameDayClosed": "Same-day delivery has closed for today. Choose another date at checkout.",
+  "deliveryAreasNote": "Delivery dates, time slots and the fee for your address are shown on each product page and at checkout."
 }

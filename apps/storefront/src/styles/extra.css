@@ -186,6 +186,25 @@ dialog.drawer::backdrop {
   margin-top: 6px;
   color: var(--muted);
 }
+.journal .topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 24px var(--pad) 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.journal .topics a {
+  color: var(--muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid transparent;
+}
+.journal .topics a:hover,
+.journal .topics a[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: currentColor;
+}
 .journal .pager {
   display: flex;
   justify-content: space-between;
@@ -233,4 +252,32 @@ dialog.drawer::backdrop {
 }
 .cms details:last-child {
   border-bottom: 1px solid var(--line);
+}
+
+/* delivery areas, read live from the delivery settings */
+.delivery-areas .areas {
+  list-style: none;
+  padding: 0;
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 24px;
+}
+.delivery-areas .areas li {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.delivery-areas .areas span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.delivery-areas .orderby {
+  margin-top: 20px;
+}
+/* a phone number reads left to right inside Arabic text */
+.prose a[href^='tel:'] {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

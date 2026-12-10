@@ -57,8 +57,19 @@ export function SearchPanel({
   const [hits, setHits] = useState<Hit[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  // A skeleton only for an answer that is slow; a quick one swaps the list without a flash.
+  const [slow, setSlow] = useState(false);
   const [active, setActive] = useState(-1);
   const term = q.trim();
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), 350);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [loading]);
 
   const ask = useCallback(
     (text: string, signal: AbortSignal) => {
@@ -170,13 +181,13 @@ export function SearchPanel({
           <h3>
             {!term
               ? words.newest
-              : loading
+              : loading && slow
                 ? ''
                 : hits.length
                   ? say(words.count ?? '', { n: total })
                   : ''}
           </h3>
-          {loading && (
+          {loading && slow && (
             <ul className="sk-hits" aria-hidden>
               {Array.from({ length: term ? 6 : 4 }, (_, i) => (
                 <li key={i} className="sk-hit">
@@ -195,7 +206,7 @@ export function SearchPanel({
             id="shits"
             role="listbox"
             aria-label={words.newest}
-            hidden={loading}
+            hidden={loading && slow}
           >
             {hits.map((p, i) => (
               <li key={p.id}>
@@ -219,11 +230,11 @@ export function SearchPanel({
                 </Link>
               </li>
             ))}
-            {term && !loading && hits.length === 0 && (
+            {term && !(loading && slow) && hits.length === 0 && (
               <li className="sempty">{say(words.none ?? '', { q: term })}</li>
             )}
           </ul>
-          {term && !loading && total > hits.length && (
+          {term && !(loading && slow) && total > hits.length && (
             <Link className="u sall" href={results} onClick={close}>
               {words.seeAll}
             </Link>

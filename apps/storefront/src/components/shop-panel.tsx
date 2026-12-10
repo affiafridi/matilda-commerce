@@ -38,6 +38,7 @@ type Word =
   | 'flower'
   | 'clear'
   | 'clearAll'
+  | 'clearSearch'
   | 'show'
   | 'close'
   | 'remove';
@@ -135,6 +136,17 @@ export function ShopPanel({
     });
   };
   const clear = () => go({ attr: {}, min: null, max: null, who: [], flower: [] });
+  // With nothing to clear, an empty search is cleared itself: back to the whole shop.
+  const filtered =
+    Object.values(selected.attr).some((v) => v.length) ||
+    selected.min !== null ||
+    selected.max !== null ||
+    selected.who.length > 0 ||
+    selected.flower.length > 0;
+  const startOver = () => {
+    if (filtered) return clear();
+    start(() => router.push(pathname, { scroll: false }));
+  };
 
   useEffect(() => {
     // The phone bar and the side column sit under the header, whatever its height.
@@ -455,8 +467,8 @@ export function ShopPanel({
             ) : none ? (
               <div className="none">
                 <p>{none}</p>
-                <button type="button" className="btn line" onClick={clear}>
-                  {words.clearAll}
+                <button type="button" className="btn line" onClick={startOver}>
+                  {filtered || !params.get('q') ? words.clearAll : words.clearSearch}
                 </button>
               </div>
             ) : (

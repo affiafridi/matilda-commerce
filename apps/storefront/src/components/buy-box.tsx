@@ -2,7 +2,7 @@
 
 import { NOTE_KEY } from '@/lib/card';
 import { useEffect, useRef, useState } from 'react';
-import { addToCart, type CartAdd, flyToCart, openCart, toast } from '@/lib/cart';
+import { addToCart, type CartAdd, flyToCart, openCartSoon, toast } from '@/lib/cart';
 import { money } from '@/lib/money';
 import type { ProductDetail } from '@/lib/types';
 import type { BuyWords, CheckoutWords } from '@/lib/words';
@@ -68,12 +68,13 @@ export function BuyBox({
       note: note || undefined,
       addOns,
     });
-    toast(
-      ok ? `${product.name} · ${words.added}` : words.failed,
-      ok ? { label: words.viewCart, run: openCart } : undefined,
-    );
-    if (!ok) return;
+    if (!ok) {
+      toast(words.failed);
+      return;
+    }
     flyToCart(document.querySelector('.slides img'));
+    // The cart opens once the photo has landed in it, so the visitor sees what was added.
+    openCartSoon();
     setDone(true);
     window.setTimeout(() => setDone(false), 1400);
   };

@@ -4,7 +4,7 @@
 
 Dynamic homepage sections; banners; promotional sections; landing pages; static pages; blog posts; navigation menus; footer management; media library; scheduled publishing; localized content; brand-specific content; market-specific campaigns. Rich text via TipTap (sanitized output); media in Cloudflare R2 with responsive/AVIF/WebP derivatives.
 
-Content is brand-scoped and translated through the same translation architecture as products ([MULTILINGUAL](MULTILINGUAL.md)). Homepage is built from typed section blocks whose presentation is defined by the brand theme ([DESIGN-SYSTEM](DESIGN-SYSTEM.md)) — editors choose content, not arbitrary layout code.
+Content is brand-scoped and translated through the same translation architecture as products ([MULTILINGUAL](MULTILINGUAL.md)). Homepage is built from typed section blocks whose presentation is defined by the brand theme ([DESIGN-SYSTEM](DESIGN-SYSTEM.md)) — editors choose content, not arbitrary layout code. Section types: main picture, row of banners, row of products, category tiles, text, questions and answers, and delivery areas (2026-12-10), which lists the market's deliverable places and today's order-by time live from Delivery settings, so a delivery page never disagrees with checkout.
 
 ## Marketing [Approved]
 

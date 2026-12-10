@@ -197,6 +197,7 @@ export async function Listing({
         flower: word('flower'),
         clear: word('clear'),
         clearAll: word('clearAll'),
+        clearSearch: word('clearSearch'),
         show: word('show'),
         close: word('close'),
         remove: word('remove'),

@@ -172,3 +172,16 @@ export function blogPosting(post: {
     publisher: { '@type': 'Organization', name: post.publisher },
   });
 }
+
+/** The questions a page answers in its visible question-and-answer sections. */
+export function faqPage(items: readonly { question: string; answer: string }[]): JsonLd {
+  return {
+    '@context': CONTEXT,
+    '@type': 'FAQPage',
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}

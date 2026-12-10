@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import { type ReactNode, Suspense } from 'react';
 import { CardPhotos } from '@/components/card-photos';
 import { Consent } from '@/components/consent';
+import { HtmlLanguage } from '@/components/html-language';
 import { Footer } from '@/components/footer';
 import { Header } from '@/components/header';
 import { MiniCart } from '@/components/mini-cart';
@@ -62,45 +63,40 @@ export default async function ShopLayout({
   const cart = cartWords(store);
   const { theme, say } = themeOf(store);
   return (
-    <html
-      lang={store.language.code}
-      dir={store.language.direction.toLowerCase()}
-      data-theme={store.brand.themeKey}
-    >
-      <body>
-        <a className="skip" href="#content">
-          {t('skip')}
-        </a>
-        <Header store={store} shop={shop} />
-        <main id="content">
-          {children}
-          <Suspense>
-            <NavSkeleton categories={[...shop.categories.keys()]} />
-          </Suspense>
-        </main>
-        <Footer store={store} shop={shop} />
-        <CardPhotos />
-        <Toast />
-        {theme && (
-          <Consent
-            market={store.market.code}
-            base={store.base}
-            policy={theme.consent.policy}
-            words={Object.fromEntries(
-              Object.entries(theme.consent).flatMap(([key, value]) =>
-                typeof value === 'string' ? [] : [[key, say(value)]],
-              ),
-            )}
-          />
-        )}
-        {cart && (
-          <MiniCart
-            shop={{ market: store.market.code, language: store.language.code }}
-            base={store.base}
-            words={cart}
-          />
-        )}
-      </body>
-    </html>
+    <>
+      <HtmlLanguage lang={store.language.code} dir={store.language.direction.toLowerCase()} />
+      <a className="skip" href="#content">
+        {t('skip')}
+      </a>
+      <Header store={store} shop={shop} />
+      <main id="content">
+        {children}
+        <Suspense>
+          <NavSkeleton categories={[...shop.categories.keys()]} />
+        </Suspense>
+      </main>
+      <Footer store={store} shop={shop} />
+      <CardPhotos />
+      <Toast />
+      {theme && (
+        <Consent
+          market={store.market.code}
+          base={store.base}
+          policy={theme.consent.policy}
+          words={Object.fromEntries(
+            Object.entries(theme.consent).flatMap(([key, value]) =>
+              typeof value === 'string' ? [] : [[key, say(value)]],
+            ),
+          )}
+        />
+      )}
+      {cart && (
+        <MiniCart
+          shop={{ market: store.market.code, language: store.language.code }}
+          base={store.base}
+          words={cart}
+        />
+      )}
+    </>
   );
 }

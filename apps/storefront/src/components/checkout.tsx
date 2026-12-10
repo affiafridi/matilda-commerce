@@ -606,6 +606,7 @@ export function Checkout({
                     value={values.msg}
                     onChange={(e) => set('msg', e.target.value)}
                   />
+                  {!values.msg.trim() && <small className="hint">{words.cardEmpty}</small>}
                 </label>
                 {input('from', words.from, { maxLength: 80 })}
                 <label className="switch">

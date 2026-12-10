@@ -2,6 +2,22 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-10 — Storefront polish
+
+- Adding to the cart opens the mini cart after the photo lands (no more small toast); failures still show a message.
+- Switching language is a soft navigation: the outer `<html>` moved to `app/layout.tsx` (language from the `x-matilda-path` header) and `HtmlLanguage` updates `lang` and `dir`, so there is no page reload.
+- Search panel: the skeleton shows only for answers slower than 350 ms and earlier results stay until new ones arrive, so a quick "no match" no longer flashes.
+- Search results page: with no filters set, the empty-state button is "Clear search" and returns to all bouquets; "Clear filters" still clears filters.
+- Checkout: a card with no message shows a note to write it (the message box was already there, prefilled from the product popup).
+- Footer: "Cookie settings" now sits on the same line as the other links.
+
+## 2026-12-10 — Footer pages, journal SEO, delivery areas section
+
+- Published Matilda Flower pages: Delivery areas and times, Questions and answers, Contact us, Our story, Corporate orders (English and Arabic), and a first journal post ("How to keep your flowers fresh for longer") with the topic "Flower care". Written from the facts on the current matildaflower.com; created through the content services by `apps/api/src/cli/flower-pages.ts` (re-run with `--update` to apply wording changes).
+- New content section "Delivery areas": lists the places the market delivers to and today's order-by time, read live from Delivery settings.
+- SEO: FAQPage structured data for pages and posts with questions; the journal list has topic filters, per-page canonical addresses, language links, social data, Blog and breadcrumb structured data; unknown topics answer 404.
+- Tests: SEO tests updated for the `/product/<name>` and root-level page addresses.
+
 ## 2026-12-10 — Pages, journal, cookie choice and launch polish
 
 - Pages written in the content editor render at `/<name>`; the journal at `/blog` and `/blog/<name>` (list with paging, post with date, author and cover).

@@ -4,6 +4,7 @@ import { translator } from '@/i18n';
 import { href } from '@/lib/navigation';
 import type { Store } from '@/lib/server';
 import type { Banner, Picture as PictureData, PublicLink, Section } from '@/lib/types';
+import { DeliveryAreas } from './delivery-areas';
 import { Arrow } from './icons';
 import { Picture } from './picture';
 import { ProductCard } from './product-card';
@@ -138,6 +139,8 @@ export function SectionView({
           <div className="prose" dangerouslySetInnerHTML={{ __html: section.html }} />
         </section>
       );
+    case 'DELIVERY_AREAS':
+      return <DeliveryAreas store={store} heading={section.heading} />;
     case 'FAQ':
       return (
         <section className="prose">
