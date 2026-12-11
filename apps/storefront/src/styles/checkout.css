@@ -239,6 +239,8 @@ body {
   align-items: start;
 }
 .oline figure {
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px var(--line);
   aspect-ratio: 4/5;
   overflow: hidden;
   position: relative;
@@ -264,24 +266,58 @@ body {
 }
 .oline > span {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* an item and its add-ons are one group; add-ons are full rows with a quiet label */
+.oitem {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.oitem:last-of-type {
+  border-bottom: 0;
+}
+.oitem .oline {
+  padding: 8px 0;
+}
+.oitem .oadd {
+  position: relative;
+  margin-inline-start: 16px;
+  padding-inline-start: 0;
+}
+.oitem .oadd::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -16px;
+  border-inline-start: 1px solid var(--line);
+}
+.oitem .oadd small {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  margin-top: 2px;
 }
 .osum .rows {
-  border-top: 1px solid var(--line);
-  margin-top: 12px;
-  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+  margin-top: 8px;
+  padding-top: 14px;
 }
 .osum .row {
-  padding: 5px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .osum .row span:first-child {
   color: var(--muted);
 }
 .osum .tot {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   border-top: 1px solid var(--line);
-  margin-top: 8px;
-  padding-top: 14px;
+  margin-top: 10px;
+  padding-top: 16px;
 }
 .osum .tot span:first-child {
   color: var(--ink);

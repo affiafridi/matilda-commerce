@@ -17,7 +17,6 @@ import { csrfToken } from '@/lib/csrf';
 import { money } from '@/lib/money';
 import type { CheckoutWords } from '@/lib/words';
 import { lineDetail } from './cart-line-text';
-import { LineExtras } from './line-extras';
 import { type PlacedOrder, rememberOrder } from './placed-order';
 import { addDays, dayText, slotText, todayIn } from '@/lib/dates';
 import { type Days, DeliveryPicker, type Slot, type When } from './delivery-picker';
@@ -799,7 +798,20 @@ export function Checkout({
                 </div>
                 <span>{line.ownTotal !== null && price(line.ownTotal)}</span>
               </div>
-              <LineExtras line={line} price={price} label={words.extras} />
+              {line.extraPrices.map((extra) => (
+                <div className="oline oadd" key={extra.label}>
+                  <figure>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
+                    {extra.image && <img src={extra.image} alt="" />}
+                    {extra.quantity > 1 && <b>{extra.quantity}</b>}
+                  </figure>
+                  <div>
+                    {extra.label}
+                    <small>{words.addOn}</small>
+                  </div>
+                  <span>{price(extra.total)}</span>
+                </div>
+              ))}
             </div>
           ))}
           {cart && (
