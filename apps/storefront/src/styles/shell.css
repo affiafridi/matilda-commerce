@@ -930,6 +930,20 @@ main:not(:has(> .acct)) {
   display: block;
   color: var(--muted);
 }
+/* add-ons take the whole width beside the photo, so their names and prices have room */
+.dline .xtras {
+  grid-column: 2 / -1;
+  max-width: none;
+  margin-top: 0;
+}
+/* the price on the add button never breaks apart */
+.cta .btn {
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+.cta .btn span {
+  white-space: nowrap;
+}
 .dfoot {
   padding: 20px 24px 24px;
   border-top: 1px solid var(--line);

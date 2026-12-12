@@ -2,6 +2,18 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-12 — Archived products off the everyday list
+
+- The staff product list leaves out archived products unless the Archived view asks for them. This also applies to the All and Needs attention counts, the admin search box and the product picker for manual orders.
+
+## 2026-12-12 — Storefront final pass (step 8.13, first round)
+
+- Automated WCAG 2.2 A/AA and sideways-scroll checks on 68 page views (English and Arabic, 360px and 1280px): no findings.
+- Mini cart: add-ons take the full width beside the photo instead of a narrow column. Product page: the price on the add button no longer breaks apart on phones.
+- Speed: the home slideshow fetches only the first photo with the page; checkout reserves its height while loading (with a filled cart, layout shift went from 0.10 to 0.00 on an emulated phone).
+- The six studio photos are served by the shop (WebP, 1600px) instead of hotlinked from the old website; home page largest paint on an emulated 4G phone went from 5.6s to 1.7s.
+- Security: storefront sends a Content-Security-Policy (`base-uri`, `object-src`, `frame-ancestors`, `form-action`). CCAvenue (8.8) must be added to `form-action`. `pnpm audit --prod` found no known vulnerabilities.
+
 ## 2026-12-10 — Extras admin redesign
 
 - Extras sets have their own page (`/extras/:id`): choices as photo cards (add, click to edit, reorder), a plain-language "Where it shows" panel (every product or chosen categories, collections and products, leave-offs, a season, suggest elsewhere) with a one-sentence summary, and simple optional/required rules.

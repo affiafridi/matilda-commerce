@@ -31,6 +31,8 @@ export function Hero({
   const [hover, setHover] = useState(false);
   const [ready, setReady] = useState(false);
   const touch = useRef<number | null>(null);
+  // Only the first photo is fetched with the page; the others wait until it has finished loading.
+  const [rest, setRest] = useState(false);
   const { cur, prev } = at;
   const go = (n: number) =>
     setAt((s) => ({ cur: (n + slides.length) % slides.length, prev: s.cur }));
@@ -41,6 +43,13 @@ export function Hero({
       setReady(true);
     });
     return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    const load = () => setRest(true);
+    if (document.readyState === 'complete') load();
+    else window.addEventListener('load', load, { once: true });
+    return () => window.removeEventListener('load', load);
   }, []);
 
   // The filling bar is the clock: when it finishes the next slide starts, so the bar, pausing and
@@ -148,7 +157,7 @@ export function Hero({
             {/* eslint-disable-next-line @next/next/no-img-element -- full-width brand photos */}
             <img
               alt=""
-              src={s.photo}
+              src={i === 0 || rest ? s.photo : undefined}
               style={{ objectPosition: s.position }}
               loading={i ? 'lazy' : 'eager'}
               fetchPriority={i ? undefined : 'high'}
@@ -159,7 +168,7 @@ export function Hero({
           <button type="button" className="next-peek" onClick={() => go(cur + 1)}>
             <span>
               {/* eslint-disable-next-line @next/next/no-img-element -- the next slide's photo */}
-              <img alt="" src={next.photo} />
+              <img alt="" src={rest ? next.photo : undefined} loading="lazy" />
             </span>
             <span style={{ width: 'auto', height: 'auto' }}>
               <small>{words.peek}</small>

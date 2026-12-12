@@ -31,8 +31,8 @@ export interface MenuItem {
 /** What a group of products on the home page asks the catalog for. */
 export type Query = Record<string, string>;
 
-/** Studio photos of the current website. Copy them into the shop before launch. */
-const STUDIO = 'https://matildaflower.com/wp-content/uploads/2025/10/';
+/** Studio photos, copied from the old website and resized. */
+const STUDIO = '/brands/matilda-flower/photos/';
 
 const SOCIAL: Record<'instagram' | 'facebook' | 'tiktok', string | null> = {
   instagram: null,
@@ -344,11 +344,11 @@ export const matildaFlower = {
     cancelledNote: t('This order was cancelled.', 'تم إلغاء هذا الطلب.'),
   },
   accountPhotos: {
-    login: `${STUDIO}DSC_1409_DONE-scaled.jpg`,
-    register: `${STUDIO}DSC_0996_MADE-scaled.jpg`,
-    forgot: `${STUDIO}DSC_1114_DONE-scaled.jpg`,
-    reset: `${STUDIO}DSC_0876_MADE-scaled.jpg`,
-    expired: `${STUDIO}DSC_1344_DONE-scaled.jpg`,
+    login: `${STUDIO}DSC_1409_DONE.webp`,
+    register: `${STUDIO}DSC_0996_MADE.webp`,
+    forgot: `${STUDIO}DSC_1114_DONE.webp`,
+    reset: `${STUDIO}DSC_0876_MADE.webp`,
+    expired: `${STUDIO}DSC_1344_DONE.webp`,
   },
   account: {
     loginH: t('Sign in', 'تسجيل الدخول'),
@@ -763,7 +763,7 @@ export const matildaFlower = {
   ] as MenuItem[],
   slides: [
     {
-      photo: `${STUDIO}DSC_1409_DONE-scaled.jpg`,
+      photo: `${STUDIO}DSC_1409_DONE.webp`,
       position: '50% 55%',
       eyebrow: t('Same-day across Dubai', 'التوصيل في نفس اليوم في دبي'),
       title: [
@@ -783,7 +783,7 @@ export const matildaFlower = {
       path: '/flowers',
     },
     {
-      photo: `${STUDIO}DSC_0996_MADE-scaled.jpg`,
+      photo: `${STUDIO}DSC_0996_MADE.webp`,
       position: '50% 60%',
       eyebrow: t('The Signature edit', 'التشكيلة المميزة'),
       title: [t('Quiet, generous,', 'هادئة، سخية،'), t('unmistakably Matilda', 'وبلمسة ماتيلدا')],
@@ -796,7 +796,7 @@ export const matildaFlower = {
       path: '/collections/signature',
     },
     {
-      photo: `${STUDIO}IMG_9722-scaled.jpg`,
+      photo: `${STUDIO}IMG_9722.webp`,
       position: '50% 50%',
       eyebrow: t('Flower boxes', 'صناديق الورد'),
       title: [t('Made to be opened,', 'صُممت لتُفتح'), t('like a present', 'كالهدية')],
@@ -809,7 +809,7 @@ export const matildaFlower = {
       path: '/search?q=box',
     },
     {
-      photo: `${STUDIO}DSC_1114_DONE-scaled.jpg`,
+      photo: `${STUDIO}DSC_1114_DONE.webp`,
       position: '50% 50%',
       eyebrow: t('Love & Romance', 'الحب والرومانسية'),
       title: [t('Say it in red,', 'قلها بالأحمر،'), t('say it beautifully', 'قلها بأجمل طريقة')],
@@ -856,19 +856,19 @@ export const matildaFlower = {
   ],
   /** The picture tile after the sixth product of a list. */
   shopTile: {
-    photo: `${STUDIO}DSC_1344_DONE-scaled.jpg`,
+    photo: `${STUDIO}DSC_1344_DONE.webp`,
     text: t('Arranged by hand, every morning', 'تُنسّق يدوياً كل صباح'),
   },
   banners: [
     {
-      photo: `${STUDIO}DSC_0996_MADE-scaled.jpg`,
+      photo: `${STUDIO}DSC_0996_MADE.webp`,
       position: '50% 60%',
       title: t('The Signature edit', 'التشكيلة المميزة'),
       text: t('Compositions designed in our studio.', 'تنسيقات مصممة في الاستوديو.'),
       path: '/collections/signature',
     },
     {
-      photo: `${STUDIO}IMG_9722-scaled.jpg`,
+      photo: `${STUDIO}IMG_9722.webp`,
       position: '50% 50%',
       title: t('Flower boxes', 'صناديق الورد'),
       text: t('Arranged to open like a present.', 'منسّقة لتُفتح كالهدية.'),

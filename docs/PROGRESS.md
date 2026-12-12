@@ -1,6 +1,45 @@
 # Progress
 
-Last updated: 2026-12-08
+Last updated: 2026-12-12
+
+## Current position (2026-12-12): Phase 8 in progress
+
+Branch `phase-8-storefront` (pushed, no pull request yet). This summary is taken from the Phase 8 plan, the changelog and the commit history; nothing was re-tested for it.
+
+| Step | Content | State |
+|---|---|---|
+| 8.1 | Theme, languages, header, footer, menus | Built, awaiting owner review of the look |
+| 8.2 | Home page from the content editor | Built, awaiting owner review of the look |
+| 8.3 | Category, collection and search pages | Built |
+| 8.4 | Product page | Built |
+| 8.5 | Cart, mini cart, coupons | Built |
+| 8.6 | Checkout with cash on delivery | Built, owner test order outstanding |
+| 8.7 | Confirmation and order tracking | Built |
+| 8.8 | CCAvenue card payment | **Not built**, needs test credentials and the registered domain |
+| 8.9 | Customer account and saved addresses | Built |
+| 8.10 | Reviews | Built, awaiting owner review |
+| 8.11 | Real email service | SMTP adapter built; **needs a provider account** and a real sending test |
+| 8.12 | SEO, sitemaps, redirects, cookie consent, analytics | Built; to confirm at deployment: product feed and picture addresses on the brand domain |
+| 8.13 | Arabic, phone, accessibility, speed, security pass | First round done 2026-12-12 (see below); owner approves the phase |
+
+Added during Phase 8: the extras library with its redesigned admin (2026-12-10) and the checkout order summary redesign (2026-12-11).
+
+Step 8.13, first round (2026-12-12): see the changelog. Still open from it:
+
+- Done 2026-12-12: the six studio photos were copied from the old website into `apps/storefront/public/brands/matilda-flower/photos/` (resized, about 280KB together). The home page main photo now appears in 1.7s (was 5.6s) on an emulated phone.
+- Extras set names ("Add balloons", "Add a card") and product names show in English on Arabic pages: the Arabic texts need entering.
+- An empty checkout still shifts while it moves to the empty cart (layout shift about 0.37).
+- Not checked: screen reader and keyboard-only use, real phones, signed-in account pages, thank-you and tracking with a real order, password reset and verification pages.
+
+Open items:
+
+- Checkout requires a card message when a card is in the cart; the API does not enforce it yet.
+- Arabic and phone layouts of the new Extras admin screens are not checked (the admin is English only; check the Arabic content fields).
+- Arabic text needs a native speaker; Arabic product text is missing.
+- Product data (development database, checked 2026-12-12): 15 names are used by more than one product (31 records). The 12 draft copies were archived on 2026-12-12 (development database only, set directly, so no audit entry); 4 names still show twice in the shop (Bloom Rose Bouquet, Bloom Tulip Bouquet, Gender Reveal Flower, Sunrise Rose bouquet), awaiting the owner's choice. A production import must not bring the copies back. One product has no price.
+- Store data from the owner: prices, delivery areas, fees, time slots, cut-off times, branch addresses, phones, hours, VAT rate, UAE invoice rules, policy texts, contact and WhatsApp numbers.
+- Admin rebuild (A.1 to A.9) awaits the owner's final review.
+- Database integration tests were last noted as still to run on 2026-12-07.
 
 
 ## 2026-12-07 — Admin design match and popups (awaiting owner review)

@@ -73,7 +73,6 @@ export function MiniCart({
               <div>
                 {line.name || words.gone}
                 <small>{lineDetail({ ...line, extras: [] }, words.stems).join(' · ')}</small>
-                <LineExtras line={line} price={(m) => money(like, m)} label={words.extras} />
                 <small>
                   {words.qty} {line.quantity}
                 </small>
@@ -87,6 +86,7 @@ export function MiniCart({
                 </button>
               </div>
               <span>{line.ownTotal !== null && money(like, line.ownTotal)}</span>
+              <LineExtras line={line} price={(m) => money(like, m)} label={words.extras} />
             </li>
           ))
         ) : loading ? (

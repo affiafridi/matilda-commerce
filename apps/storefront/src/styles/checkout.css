@@ -8,6 +8,9 @@ body {
   gap: clamp(28px, 4vw, 72px);
   padding: clamp(22px, 3vw, 40px) var(--pad) 0;
   align-items: start;
+  align-content: start;
+  /* keeps the footer off screen while the order loads, so nothing jumps */
+  min-height: 100vh;
   max-width: 1280px;
   margin: 0 auto;
 }
