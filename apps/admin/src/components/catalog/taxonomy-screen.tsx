@@ -19,7 +19,7 @@ import {
   StatusTag,
   ViewTabs,
 } from '@/components/ui/kit';
-import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
+import { Alert, Button, FIELD_CONTROL, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import {
   type CatalogStatus,
@@ -570,7 +570,7 @@ function TaxonDrawer({
             {error}
           </Alert>
         )}
-        <Fields>
+        <Fields columns={kind === 'categories' ? 3 : 2}>
           <SelectField
             label="Status"
             disabled={!canManage}
@@ -597,39 +597,75 @@ function TaxonDrawer({
             </SelectField>
           )}
           <TextField
-            label="Sort order"
+            label="Position"
             inputMode="numeric"
+            help="Lower numbers come first in menus and lists."
             disabled={!canManage}
             value={draft.sortOrder}
             onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })}
           />
         </Fields>
-        <div className="mt-5 grid gap-x-3 gap-y-5 border-t border-line pt-4 sm:grid-cols-2">
-          {LANGUAGES.map((l) => (
-            <div key={l.code}>
-              <TextField
-                label={`Name (${l.name})`}
-                disabled={!canManage}
-                dir={l.code === 'ar' ? 'rtl' : undefined}
-                value={draft.text[l.code]!.name}
-                onChange={(e) => setText(l.code, 'name', e.target.value)}
-              />
-              <TextField
-                label={`Web address (${l.name})`}
-                disabled={!canManage}
-                placeholder="Built from the name"
-                value={draft.text[l.code]!.slug}
-                onChange={(e) => setText(l.code, 'slug', e.target.value)}
-              />
-              <TextField
-                label={`Description (${l.name})`}
-                disabled={!canManage}
-                dir={l.code === 'ar' ? 'rtl' : undefined}
-                value={draft.text[l.code]!.description}
-                onChange={(e) => setText(l.code, 'description', e.target.value)}
-              />
-            </div>
-          ))}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {LANGUAGES.map((l) => {
+            const t = draft.text[l.code]!;
+            const rtl = l.code === 'ar';
+            const missing = !t.name.trim();
+            return (
+              <fieldset
+                key={l.code}
+                className="rounded-lg border border-line p-4 [&>div]:!mt-0 [&>div+div]:!mt-4"
+              >
+                <legend className="flex items-center gap-2 px-1 text-[13px] font-semibold">
+                  {l.name}
+                  {missing && (
+                    <span className="rounded-sm bg-warn-bg px-1.5 py-px text-[11px] font-medium text-warn">
+                      {l.required ? 'Needed' : 'Not translated'}
+                    </span>
+                  )}
+                </legend>
+                <TextField
+                  label="Name"
+                  lang={l.code}
+                  disabled={!canManage}
+                  dir={rtl ? 'rtl' : undefined}
+                  value={t.name}
+                  onChange={(e) => setText(l.code, 'name', e.target.value)}
+                />
+                <TextField
+                  label="Web address"
+                  disabled={!canManage}
+                  placeholder="Made from the name"
+                  help={
+                    t.slug.trim()
+                      ? `Shop address: /${rtl ? 'ar/' : ''}${t.slug.trim()}`
+                      : 'Leave empty to make it from the name.'
+                  }
+                  value={t.slug}
+                  onChange={(e) => setText(l.code, 'slug', e.target.value)}
+                />
+                <div>
+                  <label
+                    htmlFor={`taxon-description-${l.code}`}
+                    className="mb-1 block text-[13px] font-medium text-ink"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id={`taxon-description-${l.code}`}
+                    lang={l.code}
+                    rows={4}
+                    dir={rtl ? 'rtl' : undefined}
+                    disabled={!canManage}
+                    // An English hint inside a right-to-left box reads backwards.
+                    placeholder={rtl ? undefined : 'Shown at the top of its page in the shop.'}
+                    value={t.description}
+                    onChange={(e) => setText(l.code, 'description', e.target.value)}
+                    className={cx(FIELD_CONTROL, 'h-auto border-line-strong py-2 leading-relaxed')}
+                  />
+                </div>
+              </fieldset>
+            );
+          })}
         </div>
       </Drawer>
       <ConfirmDialog

@@ -2,6 +2,14 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-14 — Admin catalog screens made easier to use
+
+- Extras: choices are a compact list with price, limit and warnings for a missing photo, Arabic name or price, and two buttons to add one ("Add a new choice", "Add one of your products"). A product-only set has English and Arabic headings and a "Customers must choose one" switch.
+- A product used as a choice shows its own name, photo and price; its sizes are picked from tiles.
+- Categories, collections and tags: English and Arabic panels, each flagged when the name is missing, with the shop address shown under the web address.
+- Attribute values are edited in place (colour, English, Arabic), with Save and Undo on a changed row.
+- Sizes and prices: the price and SKU boxes no longer stretch across the table.
+
 ## 2026-12-12 — Storefront final pass (step 8.13, second round)
 
 - The API refuses checkout (`CARD_MESSAGE_REQUIRED`) when a card is in the cart and no message was written, at checkout start and at order placement.

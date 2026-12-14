@@ -408,45 +408,59 @@ function OwnExtras({ product, canEdit, refresh }: TabProps) {
       <div className="grid gap-4">
         {groups.map((g, i) => (
           <div key={i} className="rounded-lg border border-line">
-            <div className="grid gap-3 border-b border-line bg-raised p-3 sm:grid-cols-[1fr_1fr_11rem_auto] sm:items-end [&>*]:!mt-0">
-              <TextField
-                label="Name"
-                placeholder="Add a vase"
-                disabled={!canEdit}
-                value={g.en}
-                onChange={(e) => patch(i, { en: e.target.value })}
-              />
-              <TextField
-                label="Name in Arabic"
-                dir="rtl"
-                disabled={!canEdit}
-                value={g.ar}
-                onChange={(e) => patch(i, { ar: e.target.value })}
-              />
-              <SelectField
-                label="Customers"
-                disabled={!canEdit}
-                value={g.required ? 'required' : 'optional'}
-                onChange={(e) =>
-                  patch(i, {
-                    required: e.target.value === 'required',
-                    minSelect: e.target.value === 'required' ? '1' : '0',
-                  })
-                }
-              >
-                <option value="optional">Can skip it</option>
-                <option value="required">Must pick one</option>
-              </SelectField>
-              {canEdit && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${g.en || `set ${i + 1}`}`}
-                  onClick={() => setGroups((x) => x.filter((_, n) => n !== i))}
-                  className="grid size-[34px] place-items-center rounded-md text-muted hover:bg-danger-bg hover:text-danger"
-                >
-                  <Trash2 size={16} aria-hidden />
-                </button>
-              )}
+            <div className="border-b border-line bg-raised p-3">
+              <div className="grid gap-3 sm:grid-cols-2 [&>*]:!mt-0">
+                <TextField
+                  label="Heading customers see"
+                  placeholder="Add a vase"
+                  disabled={!canEdit}
+                  value={g.en}
+                  onChange={(e) => patch(i, { en: e.target.value })}
+                />
+                <TextField
+                  label="Heading in Arabic"
+                  dir="rtl"
+                  lang="ar"
+                  disabled={!canEdit}
+                  value={g.ar}
+                  onChange={(e) => patch(i, { ar: e.target.value })}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-[13px]">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    disabled={!canEdit}
+                    checked={g.required}
+                    onChange={(e) =>
+                      patch(i, {
+                        required: e.target.checked,
+                        minSelect: e.target.checked ? '1' : '0',
+                      })
+                    }
+                  />
+                  <span>
+                    Customers must choose one
+                    <span className="block text-xs text-muted">
+                      {g.required
+                        ? 'The product cannot go in the cart without it.'
+                        : 'Optional: customers can skip it.'}
+                    </span>
+                  </span>
+                </label>
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    className="ms-auto text-danger"
+                    onClick={() => setGroups((x) => x.filter((_, n) => n !== i))}
+                  >
+                    <Trash2 size={14} aria-hidden /> Remove set
+                  </Button>
+                )}
+              </div>
             </div>
             <div className="p-3">
               <ChoiceGrid

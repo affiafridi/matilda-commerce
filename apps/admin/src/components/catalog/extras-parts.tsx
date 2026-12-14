@@ -8,9 +8,9 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft,
+  ChevronDown,
   ChevronRight,
-  Gift,
+  ChevronUp,
   ImagePlus,
   Minus,
   Plus,
@@ -92,7 +92,7 @@ function productPrice(card: ProductCard | undefined, variationId: string) {
 
 /* ------------------------------------------------------------------ the grid */
 
-/** Choices as photo cards, in the order customers see them, plus a tile to add one. */
+/** Choices as rows in the order customers see them: photo, name, price and limit at a glance. */
 export function ChoiceGrid({
   items,
   onChange,
@@ -110,10 +110,10 @@ export function ChoiceGrid({
   excludeProductId?: string;
 }) {
   const { brandId } = useCatalog();
-  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [editing, setEditing] = useState<number | ItemDraft['kind'] | null>(null);
   const [dialogKey, setDialogKey] = useState(0);
   const cards = useProductCards(items.map((i) => (i.kind === 'PRODUCT' ? i.productId : '')));
-  const open = (n: number | 'new') => {
+  const open = (n: number | ItemDraft['kind']) => {
     setEditing(n);
     setDialogKey((k) => k + 1);
   };
@@ -126,108 +126,127 @@ export function ChoiceGrid({
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        {items.map((it, n) => {
-          const card = it.kind === 'PRODUCT' ? cards.get(it.productId) : undefined;
-          const variation = card?.variations.find((v) => v.id === it.variationId);
-          const photo =
-            it.kind === 'PRODUCT' ? (variation?.imageId ?? card?.imageId) : it.mediaAssetId;
-          const slot = slots[0];
-          const own = slot ? it.charges[slot.k] : '';
-          const price =
-            it.kind === 'PRODUCT'
-              ? productPrice(card, it.variationId)
-              : own && slot
-                ? `${slot.currency} ${own}`
-                : null;
-          const name = it.en || card?.name || 'Untitled';
-          return (
-            <li key={n} className="group relative">
-              <button
-                type="button"
-                onClick={() => open(n)}
-                aria-label={`${canEdit ? 'Edit' : 'View'} ${name}`}
-                className="block w-full overflow-hidden rounded-lg border border-line bg-surface text-start transition-colors hover:border-line-strong focus-visible:border-focus focus-visible:shadow-[0_0_0_1px_var(--focus)] focus-visible:outline-none"
-              >
-                <span className="relative block aspect-square bg-sunken">
-                  {photo && brandId ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={mediaUrl(brandId, photo, 'medium')}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <span className="grid size-full place-items-center text-muted">
-                      <span className="grid justify-items-center gap-1 text-xs">
-                        <ImagePlus size={22} aria-hidden />
-                        {it.kind === 'INLINE' && canEdit && 'Add a photo'}
-                      </span>
-                    </span>
-                  )}
-                  {it.kind === 'PRODUCT' && (
-                    <span className="absolute start-2 top-2 rounded-sm bg-surface/95 px-1.5 py-0.5 text-[11px] font-medium text-ink-2 shadow-sm">
-                      Your product
-                    </span>
-                  )}
-                </span>
-                <span className="block px-3 pb-3 pt-2.5">
-                  <span className="line-clamp-2 text-[13px] font-medium leading-snug text-ink">
-                    {name}
+      {items.length > 0 ? (
+        <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
+          {items.map((it, n) => {
+            const card = it.kind === 'PRODUCT' ? cards.get(it.productId) : undefined;
+            const variation = card?.variations.find((v) => v.id === it.variationId);
+            const photo =
+              it.kind === 'PRODUCT' ? (variation?.imageId ?? card?.imageId) : it.mediaAssetId;
+            const slot = slots[0];
+            const own = slot ? it.charges[slot.k]?.trim() : '';
+            const price =
+              it.kind === 'PRODUCT'
+                ? productPrice(card, it.variationId)
+                : own && slot
+                  ? `+ ${slot.currency} ${own}`
+                  : null;
+            const name = (it.kind === 'PRODUCT' ? card?.name : null) || it.en || 'Untitled';
+            const limit = Number(it.maxQuantity) || 1;
+            return (
+              <li key={n} className="flex items-center gap-1 pe-2 ps-1.5 hover:bg-raised">
+                {canEdit && items.length > 1 && (
+                  <span className="flex shrink-0 flex-col">
+                    <OrderButton
+                      label={`Move ${name} up`}
+                      disabled={n === 0}
+                      onClick={() => move(n, -1)}
+                    >
+                      <ChevronUp size={14} aria-hidden />
+                    </OrderButton>
+                    <OrderButton
+                      label={`Move ${name} down`}
+                      disabled={n === items.length - 1}
+                      onClick={() => move(n, 1)}
+                    >
+                      <ChevronDown size={14} aria-hidden />
+                    </OrderButton>
                   </span>
-                  <span className="mt-0.5 block text-xs">
-                    {price ? (
-                      <span className="tabular text-ink-2">
-                        {it.kind === 'PRODUCT' ? price : `+ ${price}`}
-                      </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => open(n)}
+                  aria-label={`${canEdit ? 'Edit' : 'View'} ${name}`}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1.5 py-2 text-start focus-visible:shadow-[0_0_0_2px_var(--focus)] focus-visible:outline-none"
+                >
+                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-sunken text-muted">
+                    {photo && brandId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={mediaUrl(brandId, photo, 'thumbnail')}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : it.kind === 'PRODUCT' ? (
+                      <ShoppingBag size={16} aria-hidden />
                     ) : (
-                      <span className="text-warn">
-                        {it.kind === 'PRODUCT' ? 'The product has no price' : 'No price yet'}
-                      </span>
+                      <ImagePlus size={16} aria-hidden />
                     )}
-                    {variation && <span className="text-muted"> · {variation.label}</span>}
                   </span>
-                </span>
-              </button>
-              {canEdit && items.length > 1 && (
-                <span className="absolute end-2 top-2 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                  {n > 0 && (
-                    <OrderButton label={`Move ${name} earlier`} onClick={() => move(n, -1)}>
-                      <ChevronLeft size={14} aria-hidden className="rtl:rotate-180" />
-                    </OrderButton>
-                  )}
-                  {n < items.length - 1 && (
-                    <OrderButton label={`Move ${name} later`} onClick={() => move(n, 1)}>
-                      <ChevronRight size={14} aria-hidden className="rtl:rotate-180" />
-                    </OrderButton>
-                  )}
-                </span>
-              )}
-            </li>
-          );
-        })}
-        {canEdit && (
-          <li>
-            <button
-              type="button"
-              onClick={() => open('new')}
-              className="grid aspect-square w-full place-items-center rounded-lg border border-dashed border-line-strong text-ink-2 transition-colors hover:border-ink hover:bg-raised hover:text-ink"
-            >
-              <span className="grid justify-items-center gap-2 text-[13px] font-medium">
-                <span className="grid size-10 place-items-center rounded-full bg-sunken">
-                  <Plus size={18} aria-hidden />
-                </span>
-                Add a choice
-              </span>
-            </button>
-          </li>
-        )}
-      </ul>
-      {items.length === 0 && !canEdit && <p className="text-[13px] text-muted">No choices yet.</p>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
+                    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                      {it.kind === 'PRODUCT' ? (
+                        <span className="truncate">
+                          Your product{variation ? ` · ${variation.label}` : ''}
+                        </span>
+                      ) : it.ar ? (
+                        <span dir="rtl" lang="ar" className="truncate">
+                          {it.ar}
+                        </span>
+                      ) : (
+                        <span className="text-warn">No Arabic name</span>
+                      )}
+                      {!photo && it.kind === 'INLINE' && <span aria-hidden>·</span>}
+                      {!photo && it.kind === 'INLINE' && <span>No photo</span>}
+                    </span>
+                  </span>
+                  <span className="hidden w-20 shrink-0 text-end text-xs text-muted sm:block">
+                    Up to {limit}
+                  </span>
+                  <span className="w-28 shrink-0 text-end text-[13px]">
+                    {price ? (
+                      <span className="tabular text-ink">{price}</span>
+                    ) : (
+                      <span className="text-xs text-warn">No price</span>
+                    )}
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden
+                    className="shrink-0 text-muted rtl:rotate-180"
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="rounded-md border border-dashed border-line-strong px-4 py-5 text-center text-[13px] text-muted">
+          {canEdit ? 'No choices yet. Add the first thing customers can pick.' : 'No choices yet.'}
+        </p>
+      )}
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => open('INLINE')}>
+            <Plus size={14} aria-hidden /> Add a new choice
+          </Button>
+          <Button size="sm" onClick={() => open('PRODUCT')}>
+            <ShoppingBag size={14} aria-hidden /> Add one of your products
+          </Button>
+        </div>
+      )}
       <ChoiceDialog
         key={dialogKey}
         open={editing !== null}
-        initial={typeof editing === 'number' ? (items[editing] ?? null) : null}
+        isNew={typeof editing !== 'number'}
+        initial={
+          typeof editing === 'number'
+            ? (items[editing] ?? null)
+            : editing
+              ? emptyItem(editing)
+              : null
+        }
         slots={slots}
         canEdit={canEdit}
         canPrice={canPrice}
@@ -256,10 +275,12 @@ export function ChoiceGrid({
 
 function OrderButton({
   label,
+  disabled,
   onClick,
   children,
 }: {
   label: string;
+  disabled: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -267,8 +288,9 @@ function OrderButton({
     <button
       type="button"
       aria-label={label}
+      disabled={disabled}
       onClick={onClick}
-      className="grid size-7 place-items-center rounded-md border border-line bg-surface text-ink-2 shadow-sm hover:text-ink"
+      className="grid h-5 w-6 place-items-center rounded text-muted hover:bg-sunken hover:text-ink disabled:invisible"
     >
       {children}
     </button>
@@ -280,6 +302,7 @@ function OrderButton({
 /** Add or change one choice: its photo, name, price and limit. */
 function ChoiceDialog({
   open,
+  isNew,
   initial,
   slots,
   canEdit,
@@ -290,6 +313,7 @@ function ChoiceDialog({
   onRemove,
 }: {
   open: boolean;
+  isNew: boolean;
   initial: ItemDraft | null;
   slots: PriceSlot[];
   canEdit: boolean;
@@ -304,30 +328,30 @@ function ChoiceDialog({
   const set = (p: Partial<ItemDraft>) => setD((x) => (x ? { ...x, ...p } : x));
   const cards = useProductCards(d?.kind === 'PRODUCT' ? [d.productId] : []);
   const card = d?.kind === 'PRODUCT' ? cards.get(d.productId) : undefined;
-  const isNew = initial === null;
 
   const done = () => {
     if (!d) return;
     if (d.kind === 'PRODUCT') {
       if (!d.productId) return setProblem('Choose the product.');
       if (card && card.variations.length > 0 && !d.variationId) {
-        return setProblem('Choose which size or option of the product.');
+        return setProblem('Choose which size of the product.');
       }
     }
-    if (!d.en.trim()) return setProblem('Give the choice a name.');
+    const en = d.en.trim() || (d.kind === 'PRODUCT' ? (card?.name ?? '') : '');
+    if (!en) return setProblem('Give the choice a name.');
     if (d.kind === 'INLINE' && canPrice && !slots.some((s) => d.charges[s.k]?.trim())) {
       return setProblem('Enter the price.');
     }
-    onSave({ ...d, en: d.en.trim(), ar: d.ar.trim() });
+    onSave({ ...d, en, ar: d.ar.trim() });
   };
 
   const title = !d
-    ? 'Add a choice'
+    ? 'Choice'
     : isNew
       ? d.kind === 'PRODUCT'
         ? 'Add one of your products'
         : 'Add a new choice'
-      : d.en || 'Choice';
+      : (d.kind === 'PRODUCT' ? card?.name : null) || d.en || 'Choice';
 
   return (
     <Drawer
@@ -353,125 +377,82 @@ function ChoiceDialog({
         )
       }
     >
-      {!d ? (
-        <div className="grid gap-3">
-          <p className="text-[13px] text-muted">What would you like to offer?</p>
-          <KindCard
-            icon={<Gift size={20} aria-hidden />}
-            title="Something new"
-            text="Balloons, a card, chocolates. You add its photo and price here."
-            onClick={() => setD(emptyItem('INLINE'))}
-          />
-          <KindCard
-            icon={<ShoppingBag size={20} aria-hidden />}
-            title="One of your products"
-            text="A product from your shop, sold as an extra at its own price and photo."
-            onClick={() => setD(emptyItem('PRODUCT'))}
-          />
-        </div>
-      ) : (
+      {d && (
         <div className="grid gap-5">
           {problem && <Alert tone="danger">{problem}</Alert>}
           {d.kind === 'INLINE' ? (
-            <PhotoField
-              value={d.mediaAssetId}
-              alt={d.en}
-              disabled={!canEdit}
-              onChange={(mediaAssetId) => set({ mediaAssetId })}
-            />
-          ) : (
-            <ProductField
-              item={d}
-              card={card}
-              disabled={!canEdit}
-              excludeProductId={excludeProductId}
-              onChange={(p, autoName) =>
-                setD((x) => {
-                  if (!x) return x;
-                  const follows = !x.en || x.en === autoNameOf(cards.get(x.productId));
-                  return { ...x, ...p, ...(follows && autoName ? { en: autoName } : {}) };
-                })
-              }
-            />
-          )}
-
-          <div className="grid gap-4 [&>*]:!mt-0">
-            <TextField
-              label="Name customers see"
-              placeholder={d.kind === 'PRODUCT' ? 'Usually the product’s name' : 'Gold balloons'}
-              disabled={!canEdit}
-              value={d.en}
-              onChange={(e) => set({ en: e.target.value })}
-            />
-            <TextField
-              label="Name in Arabic (optional)"
-              dir="rtl"
-              disabled={!canEdit}
-              value={d.ar}
-              onChange={(e) => set({ ar: e.target.value })}
-            />
-          </div>
-
-          {d.kind === 'INLINE' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {slots.map((s) => (
-                <MoneyField
-                  key={s.k}
-                  label={slots.length > 1 ? `Price, ${s.label}` : 'Price'}
-                  currency={s.currency}
-                  disabled={!canEdit || !canPrice}
-                  value={d.charges[s.k] ?? ''}
-                  onChange={(v) => set({ charges: { ...d.charges, [s.k]: v } })}
+            <>
+              <PhotoField
+                value={d.mediaAssetId}
+                alt={d.en}
+                disabled={!canEdit}
+                onChange={(mediaAssetId) => set({ mediaAssetId })}
+              />
+              <div className="grid gap-4 sm:grid-cols-2 [&>*]:!mt-0">
+                <TextField
+                  label="Name customers see"
+                  placeholder="Gold balloons"
+                  disabled={!canEdit}
+                  value={d.en}
+                  onChange={(e) => set({ en: e.target.value })}
                 />
-              ))}
-              <p className="text-xs text-muted sm:col-span-2">
-                {canPrice
-                  ? 'Added to the price of the item it goes with. VAT included.'
-                  : 'Changing prices needs the permission to edit prices.'}
-              </p>
-            </div>
+                <TextField
+                  label="Name in Arabic"
+                  dir="rtl"
+                  lang="ar"
+                  help={d.ar.trim() ? undefined : 'Without it, Arabic pages show the English name.'}
+                  disabled={!canEdit}
+                  value={d.ar}
+                  onChange={(e) => set({ ar: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-4 rounded-lg border border-line bg-raised p-4 sm:grid-cols-2">
+                {slots.map((s) => (
+                  <MoneyField
+                    key={s.k}
+                    label={slots.length > 1 ? `Price, ${s.label}` : 'Price'}
+                    currency={s.currency}
+                    disabled={!canEdit || !canPrice}
+                    value={d.charges[s.k] ?? ''}
+                    onChange={(v) => set({ charges: { ...d.charges, [s.k]: v } })}
+                  />
+                ))}
+                <Stepper
+                  label="Most per order line"
+                  disabled={!canEdit}
+                  value={d.maxQuantity}
+                  onChange={(maxQuantity) => set({ maxQuantity })}
+                />
+                <p className="text-xs text-muted sm:col-span-2">
+                  {canPrice
+                    ? 'Added to the price of the item it goes with, VAT included. The limit stops someone adding, say, more than 3 balloons.'
+                    : 'Changing prices needs the permission to edit prices.'}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <ProductField
+                item={d}
+                card={card}
+                disabled={!canEdit}
+                excludeProductId={excludeProductId}
+                onChange={(p, names) => setD((x) => (x ? { ...x, ...p, ...(names ?? {}) } : x))}
+              />
+              {d.productId && (
+                <Stepper
+                  label="Most per order line"
+                  help="For example 2, if someone may want two of them."
+                  disabled={!canEdit}
+                  value={d.maxQuantity}
+                  onChange={(maxQuantity) => set({ maxQuantity })}
+                />
+              )}
+            </>
           )}
-
-          <Stepper
-            label="Most a customer can add"
-            help="For example 3, if someone may want three balloons."
-            disabled={!canEdit}
-            value={d.maxQuantity}
-            onChange={(maxQuantity) => set({ maxQuantity })}
-          />
         </div>
       )}
     </Drawer>
-  );
-}
-
-const autoNameOf = (card: ProductCard | undefined) => card?.name ?? '';
-
-function KindCard({
-  icon,
-  title,
-  text,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  text: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-start gap-3.5 rounded-lg border border-line p-4 text-start transition-colors hover:border-ink hover:bg-raised"
-    >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sunken text-ink-2">
-        {icon}
-      </span>
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="mt-0.5 block text-[13px] text-muted">{text}</span>
-      </span>
-    </button>
   );
 }
 
@@ -755,7 +736,7 @@ function ProductField({
   card: ProductCard | undefined;
   disabled: boolean;
   excludeProductId?: string | undefined;
-  onChange: (p: Partial<ItemDraft>, autoName: string) => void;
+  onChange: (p: Partial<ItemDraft>, names?: { en: string; ar: string }) => void;
 }) {
   const { brandId } = useCatalog();
   const [searching, setSearching] = useState(!item.productId);
@@ -764,7 +745,13 @@ function ProductField({
       <ProductSearch
         excludeProductId={excludeProductId}
         onPick={(p) => {
-          onChange({ productId: p.id, variationId: '' }, nameIn(p.translations));
+          onChange(
+            { productId: p.id, variationId: '' },
+            {
+              en: nameIn(p.translations),
+              ar: p.translations.find((t) => t.language === 'ar')?.name ?? '',
+            },
+          );
           setSearching(false);
         }}
         onCancel={item.productId ? () => setSearching(false) : undefined}
@@ -773,10 +760,12 @@ function ProductField({
   }
   const photo =
     card?.variations.find((v) => v.id === item.variationId)?.imageId ?? card?.imageId ?? null;
+  const price = productPrice(card, item.variationId);
+  const sized = !!card && card.variations.length > 0;
   return (
-    <div className="grid gap-4">
-      <div className="flex items-center gap-3 rounded-lg border border-line p-3">
-        <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-md bg-sunken text-muted">
+    <div className="grid gap-5">
+      <div className="flex items-center gap-3.5 rounded-lg border border-line p-3">
+        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md bg-sunken text-muted">
           {photo && brandId ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -790,8 +779,8 @@ function ProductField({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{card?.name ?? 'Loading…'}</span>
-          <span className="block text-xs text-muted">
-            Sold at the product’s own price, with its photo
+          <span className="tabular mt-0.5 block text-[13px] text-ink-2">
+            {sized && !item.variationId ? 'Choose a size below' : (price ?? 'No price yet')}
           </span>
         </span>
         {!disabled && (
@@ -800,18 +789,18 @@ function ProductField({
           </Button>
         )}
       </div>
-      {card && card.variations.length > 0 && (
+      {sized && (
         <fieldset>
-          <legend className="mb-1.5 text-[13px] font-medium">Which one?</legend>
-          <div className="flex flex-wrap gap-2">
+          <legend className="mb-1.5 text-[13px] font-medium">Which size?</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {card.variations.map((v) => {
               const on = v.id === item.variationId;
-              const price = firstPrice(v.prices);
+              const each = firstPrice(v.prices);
               return (
                 <label
                   key={v.id}
                   className={cx(
-                    'cursor-pointer rounded-md border px-3 py-2 text-[13px] transition-colors has-[:focus-visible]:shadow-[0_0_0_2px_var(--focus)]',
+                    'flex cursor-pointer flex-col rounded-md border px-3 py-2 text-[13px] transition-colors has-[:focus-visible]:shadow-[0_0_0_2px_var(--focus)]',
                     on
                       ? 'border-ink bg-ink text-action-ink'
                       : 'border-line-strong hover:border-ink',
@@ -824,12 +813,12 @@ function ProductField({
                     className="sr-only"
                     checked={on}
                     disabled={disabled}
-                    onChange={() => onChange({ variationId: v.id }, card.name)}
+                    onChange={() => onChange({ variationId: v.id })}
                   />
                   <span className="font-medium">{v.label}</span>
-                  {price && (
-                    <span className={cx('ms-1.5 tabular', on ? 'opacity-80' : 'text-muted')}>
-                      {price}
+                  {each && (
+                    <span className={cx('tabular text-xs', on ? 'opacity-80' : 'text-muted')}>
+                      {each}
                     </span>
                   )}
                 </label>
@@ -838,6 +827,10 @@ function ProductField({
           </div>
         </fieldset>
       )}
+      <p className="rounded-md bg-raised px-3 py-2.5 text-xs text-muted">
+        Customers see this product’s own name, photo and price, in English and Arabic. Change them
+        on the product itself.
+      </p>
     </div>
   );
 }

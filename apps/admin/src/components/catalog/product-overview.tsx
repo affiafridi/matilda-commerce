@@ -734,7 +734,7 @@ export function ProductOverview({
                           value={cell[field]}
                           placeholder="—"
                           onChange={(e) => k && setCell(k, { [field]: e.target.value })}
-                          className={cx(INPUT, 'h-8 w-24 text-end')}
+                          className={cx(INPUT, 'tabular h-8 !w-28 text-end')}
                         />
                       </span>
                     </td>
@@ -759,7 +759,7 @@ export function ProductOverview({
                                 })
                               : change({ sku: e.target.value })
                           }
-                          className={cx(INPUT, 'h-8 w-36')}
+                          className={cx(INPUT, 'h-8 !w-40')}
                         />
                       </td>
                       {money('Price', 'regular')}
