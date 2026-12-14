@@ -713,6 +713,10 @@
   flex: none;
   white-space: nowrap;
 }
+/* The pop-up can open over the home page, whose section spacing must not reach into it. */
+.extras .xset {
+  padding: 0;
+}
 .xset + .xset {
   margin-top: 26px;
 }
