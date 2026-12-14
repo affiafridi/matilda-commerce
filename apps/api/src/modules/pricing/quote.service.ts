@@ -9,6 +9,7 @@ import { type DeliveryQuote, priceDelivery } from './delivery-fee';
 import { computeTax } from './tax';
 import {
   type AddonGroupDef,
+  baseUnit,
   type BundleItemDef,
   type LineError,
   type OptionGroupDef,
@@ -330,6 +331,65 @@ export class QuoteService {
     };
   }
 
+  /**
+   * Name and unit price of the add-ons that are products (D3-08). As in the shop, one is sold only
+   * while its product is live in this market and, for a size, while that size is active.
+   */
+  private async productAddons(
+    tx: Tx,
+    ctx: QuoteContext,
+    items: ReadonlyArray<{ addonProductId: string | null; addonVariationId: string | null }>,
+  ) {
+    const productIds = [...new Set(items.flatMap((i) => i.addonProductId ?? []))];
+    const variationIds = [...new Set(items.flatMap((i) => i.addonVariationId ?? []))];
+    const [live, rows] = productIds.length
+      ? await Promise.all([
+          tx.product.findMany({
+            where: { ...this.liveProducts(ctx), id: { in: productIds } },
+            select: {
+              id: true,
+              translations: { select: { language: true, name: true } },
+              variations: { where: { deletedAt: null, active: true }, select: { id: true } },
+            },
+          }),
+          tx.marketPrice.findMany({
+            where: {
+              brandId: ctx.brandId,
+              marketId: ctx.marketId,
+              currencyCode: ctx.currency,
+              OR: [{ productId: { in: productIds } }, { variationId: { in: variationIds } }],
+            },
+          }),
+        ])
+      : [[], []];
+    return (item: { addonProductId: string | null; addonVariationId: string | null }) => {
+      const product = live.find((p) => p.id === item.addonProductId);
+      const size = item.addonVariationId;
+      const sold = product && (!size || product.variations.some((v) => v.id === size));
+      const price = sold
+        ? priceOf(rows.find((r) => (size ? r.variationId === size : r.productId === product.id)))
+        : null;
+      return {
+        label: texts(product?.translations ?? [], (t) => t.name),
+        unitMinor: price ? baseUnit(price, ctx.at).amount : null,
+      };
+    };
+  }
+
+  /** Published, inside its schedule, sold in this market, and not deleted. */
+  private liveProducts(ctx: QuoteContext) {
+    return {
+      brandId: ctx.brandId,
+      deletedAt: null,
+      status: 'PUBLISHED' as const,
+      AND: [
+        { OR: [{ publishAt: null }, { publishAt: { lte: ctx.at } }] },
+        { OR: [{ unpublishAt: null }, { unpublishAt: { gt: ctx.at } }] },
+        { ProductMarketProductRel0: { some: { marketId: ctx.marketId } } },
+      ],
+    };
+  }
+
   private async load(
     tx: Tx,
     ctx: QuoteContext,
@@ -339,19 +399,8 @@ export class QuoteService {
     if (ids.length === 0) return new Map();
     const money = { marketId: ctx.marketId, currencyCode: ctx.currency };
 
-    // Published, inside its schedule, sold in this market, and not deleted.
     const products = await tx.product.findMany({
-      where: {
-        id: { in: ids },
-        brandId: ctx.brandId,
-        deletedAt: null,
-        status: 'PUBLISHED',
-        AND: [
-          { OR: [{ publishAt: null }, { publishAt: { lte: ctx.at } }] },
-          { OR: [{ unpublishAt: null }, { unpublishAt: { gt: ctx.at } }] },
-          { ProductMarketProductRel0: { some: { marketId: ctx.marketId } } },
-        ],
-      },
+      where: { ...this.liveProducts(ctx), id: { in: ids } },
       select: {
         id: true,
         type: true,
@@ -427,6 +476,7 @@ export class QuoteService {
             kind: true,
             maxQuantity: true,
             addonProductId: true,
+            addonVariationId: true,
             translations: { select: { language: true, label: true } },
             prices: { where: money, select: { deltaMinor: true } },
           },
@@ -491,6 +541,11 @@ export class QuoteService {
         .map((p) => [p.optionChoiceId as string, p.deltaMinor]),
     );
     const componentById = new Map(components.map((c) => [c.id, c]));
+    const productAddon = await this.productAddons(
+      tx,
+      ctx,
+      groupRows.flatMap((g) => g.items),
+    );
 
     const out = new Map<string, ProductDef>();
     for (const p of products) {
@@ -535,9 +590,14 @@ export class QuoteService {
             id: i.id,
             key: i.key,
             kind: i.kind,
-            label: texts(i.translations, (t) => t.label),
             maxQuantity: i.maxQuantity,
-            unitMinor: i.prices[0]?.deltaMinor ?? null,
+            // An add-on that is a product is sold under that product's name and price (D3-08).
+            ...(i.kind === 'PRODUCT'
+              ? productAddon(i)
+              : {
+                  label: texts(i.translations, (t) => t.label),
+                  unitMinor: i.prices[0]?.deltaMinor ?? null,
+                }),
             productId: i.addonProductId,
           })),
         }));
