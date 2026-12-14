@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
@@ -9,12 +8,13 @@ import { dayText, slotText, todayIn } from '@/lib/dates';
 import { money } from '@/lib/money';
 import { stageOf } from '@/lib/order-stage';
 import { statusOf } from '@/lib/order-status';
+import { titled } from '@/lib/page-title';
 import { api, getStore } from '@/lib/server';
 import { meWords } from '@/lib/words';
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
-export const metadata: Metadata = { title: 'Order', robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.checkout.order);
 
 export default async function Page({ params }: Props) {
   const { lang, id } = await params;
@@ -101,7 +101,7 @@ export default async function Page({ params }: Props) {
       <div className="cols">
         <div>
           {order.lines.map((line, i) => (
-            <div className="line" key={i}>
+            <div className="oline" key={i}>
               {pictures.get(line.productId ?? '') ? (
                 <Picture image={pictures.get(line.productId ?? '') ?? null} sizes="56px" alt="" />
               ) : (

@@ -7,7 +7,8 @@ import { CloseIcon, SearchIcon } from './icons';
 
 const OPEN = 'mf-search-open';
 /** Opens the search panel, from the search box or the search button of a phone. */
-export const openSearch = () => window.dispatchEvent(new Event(OPEN));
+export const openSearch = (typed = '') =>
+  window.dispatchEvent(new CustomEvent(OPEN, { detail: typed }));
 
 interface Hit {
   id: string;
@@ -92,8 +93,8 @@ export function SearchPanel({
 
   // Opened by the search box: start with the newest products.
   useEffect(() => {
-    const open = () => {
-      setQ('');
+    const open = (e: Event) => {
+      setQ((e as CustomEvent<string>).detail);
       if (!dialog.current?.open) dialog.current?.showModal();
       requestAnimationFrame(() => input.current?.focus());
     };
@@ -141,6 +142,14 @@ export function SearchPanel({
       ref={dialog}
       className="spanel"
       aria-label={words.placeholder}
+      // The focus handed back to a text box on closing does not take typing until it is renewed.
+      onClose={() => {
+        const box = document.activeElement;
+        if (box instanceof HTMLInputElement) {
+          box.blur();
+          box.focus();
+        }
+      }}
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       <div className="sbar">

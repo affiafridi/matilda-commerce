@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
 import { Listing, type SearchParams } from '@/components/listing';
+import { titled } from '@/lib/page-title';
 import { getStore } from '@/lib/server';
 import { loadShop } from '@/lib/shop';
 import { themeOf } from '@/themes';
@@ -9,7 +9,9 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
-export const metadata: Metadata = { robots: { index: false, follow: true } };
+export const generateMetadata = titled((t) => t.text.search, {
+  robots: { index: false, follow: true },
+});
 
 export default async function Page({ params, searchParams }: Props) {
   const { lang } = await params;

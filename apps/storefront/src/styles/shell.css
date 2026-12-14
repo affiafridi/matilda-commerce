@@ -812,7 +812,7 @@ h2 {
   background: var(--green);
   color: #e6e1d8;
 }
-main:not(:has(> .acct)) {
+main:not(:has(> .acct, > .me)) {
   padding-bottom: 36px;
 }
 .foot a:hover {
@@ -826,7 +826,7 @@ main:not(:has(> .acct)) {
   gap: 32px;
   padding: clamp(40px, 5vw, 60px) var(--pad);
 }
-.fcols h3 {
+.fcols h2 {
   font-size: 14px;
   font-weight: 500;
   color: #fff;

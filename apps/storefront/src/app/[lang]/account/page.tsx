@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AccountForms } from '@/components/account-forms';
 import { AccountShell } from '@/components/account-shell';
 import { customerApi, getCustomer, type OrderRow } from '@/lib/customer';
+import { titled } from '@/lib/page-title';
 import { getStore } from '@/lib/server';
 import { accountWords, meWords } from '@/lib/words';
 import { OrdersList } from './orders-list';
@@ -13,7 +13,7 @@ type Props = {
   searchParams: Promise<{ page?: string }>;
 };
 
-export const metadata: Metadata = { title: 'My account', robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.me.mine);
 
 const LIMIT = 10;
 

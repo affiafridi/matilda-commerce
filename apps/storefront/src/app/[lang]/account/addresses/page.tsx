@@ -1,14 +1,14 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AccountShell } from '@/components/account-shell';
 import { AddressBook, type SavedAddress } from '@/components/address-book';
 import { customerApi, requireCustomer } from '@/lib/customer';
+import { titled } from '@/lib/page-title';
 import { api, getStore } from '@/lib/server';
 import { meWords } from '@/lib/words';
 
 type Props = { params: Promise<{ lang: string }> };
 
-export const metadata: Metadata = { title: 'Addresses', robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.me.n3);
 
 export default async function Page({ params }: Props) {
   const store = await getStore((await params).lang);

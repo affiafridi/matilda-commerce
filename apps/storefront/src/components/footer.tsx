@@ -51,7 +51,7 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
         </div>
         {columns?.map((column) => (
           <div key={column.label}>
-            <h3>{column.children.length ? column.label : item(column)}</h3>
+            <h2>{column.children.length ? column.label : item(column)}</h2>
             <ul>
               {column.children
                 .filter((child) => !(child.link?.kind === 'PATH' && !exists(child.link.path)))
@@ -64,7 +64,7 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
         {!published &&
           theme?.footer.map((column) => (
             <div key={column.title.en}>
-              <h3>{say(column.title)}</h3>
+              <h2>{say(column.title)}</h2>
               <ul>
                 {column.links
                   .filter(([, target]) => exists(target))
@@ -78,7 +78,7 @@ export function Footer({ store, shop }: { store: Store; shop: Shop }) {
           ))}
         {theme && (
           <div>
-            <h3>{say(theme.text.talk)}</h3>
+            <h2>{say(theme.text.talk)}</h2>
             <ul>
               <li>
                 <a href={`tel:${theme.phone.replaceAll(' ', '')}`}>

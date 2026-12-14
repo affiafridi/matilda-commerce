@@ -275,20 +275,20 @@
   border-top: 1px solid var(--line);
   align-items: start;
 }
-.me .line {
+.me .oline {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: center;
   padding-bottom: 16px;
 }
-.me .line img {
+.me .oline img {
   width: 56px;
   height: 56px;
   object-fit: cover;
   background: var(--cream);
 }
-.me .line small {
+.me .oline small {
   display: block;
   color: var(--muted);
   font-size: 13px;
@@ -303,6 +303,10 @@
 .me .sum div {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
+}
+.me .sum div > :last-child {
+  white-space: nowrap;
 }
 .me .sum .grand {
   margin-top: 4px;
@@ -572,7 +576,7 @@
 .me .cols > div {
   align-self: stretch;
 }
-.me .line {
+.me .oline {
   padding-bottom: 14px;
 }
 .me .panel {

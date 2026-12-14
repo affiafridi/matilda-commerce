@@ -18,6 +18,7 @@ export function CartPage({
   home,
   vat,
   words,
+  startsEmpty,
   payments,
   children,
 }: {
@@ -26,12 +27,14 @@ export function CartPage({
   home: string;
   vat: string;
   words: CartWords;
+  /** Known on the server, so an empty cart is not first drawn as a full one. */
+  startsEmpty: boolean;
   payments: ReactNode;
   /** The row of small gifts under the cart. */
   children: ReactNode;
 }) {
   const cart = useSyncExternalStore(onCart, theCart, () => null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(startsEmpty);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
   const [codeMessage, setCodeMessage] = useState<{ ok: boolean; text: string } | null>(null);

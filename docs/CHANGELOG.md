@@ -2,6 +2,15 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-12 — Storefront final pass (step 8.13, second round)
+
+- The API refuses checkout (`CARD_MESSAGE_REQUIRED`) when a card is in the cart and no message was written, at checkout start and at order placement.
+- Account, password, checkout, thank-you, order detail and tracking pages checked in a browser with test accounts and cash-on-delivery test orders (English desktop, Arabic phone). Fixed: the "Change password" button's label spilling out of its border; an order total wrapping in Arabic; footer headings out of order for screen readers.
+- Keyboard: Tab now goes from an open header menu into its links and on to the next menu; the city list takes focus when opened; tabbing into the search box no longer opens the search panel, and the box takes typing again after the panel closes.
+- Cart, checkout, search, tracking, thank-you and account pages have their own tab titles, in the shopper's language.
+- An empty cart or checkout is drawn empty from the server: layout shift went from about 0.25–0.37 to 0.
+- Development database only: three duplicate products archived (their categories added to the kept copy) and draft Arabic labels added for categories, collections, filter values and extras (`data/import/arabic-drafts.sql`, not committed).
+
 ## 2026-12-12 — Archived products off the everyday list
 
 - The staff product list leaves out archived products unless the Archived view asks for them. This also applies to the All and Needs attention counts, the admin search box and the product picker for manual orders.

@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { TrackOrder } from '@/components/track-order';
+import { titled } from '@/lib/page-title';
 import { api, getStore } from '@/lib/server';
 import { checkoutWords } from '@/lib/words';
 import '@/styles/thanks.css';
@@ -8,7 +8,7 @@ import '@/styles/track.css';
 
 type Props = { params: Promise<{ lang: string }> };
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.checkout.trackTitle);
 
 export default async function Page({ params }: Props) {
   const { lang } = await params;

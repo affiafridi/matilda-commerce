@@ -82,6 +82,12 @@ export async function customerApi<T>(path: string, query: Record<string, string>
   return (await res.json()) as T;
 }
 
+/** Whether the visitor's cart holds nothing, so a page can draw that from the start. */
+export async function cartIsEmpty(market: string) {
+  const found = await customerApi<{ cart: { lines: unknown[] } | null }>('/cart', { market });
+  return !found?.cart?.lines.length;
+}
+
 /** The signed-in customer, or null. Asked once per page. */
 export const getCustomer = cache(() => customerApi<Customer>('/customer/me'));
 

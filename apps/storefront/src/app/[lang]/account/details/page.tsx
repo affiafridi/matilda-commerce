@@ -1,14 +1,14 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AccountShell } from '@/components/account-shell';
 import { DetailsForms } from '@/components/details-forms';
 import { requireCustomer } from '@/lib/customer';
+import { titled } from '@/lib/page-title';
 import { getStore } from '@/lib/server';
 import { meWords } from '@/lib/words';
 
 type Props = { params: Promise<{ lang: string }> };
 
-export const metadata: Metadata = { title: 'My details', robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.me.n2);
 
 export default async function Page({ params }: Props) {
   const store = await getStore((await params).lang);

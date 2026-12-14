@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Checkout } from '@/components/checkout';
 import { BackArrow } from '@/components/icons';
-import { customerApi, getCustomer } from '@/lib/customer';
+import { cartIsEmpty, customerApi, getCustomer } from '@/lib/customer';
+import { titled } from '@/lib/page-title';
 import { api, getStore } from '@/lib/server';
 import type { SavedAddress } from '@/components/address-book';
 import { checkoutWords } from '@/lib/words';
@@ -11,13 +11,15 @@ import '@/styles/checkout.css';
 
 type Props = { params: Promise<{ lang: string }> };
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const generateMetadata = titled((t) => t.checkout.title);
 
 export default async function Page({ params }: Props) {
   const { lang } = await params;
   const store = await getStore(lang);
   const words = checkoutWords(store);
   if (!words) notFound();
+  // Nothing to check out: go to the cart before anything of this page is drawn.
+  if (await cartIsEmpty(store.market.code)) redirect(`${store.base}/cart`);
   const customer = await getCustomer();
   const saved = customer
     ? await customerApi<{ items: SavedAddress[] }>('/customer/addresses')

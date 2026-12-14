@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AccountForms } from '@/components/account-forms';
+import { titled } from '@/lib/page-title';
 import { getStore } from '@/lib/server';
 import { accountWords } from '@/lib/words';
 import '@/styles/account.css';
@@ -10,12 +10,7 @@ type Props = {
   searchParams: Promise<{ token?: string | string[] }>;
 };
 
-export const metadata: Metadata = {
-  title: 'Confirm your email',
-  // The link carries a one-time token; never send it on to other sites.
-  referrer: 'no-referrer',
-  robots: { index: false, follow: false },
-};
+export const generateMetadata = titled((t) => t.account.regdH, { referrer: 'no-referrer' });
 
 export default async function Page({ params, searchParams }: Props) {
   const store = await getStore((await params).lang);

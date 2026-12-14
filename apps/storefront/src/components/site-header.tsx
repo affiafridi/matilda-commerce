@@ -291,6 +291,27 @@ export function SiteHeader(props: Props) {
       delay,
     );
   };
+  // The city list sits apart from its button in the page, so focus goes to it when it opens.
+  useEffect(() => {
+    if (where) header.current?.querySelector<HTMLElement>('#wherebox button')?.focus();
+  }, [where]);
+
+  /** Keeps Tab in reading order: from a menu's button into its links, and on to the next. */
+  const menuTab = (e: React.KeyboardEvent, i: number) => {
+    if (e.key !== 'Tab' || active !== i) return;
+    const button = header.current?.querySelector<HTMLElement>(`[aria-controls="panel-${i}"]`);
+    const links = [...(header.current?.querySelectorAll<HTMLElement>(`#panel-${i} a`) ?? [])];
+    const at = links.indexOf(e.target as HTMLElement);
+    let to: Element | null | undefined;
+    if (e.target === button) to = e.shiftKey ? null : links[0];
+    else if (e.shiftKey && at === 0) to = button;
+    else if (!e.shiftKey && at === links.length - 1) to = button?.nextElementSibling;
+    if (!(to instanceof HTMLElement)) return;
+    e.preventDefault();
+    if (at === links.length - 1 && !e.shiftKey) setMenu(null);
+    to.focus();
+  };
+
   const toggleWhere = () => {
     setMenu(null);
     setAcctOn(null);
@@ -352,10 +373,19 @@ export function SiteHeader(props: Props) {
               type="search"
               autoComplete="off"
               placeholder=" "
-              onFocus={(e) => {
-                if (!props.panel) return;
-                e.currentTarget.blur();
+              // Tabbing into the box must not open anything: a click, typing or an arrow does.
+              onClick={() => props.panel && openSearch()}
+              onKeyDown={(e) => {
+                const empty = !e.currentTarget.value;
+                if (!props.panel || !(e.key === 'ArrowDown' || (e.key === 'Enter' && empty)))
+                  return;
+                e.preventDefault();
                 openSearch();
+              }}
+              onChange={(e) => {
+                if (!props.panel) return;
+                openSearch(e.target.value);
+                e.target.value = '';
               }}
             />
             {props.hint && (
@@ -478,6 +508,7 @@ export function SiteHeader(props: Props) {
                   aria-expanded={active === i}
                   aria-controls={`panel-${i}`}
                   onMouseEnter={() => openLater(i, 120)}
+                  onKeyDown={(event) => menuTab(event, i)}
                   onClick={() => {
                     clearTimeout(timer.current);
                     setWhereOn(null);
@@ -503,7 +534,13 @@ export function SiteHeader(props: Props) {
         </div>
         {entries.map((e, i) =>
           e.columns.length ? (
-            <div key={e.label} id={`panel-${i}`} className="mega" hidden={active !== i}>
+            <div
+              key={e.label}
+              id={`panel-${i}`}
+              className="mega"
+              hidden={active !== i}
+              onKeyDown={(event) => menuTab(event, i)}
+            >
               {e.columns.map((c, n) => (
                 <div key={c.title}>
                   <h3>{c.title}</h3>
