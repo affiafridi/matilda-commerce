@@ -43,10 +43,12 @@ const registerBody = z.object({
   fullName: z.string().trim().min(1).max(160),
   phone: z.string().trim().max(40).optional(),
   marketingConsent: z.boolean().optional(),
+  /** The language the shopper is reading, so emails reach them in it. */
+  language: z.enum(['en', 'ar']).optional(),
 });
 const loginBody = z.object({ email, password });
 const tokenBody = z.object({ token });
-const forgotBody = z.object({ email });
+const forgotBody = z.object({ email, language: z.enum(['en', 'ar']).optional() });
 const resetBody = z.object({ token, password });
 const changeBody = z.object({ currentPassword: password, newPassword: password });
 const profileBody = z
@@ -148,7 +150,7 @@ export class CustomerAuthController {
     @Body(new ZodValidationPipe(forgotBody)) body: z.infer<typeof forgotBody>,
   ): Promise<{ accepted: true }> {
     await assertSameBrandOrigin(req, this.resolver);
-    await this.auth.forgotPassword(requireTenant(req), body.email);
+    await this.auth.forgotPassword(requireTenant(req), body.email, body.language);
     return { accepted: true };
   }
 

@@ -118,6 +118,20 @@ export const NOTIFICATION_EVENTS = [
   'REFUND_REQUESTED',
   'REFUND_COMPLETED',
   'DOCUMENT_ISSUED',
+  // Emails to the shop's own team (to the addresses chosen in Admin → Email → Alerts)
+  'STAFF_NEW_ORDER',
+  'STAFF_ORDER_CANCELLED',
+  'STAFF_PAYMENT_FAILED',
+  'STAFF_REFUND_REQUESTED',
+  // Account emails, sent straight away with a one-time link (never queued or stored)
+  'ACCOUNT_VERIFY_EMAIL',
+  'ACCOUNT_ALREADY_EXISTS',
+  'ACCOUNT_WELCOME',
+  'ACCOUNT_PASSWORD_RESET',
+  'ACCOUNT_PASSWORD_CHANGED',
+  'ACCOUNT_DELETION_REQUESTED',
+  'STAFF_INVITE',
+  'STAFF_PASSWORD_RESET',
 ] as const;
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
 export type NotificationEvent = z.infer<typeof notificationEventSchema>;

@@ -37,7 +37,6 @@ export async function redirectMovedAddresses(tx: Tx, change: AddressChange): Pro
     where: { brandId: change.brandId },
     select: {
       id: true,
-      country: { select: { iso2: true } },
       languages: { select: { languageCode: true } },
     },
     orderBy: { id: 'asc' },
@@ -50,8 +49,7 @@ export async function redirectMovedAddresses(tx: Tx, change: AddressChange): Pro
       const from = slugFor(change.before, languageCode);
       const to = slugFor(change.after, languageCode);
       if (!from || !to || from === to) continue;
-      const at = (slug: string) =>
-        storefrontPath(market.country.iso2, languageCode, change.type, slug);
+      const at = (slug: string) => storefrontPath(languageCode, change.type, slug);
       moves.set(at(from), at(to));
     }
   }

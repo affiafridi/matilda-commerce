@@ -8,6 +8,9 @@ export interface OutgoingMessage {
   recipient: string | null;
   subject: string;
   body: string;
+  /** The finished page for email; absent for other channels. */
+  html?: string;
+  brandId?: string;
 }
 
 /**
@@ -34,6 +37,9 @@ export class EmailChannelAdapter extends ChannelAdapter {
       to: message.recipient,
       subject: message.subject,
       text: message.body,
+      html: message.html,
+      brandId: message.brandId,
+      queued: true,
       template: `notification.${message.event.toLowerCase()}`,
     });
     return null;

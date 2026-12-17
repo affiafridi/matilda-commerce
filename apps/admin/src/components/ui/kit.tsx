@@ -126,7 +126,7 @@ export function ViewTabs({
     <div
       role="group"
       aria-label={label}
-      className="flex gap-0.5 overflow-x-auto border-b border-line px-2 pt-1.5"
+      className="flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line px-2 pt-1.5"
     >
       {views.map((v) => (
         <button

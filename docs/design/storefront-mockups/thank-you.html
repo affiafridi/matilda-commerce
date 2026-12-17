@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thank you · Matilda Flower (design mockup v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/shell.css">
+<link rel="stylesheet" href="v2/quick.css">
+<style>
+.ty{position:relative;max-width:760px;margin:0 auto;padding:24px var(--pad) 0;text-align:center;overflow:hidden}
+.tick{width:56px;height:56px;margin:0 auto 10px}
+.tick circle{stroke-dasharray:226;stroke-dashoffset:226;animation:draw .9s var(--ease) .1s forwards}
+.tick path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .45s var(--ease) .8s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ty h1{opacity:0;transform:translateY(14px);animation:rise .7s var(--ease) .5s forwards}
+.no{display:inline-flex;gap:10px;align-items:center;margin-top:4px;color:var(--muted);opacity:0;animation:rise .7s var(--ease) .65s forwards;transform:translateY(14px)}
+.no b{color:var(--ink);font-weight:500;letter-spacing:.04em}
+.no button{display:grid;place-items:center;width:32px;height:32px;color:var(--muted)}
+.no button:hover{color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 0;position:relative;opacity:0;animation:show .6s .9s forwards}
+@keyframes show{to{opacity:1}}
+.steps::before,.steps::after{content:"";position:absolute;top:7px;inset-inline:12.5%;height:1px;background:var(--line)}
+.steps::after{background:var(--green);inset-inline-end:auto;width:0;animation:bar 1.2s var(--ease) 1.2s forwards}
+@keyframes bar{to{width:25%}}
+.steps li{position:relative;z-index:1;display:grid;justify-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.steps li::before{content:"";width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px var(--field)}
+.steps li.on{color:var(--ink)}
+.steps li.on::before{background:var(--green);box-shadow:0 0 0 4px #fff,0 0 0 5px var(--green)}
+.steps li.next::before{box-shadow:inset 0 0 0 1px var(--green)}
+.card2{display:grid;grid-template-columns:1fr 1fr;gap:18px;text-align:start;background:var(--cream);padding:22px;margin-top:22px;opacity:0;animation:rise .7s var(--ease) 1.1s forwards;transform:translateY(14px)}
+.card2 h2{font-size:13px;font-weight:400;color:var(--muted);margin-bottom:6px;letter-spacing:0}
+.card2 .q{font-style:italic}
+.items{grid-column:1/-1;border-top:1px solid var(--line);padding-top:18px;display:grid;gap:12px}
+.it{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center}
+.it figure{aspect-ratio:4/5;overflow:hidden}
+.it small{display:block;color:var(--muted);font-size:13px}
+.it span:last-child{font-variant-numeric:tabular-nums}
+.paid{grid-column:1/-1;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;font-size:1.1rem}
+.ctas{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.save{margin:32px auto 0;max-width:520px;border-top:1px solid var(--line);padding-top:22px;text-align:start}
+.save p{margin-bottom:14px}
+.save form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.save .btn{height:50px}
+.petals{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.petals i{position:absolute;top:-30px;width:12px;height:16px;border-radius:80% 0 80% 0;opacity:0;animation:petal linear forwards}
+@keyframes petal{8%{opacity:.85}100%{opacity:0;transform:translate(var(--x),620px) rotate(var(--r))}}
+@media (max-width:980px){
+  .ty{padding:20px 16px 0}
+  .card2{grid-template-columns:1fr;padding:20px}
+  .steps li{font-size:12px}
+  .save form{grid-template-columns:1fr}
+  .ctas .btn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){.petals{display:none}}
+/* tighter spacing */
+@media (min-width:981px){
+.ty{padding-top:12px}
+.tick{width:44px;height:44px;margin-bottom:4px}
+.no{margin-top:0}
+.steps{margin-top:12px}
+.steps li{gap:6px}
+.card2{margin-top:14px;padding:16px 18px;gap:10px 18px}
+.card2 h2{margin-bottom:2px}
+.items{padding-top:10px;gap:8px}
+.paid{padding-top:10px}
+.ctas{margin-top:12px}
+.ctas .btn{height:46px}
+.save{margin-top:18px;padding-top:14px}
+.save p{margin-bottom:8px}
+.save input{height:44px}
+}
+</style>
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
+</head>
+<body data-page="thanks">
+<main id="main">
+  <div class="ty">
+    <div class="petals" id="petals" aria-hidden="true"></div>
+    <svg class="tick" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="none" stroke="#144B3C" stroke-width="1.5"/><path d="m24 39 9 9 19-20" fill="none" stroke="#144B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 data-t="thanks">Thank you</h1>
+    <p class="no"><span data-t="order">Order</span> <b id="no"></b><button id="copy" aria-label="Copy order number"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 8V4H4v12h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></p>
+
+    <ol class="steps" aria-label="Order progress">
+      <li class="on" aria-current="step" data-t="s1">Received</li><li class="next" data-t="s2">Being arranged</li><li data-t="s3">On the way</li><li data-t="s4">Delivered</li>
+    </ol>
+
+    <div class="card2">
+      <div><h2 data-t="to">Delivering to</h2><p id="to"></p></div>
+      <div><h2 data-t="when">When</h2><p id="when"></p></div>
+      <div id="msgbox" style="grid-column:1/-1"><h2 data-t="msg">Card message</h2><p class="q" id="msg"></p></div>
+      <div class="items" id="items"></div>
+      <p class="paid"><span data-t="paid">Paid</span><b id="paid" style="font-weight:500"></b></p>
+    </div>
+
+    <div class="ctas"><a class="btn" href="#" data-t="track">Track order</a><a class="btn line" href="shop.html" data-t="more">Keep shopping</a></div>
+
+    <section class="save" aria-labelledby="saveh">
+      <h2 class="vh" id="saveh" data-t="savehead">Save your details</h2>
+      <p data-t="savetext">Add a password to track orders and check out faster next time.</p>
+      <form id="saveform"><label class="field"><span data-t="password">Password</span><input type="password" autocomplete="new-password" minlength="8"></label><button class="btn line" data-t="create">Save</button></form>
+    </section>
+  </div>
+</main>
+<script src="v2/shell.js"></script>
+<script>
+(() => {
+  const { $, pic, aed, t, bySlug, lineTotal } = MF;
+  MF.words({
+    thanks: ['Thank you', 'شكراً لك'], order: ['Order', 'الطلب'], s1: ['Received', 'تم الاستلام'], s2: ['Being arranged', 'قيد التنسيق'],
+    s3: ['On the way', 'في الطريق'], s4: ['Delivered', 'تم التوصيل'], to: ['Delivering to', 'التوصيل إلى'], when: ['When', 'الموعد'],
+    msg: ['Card message', 'رسالة البطاقة'], paid: ['Paid', 'المدفوع'], track: ['Track order', 'تتبع الطلب'], more: ['Keep shopping', 'متابعة التسوق'],
+    savehead: ['Save your details', 'احفظ بياناتك'], savetext: ['Add a password to track orders and check out faster next time.', 'أضف كلمة مرور لتتبع طلباتك والدفع أسرع في المرة القادمة.'],
+    password: ['Password', 'كلمة المرور'], create: ['Save', 'حفظ'], copied: ['Order number copied', 'تم نسخ رقم الطلب'], saved: ['Account created', 'تم إنشاء الحساب'],
+  });
+  /* the order placed on checkout.html, or an example one when the page is opened on its own */
+  const o = JSON.parse(localStorage.getItem('mf-order2') || 'null') || {
+    no: 'MF-10482', name: 'Sara Ahmed', area: 'Dubai Marina', em: 'Dubai', addr: 'Marina Gate 2, apartment 1804', when: 'Today, 5 PM – 7 PM',
+    msg: 'Happy birthday, Sara! With love, from all of us.', bag: [{ slug: 'pastel-rose-box', size: '15 stems', price: 289, qty: 1, extras: [['Gold Color Balloons', 160]] }], total: 474,
+  };
+  $('#no').textContent = o.no;
+  $('#to').innerHTML = `${o.name}<br><span class="muted">${o.addr}, ${o.area}, ${o.em}</span>`;
+  $('#when').textContent = o.when;
+  $('#msgbox').hidden = !o.msg; $('#msg').textContent = '“' + o.msg + '”';
+  $('#items').innerHTML = o.bag.map((l) => { const p = bySlug(l.slug); return `<div class="it"><figure><img alt="" src="${pic(p.imgs[0], 'thumbnail')}"></figure><div>${p.name}${l.qty > 1 ? ' × ' + l.qty : ''}<small>${l.size}${l.extras.map((x) => ' · ' + x[0]).join('')}</small></div><span>${aed(lineTotal(l))}</span></div>`; }).join('');
+  const paid = () => ($('#paid').textContent = aed(o.total));
+  paid(); MF.on(paid);
+  $('#copy').onclick = () => { navigator.clipboard?.writeText(o.no); MF.toast(t('copied')); };
+  $('#saveform').onsubmit = (e) => { e.preventDefault(); MF.toast(t('saved')); e.target.closest('.save').style.opacity = .5; };
+
+  /* a few petals drift down once; none when the visitor prefers less motion */
+  if (!MF.reduce) {
+    const C = ['#eab0c0', '#f3c3a4', '#f4dfe4', '#e7d3c0'];
+    $('#petals').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${5 + Math.random() * 90}%;background:${C[i % 4]};--x:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 540}deg;animation-duration:${4 + Math.random() * 3}s;animation-delay:${0.6 + Math.random() * 1.8}s"></i>`).join('');
+  }
+})();
+</script>
+</body>
+</html>

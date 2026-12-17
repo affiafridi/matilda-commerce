@@ -106,6 +106,10 @@ export const PERMISSION_DEFS = [
   def('reviews', 'moderate', 'Moderate reviews'),
   def('notifications', 'view', 'View the notification log'),
   def('notifications', 'manage', 'Manage notification templates'),
+  def('reviews', 'view', 'View product reviews'),
+  def('features', 'manage', 'Switch storefront features on or off for a brand', true),
+  def('email', 'view', 'View email settings and staff alerts'),
+  def('email', 'manage', 'Change email sending (SMTP), sender, look and staff alerts', true),
   def('reports', 'view', 'View reports'),
   def('integrations', 'manage', 'Manage integrations and API credentials', true),
 ] as const satisfies readonly PermissionDef[];

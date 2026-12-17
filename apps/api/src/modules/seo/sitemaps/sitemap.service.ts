@@ -139,7 +139,7 @@ export class SitemapService {
   ): Promise<SitemapUrl[]> {
     return this.cache.get(publicCacheKey('seo', ctx, 'sitemap', { kind, origin }), async () => {
       const address: Address = (type, slug) =>
-        `${origin}${storefrontPath(market.iso2, ctx.language, type, slug)}`;
+        `${origin}${storefrontPath(ctx.language, type, slug)}`;
       switch (kind) {
         case 'pages':
           return this.pages(tx, ctx, address);

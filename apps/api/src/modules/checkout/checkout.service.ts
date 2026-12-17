@@ -14,6 +14,12 @@ import { classifyAttribution } from './attribution';
 import { writeOrder } from './order-writer';
 
 /**
+ * Add-on group keys that mean a handwritten card (the storefront asks for its text for the same
+ * keys, see apps/storefront/src/lib/card.ts).
+ */
+const CARD_ADDON_GROUPS = ['cards', 'card', 'greeting-cards'];
+
+/**
  * Checkout start (Phase 5 step 5.7, D5-14, D5-15). One call validates what the shopper chose and
  * holds it: the cart is priced again, the delivery date and slot must be offered by the availability
  * service for this cart and address, the fee comes from the zone charge, and the stock of every
@@ -47,6 +53,7 @@ export class CheckoutService {
   ) {
     const brandId = tenant.brand.id;
     const cart = await this.carts.checkoutSnapshot(tenant, identity);
+    await this.requireCardMessage(brandId, cart.lines, body.giftMessage);
     const checkoutRef = `cart:${cart.cartId}`;
     const base: QuoteContext = {
       brandId,
@@ -152,6 +159,26 @@ export class CheckoutService {
     };
   }
 
+  /** A card in the cart is written by hand, so it must say something. */
+  private async requireCardMessage(
+    brandId: string,
+    lines: ReadonlyArray<{ addOns: ReadonlyArray<{ addOnId: string }> }>,
+    message: string | undefined,
+  ): Promise<void> {
+    const ids = lines.flatMap((l) => l.addOns.map((a) => a.addOnId));
+    if (message?.trim() || !ids.length) return;
+    const cards = await this.scoped(brandId, (tx) =>
+      tx.addonItem.count({
+        where: { id: { in: ids }, addonGroup: { key: { in: CARD_ADDON_GROUPS } } },
+      }),
+    );
+    if (cards) {
+      throw new ApiException(422, 'CARD_MESSAGE_REQUIRED', 'Write the message for the card', [
+        { path: 'giftMessage', message: 'Required when a card is in the cart' },
+      ]);
+    }
+  }
+
   /** The cart's lines plus the free gifts the quote added: what the shopper will receive. */
   wantedLines(
     cartLines: ReadonlyArray<{ productId: string; variationId?: string | null; quantity: number }>,
@@ -246,6 +273,7 @@ export class CheckoutService {
         'Start checkout again before placing the order',
       );
     }
+    await this.requireCardMessage(brandId, cart.lines, body.giftMessage);
     const base: QuoteContext = {
       brandId,
       marketId: cart.marketId,

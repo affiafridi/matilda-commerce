@@ -348,6 +348,10 @@ export class PublicContentService {
             html: renderRichText((ctx.language === 'ar' && s.body.ar) || s.body.en),
           });
           break;
+        case 'DELIVERY_AREAS':
+          // The storefront reads the places themselves from the delivery API, as checkout does.
+          out.push({ type: s.type, heading: s.heading ? textIn(ctx, s.heading) : null });
+          break;
         case 'FAQ':
           out.push({
             type: s.type,

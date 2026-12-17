@@ -135,7 +135,7 @@ const validDate = (value: string): boolean => {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
 };
 
-const baseUnit = (price: PriceDef, at: Date): { amount: number; onSale: boolean } =>
+export const baseUnit = (price: PriceDef, at: Date): { amount: number; onSale: boolean } =>
   effectivePrice(
     {
       regular: price.regular,

@@ -307,6 +307,43 @@ describe('checkout start (database)', () => {
     });
   });
 
+  it('refuses a card in the cart with nothing written on it', async () => {
+    const cardId = await scoped(async (tx) => {
+      const group = await tx.addonGroup.create({
+        data: { brandId, productId: product, key: 'cards' },
+      });
+      const card = await tx.addonItem.create({
+        data: {
+          brandId,
+          addonGroupId: group.id,
+          kind: 'INLINE',
+          key: 'note-card',
+          translations: { create: [{ language: 'en', label: 'Card' }] },
+        },
+      });
+      await tx.addonItemPrice.create({
+        data: { brandId, addonItemId: card.id, marketId, currencyCode: 'AED', deltaMinor: 500 },
+      });
+      return card.id;
+    });
+    const added = await carts.addLine(
+      tenant,
+      {},
+      {
+        productId: product,
+        quantity: 1,
+        options: [],
+        addOns: [{ addOnId: cardId, quantity: 1 }],
+        bundleChoices: [],
+      },
+    );
+    const who = { guestToken: added.guestToken as string };
+    expect(await code(checkout.start(tenant, who, body({ giftMessage: '  ' }), NOW))).toBe(
+      'CARD_MESSAGE_REQUIRED',
+    );
+    await checkout.start(tenant, who, body({ giftMessage: 'Happy birthday' }), NOW);
+  });
+
   it('replaces its own hold when started again, without counting it against itself', async () => {
     const who = await guestWith(5); // all the stock
     await checkout.start(tenant, who, body(), NOW);

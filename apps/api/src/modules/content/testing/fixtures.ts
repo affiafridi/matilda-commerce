@@ -33,7 +33,7 @@ export const CAKE_LANDING_SECTIONS = [
 
 export const FIXTURE_REDIRECT = {
   fromPath: '/product/test-old-cake/',
-  to: '/products/test-cake',
+  to: '/product/test-cake',
 } as const;
 
 export const FIXTURE_CAMPAIGN = {

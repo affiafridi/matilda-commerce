@@ -10,7 +10,7 @@ import { errorMessage, useCan } from '@/lib/auth';
 import { http } from '@/lib/http';
 import type { PermissionDef, Role } from '@/lib/types';
 
-/** Create, edit, clone and delete a role. System roles are read-only here by design. */
+/** Create, edit, clone and delete a role. Built-in roles can be edited but not deleted; Super Admin is fixed. */
 export function RoleEditor({ roleId }: { roleId: string | 'new' }) {
   const creating = roleId === 'new';
   const canManage = useCan('roles.manage');
@@ -129,8 +129,8 @@ function Form({
         status={
           role && (
             <StatusTag
-              value={role.editable ? 'ACTIVE' : 'INACTIVE'}
-              label={role.editable ? 'Custom' : 'System'}
+              value={role.deletable ? 'ACTIVE' : 'INACTIVE'}
+              label={role.deletable ? 'Custom' : 'Built-in'}
             />
           )
         }
@@ -146,7 +146,7 @@ function Form({
               >
                 Clone
               </Button>
-              {role.editable && (
+              {role.deletable && (
                 <Button variant="danger" onClick={() => setConfirmDelete(true)}>
                   Delete
                 </Button>
@@ -168,7 +168,7 @@ function Form({
         )}
         {role && !role.editable && (
           <Alert tone="info" className="mb-4">
-            System roles are fixed so that access stays predictable. Clone this role to make an
+            Super Admin always holds every permission and cannot be changed. Clone it to make an
             adjusted copy.
           </Alert>
         )}

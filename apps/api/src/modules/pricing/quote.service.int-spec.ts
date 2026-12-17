@@ -52,6 +52,7 @@ describe('QuoteService (database)', () => {
     cookiesBoxL: string;
     hamperComponentItem: string;
     hamperComponentVarItem: string;
+    boxAddon: string;
     draft: string;
     scheduled: string;
     expired: string;
@@ -340,6 +341,20 @@ describe('QuoteService (database)', () => {
     out.hamperComponentItem = flowers.id;
     out.hamperComponentVarItem = box.id;
 
+    // An add-on that is another product, in one chosen size.
+    out.boxAddon = (
+      await tx.addonItem.create({
+        data: {
+          brandId,
+          addonGroupId: addons.id,
+          kind: 'PRODUCT',
+          addonProductId: out.cookies,
+          addonVariationId: out.cookiesBoxL,
+          maxQuantity: 1,
+        },
+      })
+    ).id;
+
     // Products that must not be buyable, each for a different reason.
     out.draft = await product('draft', 'SIMPLE', { en: 'Draft' }, { status: 'DRAFT' });
     await money(out.draft, null, 100);
@@ -457,6 +472,22 @@ describe('QuoteService (database)', () => {
     });
     expect(quote.totals.subtotalMinor).toBe(73200);
     expect(quote.totals.totalMinor).toBe(73200);
+  });
+
+  it("sells an add-on that is a product at that product's own name and price", async () => {
+    const quote = await price([
+      line({
+        productId: c.cake,
+        variationId: c.cakeSmall,
+        options: [{ optionId: c.sizeGroup, valueIds: [c.sizeSmall] }],
+        addOns: [{ addOnId: c.boxAddon, quantity: 1 }],
+      }),
+    ]);
+    expect(quote.lines.find((l) => l.kind === 'ADD_ON')).toMatchObject({
+      addonItemId: c.boxAddon,
+      unitMinor: 11000,
+      name: { en: 'Cookie Box' },
+    });
   });
 
   it('requires the cake variation and flavour, and applies the conditional topping rule', async () => {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { z, slugify, productStatusSchema } from '@matilda/validation';
+import { z, RESERVED_CATEGORY_SLUGS, slugify, productStatusSchema } from '@matilda/validation';
 import type { ProductStatus } from '../../generated/prisma/client';
 import { ApiException } from '../../common/errors/api-exception';
 import { type AdminActor, notFound, paginate } from '../admin/admin-common';
@@ -279,6 +279,32 @@ function toRow(language: string, body: TaxonomyTranslationBody): TranslationRow 
   };
 }
 
+/** A category sits directly under the language, so it cannot take another page's address. */
+function assertAddressFree(entity: string, rows: readonly TranslationRow[]): void {
+  if (entity === 'category' && rows.some((r) => RESERVED_CATEGORY_SLUGS.includes(r.slug))) {
+    throw new ApiException(422, 'SLUG_RESERVED', 'Another page uses that address; choose another');
+  }
+}
+
+/** ...and a category cannot take the address of a published page. */
+async function assertNoPage(
+  tx: Tx,
+  brandId: string,
+  entity: string,
+  rows: readonly TranslationRow[],
+): Promise<void> {
+  if (entity !== 'category') return;
+  for (const r of rows) {
+    const page = await tx.contentRoute.findFirst({
+      where: { brandId, language: r.language, slug: r.slug, kind: { in: ['PAGE', 'LANDING'] } },
+      select: { id: true },
+    });
+    if (page) {
+      throw new ApiException(422, 'SLUG_RESERVED', 'A published page uses that address; choose another');
+    }
+  }
+}
+
 const summary = (r: TaxonomyRow) => ({
   status: r.status,
   sortOrder: r.sortOrder,
@@ -329,8 +355,10 @@ export class TaxonomyService {
     }
     assertTranslationSet(body.translations.map((t) => t.language));
     const rows = body.translations.map(({ language, ...rest }) => toRow(language, rest));
+    assertAddressFree(adapter.entity, rows);
     try {
       return await this.access.run(actor, brandId, 'taxonomy.manage', async (tx) => {
+        await assertNoPage(tx, brandId, adapter.entity, rows);
         if (body.parentId) await this.assertParentFits(tx, brandId, null, body.parentId);
         const id = await adapter.create(tx, brandId, {
           status: body.status,
@@ -403,8 +431,10 @@ export class TaxonomyService {
   ) {
     const adapter = adapters[kind];
     const row = toRow(language, body);
+    assertAddressFree(adapter.entity, [row]);
     try {
       return await this.access.run(actor, brandId, 'taxonomy.manage', async (tx) => {
+        await assertNoPage(tx, brandId, adapter.entity, [row]);
         const before = await this.mustGet(tx, brandId, kind, id);
         const previous = before.translations.find((t) => t.language === language);
         if (previous && previous.slug !== row.slug) {

@@ -13,9 +13,12 @@ import { withScope } from '../../database/scope';
 import { type AdminActor, notFound } from '../admin/admin-common';
 import { BrandScopedAccess, type Tx } from '../admin/brand-access';
 import { ChannelAdapter, EmailChannelAdapter, InAppChannelAdapter } from './channel-adapters';
+import { EmailComposer } from './email-composer.service';
 import {
   DEFAULT_TEMPLATES,
+  DEFAULT_TEMPLATES_AR,
   PREVIEW_VALUES,
+  defaultText,
   type TemplateValues,
   formatMoney,
   render,
@@ -24,6 +27,14 @@ import {
 
 @Injectable()
 export class NotificationsAccess extends BrandScopedAccess {}
+
+/** Which staff alert an order event triggers, if any. */
+const STAFF_ALERT_FOR: Partial<Record<NotificationEvent, NotificationEvent>> = {
+  ORDER_CONFIRMED: 'STAFF_NEW_ORDER',
+  ORDER_CANCELLED: 'STAFF_ORDER_CANCELLED',
+  PAYMENT_FAILED: 'STAFF_PAYMENT_FAILED',
+  REFUND_REQUESTED: 'STAFF_REFUND_REQUESTED',
+};
 
 /** A message is tried this many times, then given up on (DEAD) for staff to look at. */
 export const MAX_ATTEMPTS = 5;
@@ -69,6 +80,7 @@ export class NotificationsService {
   constructor(
     private readonly access: NotificationsAccess,
     private readonly prisma: PrismaService,
+    private readonly composer: EmailComposer,
     email: EmailChannelAdapter,
     inApp: InAppChannelAdapter,
   ) {
@@ -154,7 +166,37 @@ export class NotificationsService {
       });
       queued += made.count;
     }
-    return queued;
+    return queued + (await this.queueStaffAlerts(tx, input, order, variables));
+  }
+
+  /** The addresses chosen in Admin to hear about this kind of event get their own copy. */
+  private async queueStaffAlerts(
+    tx: Tx,
+    input: PublishInput,
+    order: { id: string },
+    variables: Record<string, string>,
+  ): Promise<number> {
+    const alert = STAFF_ALERT_FOR[input.event];
+    if (!alert) return 0;
+    const recipients = await tx.staffAlertRecipient.findMany({
+      where: { brandId: input.brandId, event: alert },
+      select: { email: true },
+    });
+    if (recipients.length === 0) return 0;
+    const made = await tx.notificationJob.createMany({
+      data: recipients.map(({ email }) => ({
+        brandId: input.brandId,
+        event: alert,
+        channel: 'EMAIL' as const,
+        orderId: order.id,
+        recipient: email,
+        language: 'en',
+        variables,
+        idempotencyKey: `${alert}:${order.id}:${input.key}:${email.toLowerCase()}`,
+      })),
+      skipDuplicates: true,
+    });
+    return made.count;
   }
 
   /** The template to use: the customer's language before the market, the market before the brand. */
@@ -222,14 +264,33 @@ export class NotificationsService {
     try {
       const adapter = this.adapters.get(claimed.channel);
       if (!adapter) throw new Error(`No adapter for ${claimed.channel}`);
-      const text = claimed.template ?? DEFAULT_TEMPLATES[this.eventOf(claimed.event)];
+      const event = this.eventOf(claimed.event);
+      const language = claimed.language ?? 'en';
+      const text = claimed.template ?? defaultText(event, language);
       const values = this.valuesOf(claimed.variables);
-      reference = await adapter.send({
-        event: claimed.event,
-        recipient: claimed.recipient,
-        subject: render(text.subject ?? '', values),
-        body: render(text.body, values),
-      });
+      if (claimed.channel === 'EMAIL') {
+        const mail = await this.composer.build({
+          brandId: claimed.brandId,
+          language,
+          text: { subject: text.subject ?? '', body: text.body },
+          values,
+        });
+        reference = await adapter.send({
+          event: claimed.event,
+          recipient: claimed.recipient,
+          subject: mail.subject,
+          body: mail.text,
+          html: mail.html,
+          brandId: claimed.brandId,
+        });
+      } else {
+        reference = await adapter.send({
+          event: claimed.event,
+          recipient: claimed.recipient,
+          subject: render(text.subject ?? '', values),
+          body: render(text.body, values),
+        });
+      }
     } catch (e) {
       error = (e instanceof Error ? e.message : 'Delivery failed').slice(0, 300);
     }
@@ -309,7 +370,7 @@ export class NotificationsService {
       });
       return {
         items: rows.map((j) => {
-          const text = j.template ?? DEFAULT_TEMPLATES[this.eventOf(j.event)];
+          const text = j.template ?? defaultText(this.eventOf(j.event), j.language ?? 'en');
           const values = this.valuesOf(j.variables);
           return {
             id: j.id,
@@ -427,6 +488,7 @@ export class NotificationsService {
       return {
         items: rows.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })),
         defaults: DEFAULT_TEMPLATES,
+        defaultsAr: DEFAULT_TEMPLATES_AR,
       };
     });
   }

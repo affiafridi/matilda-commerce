@@ -27,6 +27,8 @@ const itemSchema = z.object({
   /** Product add-ons point at a simple product, or one variation of a variable product. */
   productId: z.string().uuid().optional(),
   variationId: z.string().uuid().optional(),
+  /** A picture for an inline add-on; product add-ons show their product's photo instead. */
+  mediaAssetId: z.string().uuid().nullable().default(null),
   maxQuantity: z.number().int().min(1).max(100).default(1),
   sortOrder: z.number().int().min(0).max(100_000).default(0),
   translations: z.array(label).max(20).default([]),
@@ -44,7 +46,7 @@ const groupSchema = z.object({
 });
 
 export const putAddonsBody = z.object({ groups: z.array(groupSchema).max(20) });
-type PutBody = z.infer<typeof putAddonsBody>;
+export type PutBody = z.infer<typeof putAddonsBody>;
 type ItemBody = z.infer<typeof itemSchema>;
 
 const invalid = (code: string, message: string) => new ApiException(422, code, message);
@@ -183,7 +185,7 @@ export class AddonsService {
     }
   }
 
-  private async assertReferences(tx: Tx, brandId: string, productId: string, body: PutBody) {
+  async assertReferences(tx: Tx, brandId: string, productId: string | null, body: PutBody) {
     const items = body.groups.flatMap((g) => g.items);
     for (const item of items) {
       if (item.kind !== 'PRODUCT' || !item.productId) continue;
@@ -239,81 +241,13 @@ export class AddonsService {
       where: { productId, key: { notIn: body.groups.map((g) => g.key) } },
     });
     for (const g of body.groups) {
-      const data = {
-        required: g.required,
-        minSelect: g.minSelect,
-        maxSelect: g.maxSelect,
-        sortOrder: g.sortOrder,
-      };
-      const found = existing.find((e) => e.key === g.key);
-      const groupId = found
-        ? (await tx.addonGroup.update({ where: { id: found.id }, data, select: { id: true } })).id
-        : (
-            await tx.addonGroup.create({
-              data: { ...data, brandId, productId, key: g.key },
-              select: { id: true },
-            })
-          ).id;
-      await tx.addonGroupTranslation.deleteMany({ where: { addonGroupId: groupId } });
-      await tx.addonGroupTranslation.createMany({
-        data: g.translations.map((t) => ({ ...t, brandId, addonGroupId: groupId })),
-      });
-
-      const wanted = new Set(g.items.map(identity));
-      const rowIdentity = (r: {
-        kind: string;
-        key: string | null;
-        addonProductId: string | null;
-        addonVariationId: string | null;
-      }) =>
-        r.kind === 'INLINE' ? `i:${r.key}` : `p:${r.addonProductId}:${r.addonVariationId ?? ''}`;
-      const stale = (found?.items ?? [])
-        .filter((r) => !wanted.has(rowIdentity(r)))
-        .map((r) => r.id);
-      if (stale.length > 0) await tx.addonItem.deleteMany({ where: { id: { in: stale } } });
-      for (const item of g.items) {
-        const row = {
-          maxQuantity: item.maxQuantity,
-          sortOrder: item.sortOrder,
-        };
-        const current = found?.items.find((r) => rowIdentity(r) === identity(item));
-        const itemId = current
-          ? (
-              await tx.addonItem.update({
-                where: { id: current.id },
-                data: row,
-                select: { id: true },
-              })
-            ).id
-          : (
-              await tx.addonItem.create({
-                data: {
-                  ...row,
-                  brandId,
-                  addonGroupId: groupId,
-                  kind: item.kind,
-                  key: item.kind === 'INLINE' ? (item.key ?? null) : null,
-                  addonProductId: item.kind === 'PRODUCT' ? (item.productId ?? null) : null,
-                  addonVariationId: item.kind === 'PRODUCT' ? (item.variationId ?? null) : null,
-                },
-                select: { id: true },
-              })
-            ).id;
-        await tx.addonItemTranslation.deleteMany({ where: { addonItemId: itemId } });
-        await tx.addonItemTranslation.createMany({
-          data: item.translations.map((t) => ({ ...t, brandId, addonItemId: itemId })),
-        });
-        await tx.addonItemPrice.deleteMany({ where: { addonItemId: itemId } });
-        await tx.addonItemPrice.createMany({
-          data: item.prices.map((p) => ({
-            brandId,
-            addonItemId: itemId,
-            marketId: p.marketId,
-            currencyCode: p.currency,
-            deltaMinor: p.delta,
-          })),
-        });
-      }
+      await writeAddonGroup(
+        tx,
+        brandId,
+        productId,
+        g,
+        existing.find((e) => e.key === g.key),
+      );
     }
   }
 
@@ -353,6 +287,7 @@ export class AddonsService {
           variationId: i.addonVariationId,
           maxQuantity: i.maxQuantity,
           sortOrder: i.sortOrder,
+          mediaAssetId: i.mediaAssetId,
           translations: i.translations,
           prices: i.prices.map((p) => ({
             marketId: p.marketId,
@@ -363,4 +298,109 @@ export class AddonsService {
       })),
     };
   }
+}
+
+/** What only a shared group of the extras library has. */
+export interface SharedGroupFlags {
+  active: boolean;
+  browsable: boolean;
+}
+
+/**
+ * Writes one group and its items (labels, prices, picture). `found` is the stored group of the same
+ * key, when there is one: its item rows are kept by identity so ids stay stable.
+ */
+export async function writeAddonGroup(
+  tx: Tx,
+  brandId: string,
+  productId: string | null,
+  g: PutBody['groups'][number],
+  found:
+    | {
+        id: string;
+        items: Array<{
+          id: string;
+          kind: string;
+          key: string | null;
+          addonProductId: string | null;
+          addonVariationId: string | null;
+        }>;
+      }
+    | undefined,
+  extras?: SharedGroupFlags,
+): Promise<string> {
+  const data = {
+    required: g.required,
+    minSelect: g.minSelect,
+    maxSelect: g.maxSelect,
+    sortOrder: g.sortOrder,
+    ...(extras ? { active: extras.active, browsable: extras.browsable } : {}),
+  };
+  const groupId = found
+    ? (await tx.addonGroup.update({ where: { id: found.id }, data, select: { id: true } })).id
+    : (
+        await tx.addonGroup.create({
+          data: { ...data, brandId, productId, key: g.key },
+          select: { id: true },
+        })
+      ).id;
+  await tx.addonGroupTranslation.deleteMany({ where: { addonGroupId: groupId } });
+  await tx.addonGroupTranslation.createMany({
+    data: g.translations.map((t) => ({ ...t, brandId, addonGroupId: groupId })),
+  });
+
+  const wanted = new Set(g.items.map(identity));
+  const rowIdentity = (r: {
+    kind: string;
+    key: string | null;
+    addonProductId: string | null;
+    addonVariationId: string | null;
+  }) => (r.kind === 'INLINE' ? `i:${r.key}` : `p:${r.addonProductId}:${r.addonVariationId ?? ''}`);
+  const stale = (found?.items ?? []).filter((r) => !wanted.has(rowIdentity(r))).map((r) => r.id);
+  if (stale.length > 0) await tx.addonItem.deleteMany({ where: { id: { in: stale } } });
+  for (const item of g.items) {
+    const row = {
+      maxQuantity: item.maxQuantity,
+      sortOrder: item.sortOrder,
+      mediaAssetId: item.kind === 'INLINE' ? item.mediaAssetId : null,
+    };
+    const current = found?.items.find((r) => rowIdentity(r) === identity(item));
+    const itemId = current
+      ? (
+          await tx.addonItem.update({
+            where: { id: current.id },
+            data: row,
+            select: { id: true },
+          })
+        ).id
+      : (
+          await tx.addonItem.create({
+            data: {
+              ...row,
+              brandId,
+              addonGroupId: groupId,
+              kind: item.kind,
+              key: item.kind === 'INLINE' ? (item.key ?? null) : null,
+              addonProductId: item.kind === 'PRODUCT' ? (item.productId ?? null) : null,
+              addonVariationId: item.kind === 'PRODUCT' ? (item.variationId ?? null) : null,
+            },
+            select: { id: true },
+          })
+        ).id;
+    await tx.addonItemTranslation.deleteMany({ where: { addonItemId: itemId } });
+    await tx.addonItemTranslation.createMany({
+      data: item.translations.map((t) => ({ ...t, brandId, addonItemId: itemId })),
+    });
+    await tx.addonItemPrice.deleteMany({ where: { addonItemId: itemId } });
+    await tx.addonItemPrice.createMany({
+      data: item.prices.map((p) => ({
+        brandId,
+        addonItemId: itemId,
+        marketId: p.marketId,
+        currencyCode: p.currency,
+        deltaMinor: p.delta,
+      })),
+    });
+  }
+  return groupId;
 }

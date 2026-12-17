@@ -26,6 +26,7 @@ export const createMarketBody = z.object({
   timezone: z.string().min(3).max(64),
   taxRateBps: z.number().int().min(0).max(10000).default(0),
   taxInclusive: z.boolean().default(true),
+  orderTrackingEnabled: z.boolean().default(true),
   status: z.enum(['DRAFT', 'ACTIVE', 'SUSPENDED']).default('DRAFT'),
   currencies,
   languages,
@@ -35,6 +36,7 @@ export const updateMarketBody = z
     timezone: z.string().min(3).max(64),
     taxRateBps: z.number().int().min(0).max(10000),
     taxInclusive: z.boolean(),
+    orderTrackingEnabled: z.boolean(),
     status: z.enum(['DRAFT', 'ACTIVE', 'SUSPENDED']),
     currencies,
     languages,
@@ -102,6 +104,7 @@ export class MarketsService {
               timezone: input.timezone,
               taxRateBps: input.taxRateBps,
               taxInclusive: input.taxInclusive,
+              orderTrackingEnabled: input.orderTrackingEnabled,
               status: input.status,
               currencies: {
                 create: input.currencies.map((c) => ({
@@ -174,6 +177,7 @@ export class MarketsService {
               status: patch.status,
               taxRateBps: patch.taxRateBps,
               taxInclusive: patch.taxInclusive,
+              orderTrackingEnabled: patch.orderTrackingEnabled,
             },
             include: INCLUDE,
           });
@@ -189,6 +193,7 @@ export class MarketsService {
               status: current.status,
               taxRateBps: current.taxRateBps,
               taxInclusive: current.taxInclusive,
+              orderTrackingEnabled: current.orderTrackingEnabled,
               currencies: current.currencies,
               languages: current.languages,
             },

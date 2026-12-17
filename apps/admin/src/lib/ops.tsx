@@ -25,7 +25,10 @@ export function useBrandApi(
     | 'redirects'
     | 'feeds'
     | 'tracking'
-    | 'campaigns',
+    | 'campaigns'
+    | 'email'
+    | 'reviews'
+    | 'features',
 ) {
   const { scope, ready } = useScope();
   const brandId = scope.brandId;

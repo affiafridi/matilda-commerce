@@ -8,6 +8,7 @@ import type { Campaign } from '../../generated/prisma/client';
 import type { Tx } from '../admin/brand-access';
 import { brandPlaces } from '../seo/seo-places';
 import { emailHash, recipients } from './marketing-common';
+import { EmailComposer } from '../notifications/email-composer.service';
 import { UnsubscribeService } from './unsubscribe.service';
 
 /** Messages sent in one run, so a large campaign never holds the others up. */
@@ -36,6 +37,7 @@ export class CampaignDispatchService {
     private readonly prisma: PrismaService,
     private readonly mail: MailPort,
     private readonly unsubscribe: UnsubscribeService,
+    private readonly composer: EmailComposer,
   ) {}
 
   async run(now = new Date()): Promise<{ sent: number; skipped: number; failed: number }> {
@@ -233,10 +235,21 @@ export class CampaignDispatchService {
     if (!origin) return skip('The brand has no web address for the unsubscribe link');
     const token = this.unsubscribe.token(send.brandId, customer.id, campaign.id);
     try {
+      const arabic = customer.preferredLanguage === 'ar';
+      const mail = await this.composer.build({
+        brandId: send.brandId,
+        language: arabic ? 'ar' : 'en',
+        text: { subject: campaign.subject, body: campaign.body },
+        values: {},
+        unsubscribeUrl: `${origin}/unsubscribe?token=${encodeURIComponent(token)}`,
+        unsubscribeLabel: arabic ? 'إلغاء الاشتراك' : 'Unsubscribe',
+      });
       await this.mail.send({
         to: customer.email,
-        subject: campaign.subject,
-        text: `${campaign.body}\n\nUnsubscribe: ${origin}/unsubscribe?token=${encodeURIComponent(token)}`,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        brandId: send.brandId,
         template: 'marketing.campaign',
       });
     } catch (err) {

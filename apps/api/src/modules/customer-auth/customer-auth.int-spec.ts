@@ -252,7 +252,7 @@ describe('customer authentication (HTTP + database)', () => {
     await call('a', 'post', '/auth/verify-email', { token }).expect(400);
     // another brand's host cannot redeem it
     await register('b', { email });
-    await call('b', 'post', '/auth/verify-email', { token: tokenFromMail(1) }).expect(204);
+    await call('b', 'post', '/auth/verify-email', { token: tokenFromMail() }).expect(204);
 
     await q(`UPDATE customer SET email_verified_at = NULL`);
     await register('a', { email: 'late@example.test' });

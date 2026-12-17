@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Matilda Flower — account pages</title>
+<link rel="stylesheet" href="v2/shell.css">
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap">
 <style>
 /* Same tokens and type as refined.html: one typeface, light headings, green actions, square edges. */
@@ -19,12 +22,13 @@ button,input{font:inherit;color:inherit}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 h1{font-weight:300;font-size:clamp(2rem,3.2vw,2.6rem);line-height:1.15;letter-spacing:-.01em}
 .muted{color:var(--muted)}
+h1[tabindex="-1"]:focus{outline:none}
 .u{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .u:hover{color:var(--green)}
-.btn{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:54px;background:var(--green);color:#fff;border:0;padding:0 28px;font-weight:500;cursor:pointer}
-.btn:hover{background:#0f3b2f}
-.btn.line{background:none;color:var(--ink);border:1px solid var(--ink)}
-.btn.line:hover{border-color:var(--green);color:var(--green)}
+main .btn{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:54px;background:var(--green);color:#fff;border:0;padding:0 28px;font-weight:500;cursor:pointer}
+main .btn:hover{background:#0f3b2f}
+main .btn.line{background:none;color:var(--ink);border:1px solid var(--ink)}
+main .btn.line:hover{border-color:var(--green);color:var(--green)}
 .btn[aria-busy=true]{opacity:.7;cursor:progress}
 
 /* mockup page switcher (not part of the design) */
@@ -32,22 +36,9 @@ h1{font-weight:300;font-size:clamp(2rem,3.2vw,2.6rem);line-height:1.15;letter-sp
 .mock a[aria-current]{color:#fff;text-decoration:underline;text-underline-offset:4px}
 .mock label{margin-inline-start:auto;display:flex;gap:6px;align-items:center;cursor:pointer}
 
-/* utility bar and header, as on refined.html */
-.util{display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--green);color:#EDE9E2;font-size:13px;padding:5px var(--pad)}
-.util button{background:none;border:0;color:inherit;cursor:pointer;padding:4px 0}
-.lang{display:flex;gap:16px}.lang [aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px var(--pad);border-bottom:1px solid var(--line)}
-header nav{display:flex;gap:28px}
-header nav a:hover{color:var(--green)}
-.logo{width:58px;height:63px;object-fit:contain}
-.tools{justify-self:end;display:flex;gap:6px}
-.ico{display:grid;place-items:center;width:42px;height:42px;color:var(--ink)}
-.ico:hover{color:var(--green)}
-.ico[aria-current]{color:var(--green)}
-
 /* account layout: form column beside one studio photograph */
-.acct{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 128px)}
-.pane{display:flex;justify-content:center;padding:clamp(40px,7vw,96px) var(--pad)}
+.acct{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 187px)}
+.pane{display:flex;justify-content:center;padding:clamp(28px,4vw,52px) var(--pad)}
 .inner{width:100%;max-width:420px}
 .photo{position:relative;background:#77747a}
 .photo img{position:sticky;top:0;height:min(100vh,100%);min-height:100%}
@@ -58,7 +49,7 @@ header nav a:hover{color:var(--green)}
 [dir=rtl] .flip{transform:scaleX(-1)}
 
 /* fields */
-form{display:grid;gap:20px}
+main form{display:grid;gap:20px}
 .field label,.field .lbl{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin-bottom:6px}
 .field input{width:100%;height:52px;border:1px solid var(--field);background:#fff;padding:0 14px;font-size:16px;border-radius:0}
 .field input:hover{border-color:var(--ink)}
@@ -100,13 +91,7 @@ form{display:grid;gap:20px}
 .benefits li{display:flex;gap:12px;align-items:center}
 .benefits svg{flex:none;color:var(--green)}
 
-.foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px 28px;padding:18px var(--pad);background:var(--green);color:#AEBDB4;font-size:13px}
-.foot nav{display:flex;gap:20px;flex-wrap:wrap}
-.foot a:hover{color:#fff}
-
 @media (max-width:900px){
-  header{grid-template-columns:auto 1fr auto}header nav{display:none}
-  .logo{grid-column:2;justify-self:center}
   .acct{grid-template-columns:1fr}
   .photo{order:-1;height:150px}
   .photo img{position:static;height:150px;min-height:0;object-position:50% 40%}
@@ -114,6 +99,24 @@ form{display:grid;gap:20px}
   .pane{padding-top:32px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* tighter spacing */
+.pane{padding-block:20px 24px}
+h1{font-size:clamp(1.7rem,2.4vw,2.1rem)}
+.lead{margin:4px 0 14px}
+.back{margin-bottom:12px}
+main form{gap:11px}
+.field label,.field .lbl{margin-bottom:3px}
+.field input{height:44px}
+main .btn{min-height:46px}
+.or{margin:16px 0 10px}
+.small{line-height:1.45}
+.rules{margin-top:6px;gap:1px}
+.hint{margin-top:3px}
+.field .opt{box-shadow:none;padding:0;background:none}
+.benefits{gap:3px;margin-bottom:14px}
+.done{gap:12px}
+.mark{width:46px;height:46px}
+.mail{padding:10px 14px}
 </style>
 </head>
 <body>
@@ -121,20 +124,6 @@ form{display:grid;gap:20px}
   <a href="#login">Sign in</a><a href="#register">Create account</a><a href="#registered">Account created</a><a href="#forgot">Forgot password</a><a href="#sent">Link sent</a><a href="#reset">New password</a><a href="#changed">Password changed</a><a href="#expired">Link expired</a>
   <label><input type="checkbox" id="showerr"> Show error states</label>
 </div>
-<div class="util">
-  <span data-t="from">Delivering from Al Quoz, Dubai</span>
-  <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">English</button><button type="button" data-lang="ar" lang="ar" aria-pressed="false">العربية</button></div>
-</div>
-<header>
-  <nav aria-label="Shop"><a href="refined.html#list" data-t="occasions">Occasions</a><a href="refined.html#list" data-t="flowers">Flowers</a><a href="refined.html#list" data-t="collections">Collections</a></nav>
-  <a href="refined.html#home"><img class="logo" alt="Matilda Flower" src="https://matildaflower.com/wp-content/uploads/2025/09/matilda-flowers-logo-01-e1757671571849.png"></a>
-  <div class="tools">
-    <a class="ico" href="refined.html#home" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
-    <a class="ico" href="#login" aria-label="Account" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 20.5c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
-    <a class="ico" href="refined.html#home" aria-label="Bag"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12.5H6L5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a>
-  </div>
-</header>
-
 <main class="acct">
   <div class="pane"><div class="inner">
 
@@ -194,7 +183,7 @@ form{display:grid;gap:20px}
     <h1 data-t="regd.h">Confirm your email</h1>
     <p class="mail"><span data-t="regd.p">We've sent a confirmation link to</span><br><b>name@example.com</b></p>
     <p class="muted" data-t="regd.q">The link works for 24 hours. You can keep shopping in the meantime; confirming lets us send your order updates.</p>
-    <a class="btn" href="refined.html#home" data-t="shop">Continue shopping</a>
+    <a class="btn" href="home-v2.html" data-t="shop">Continue shopping</a>
     <p class="small"><span data-t="noemail">Nothing arrived? Check your spam folder or</span> <button type="button" class="u" style="background:none;border:0;cursor:pointer" data-resend data-t="resend">send it again</button>.</p>
   </section>
 
@@ -258,12 +247,10 @@ form{display:grid;gap:20px}
   <figure class="photo"><img id="photo" alt="" src="https://matildaflower.com/wp-content/uploads/2025/10/DSC_1409_DONE-scaled.jpg"></figure>
 </main>
 
-<footer class="foot">
-  <span>© 2026 Matilda Flower</span>
-  <nav aria-label="Legal"><a href="#">Privacy policy</a><a href="#">Terms of sale</a><a href="#">Contact us</a></nav>
-</footer>
-
+<script src="v2/shell.js"></script>
 <script>
+document.querySelector('.mocknote').after(document.getElementById('mock'));
+document.querySelector('a.ico[href^="account"]').setAttribute('aria-current','page');
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const PHOTOS={login:['1409','Rosé Reverie'],register:['0996','White roses'],registered:['0996','White roses'],forgot:['1114','Love & Romance'],sent:['1114','Love & Romance'],reset:['0876','The Signature edit'],changed:['0876','The Signature edit'],expired:['1344','New arrivals']};
 const src=id=>'https://matildaflower.com/wp-content/uploads/2025/10/DSC_'+id+(id==='0996'||id==='0876'?'_MADE':'_DONE')+'-scaled.jpg';
@@ -271,11 +258,11 @@ const TITLES={login:'Sign in',register:'Create an account',registered:'Confirm y
 
 function show(){
   const id=(location.hash.slice(1)||'login');const page=PHOTOS[id]?id:'login';
-  $$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==page);
+  $$('section[data-page]').forEach(s=>s.hidden=s.dataset.page!==page);
   $$('.mock a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+page));
   $('#photo').src=src(PHOTOS[page][0]);
   document.title=(TITLES[page]||'')+' — Matilda Flower';
-  const h=$('[data-page="'+page+'"] h1');h.tabIndex=-1;h.focus({preventScroll:true});window.scrollTo(0,0);
+  const h=$('section[data-page="'+page+'"] h1');h.tabIndex=-1;h.focus({preventScroll:true});window.scrollTo(0,0);
 }
 addEventListener('hashchange',show);show();
 
@@ -295,7 +282,7 @@ $$('[data-rules]').forEach(i=>i.addEventListener('input',()=>{
 $('#showerr').onchange=e=>{const on=e.target.checked;$$('[data-err]').forEach(x=>x.hidden=!on);$$('[data-errfield]').forEach(f=>f.classList.toggle('invalid',on))};
 
 // forms move to the next state in this mockup
-const NEXT={login:'refined.html#home',register:'#registered',forgot:'#sent',reset:'#changed'};
+const NEXT={login:'home-v2.html',register:'#registered',forgot:'#sent',reset:'#changed'};
 $$('form').forEach(f=>f.onsubmit=e=>{e.preventDefault();const b=f.querySelector('.btn');b.setAttribute('aria-busy','true');setTimeout(()=>{b.removeAttribute('aria-busy');location.href=NEXT[f.closest('[data-page]').dataset.page]},500)});
 $$('[data-resend]').forEach(b=>b.onclick=()=>{let n=60;b.disabled=true;const t=b.textContent;const tick=()=>{b.textContent=T('wait').replace('{n}',n);if(n--<=0){clearInterval(iv);b.disabled=false;b.textContent=t}};tick();const iv=setInterval(tick,1000)});
 
@@ -314,10 +301,10 @@ backlogin:'العودة لتسجيل الدخول','fg.h':'نسيت كلمة ا�
 'ch.h':'تم تغيير كلمة المرور','ch.p':'سجّلنا خروجك من كل الأجهزة الأخرى. سجّل الدخول بكلمة المرور الجديدة للمتابعة.','ex.h':'انتهت صلاحية هذا الرابط','ex.p':'روابط إعادة التعيين تعمل لمدة ساعة ولمرة واحدة. اطلب رابطاً جديداً واستخدم أحدث رسالة.','ex.btn':'إرسال رابط جديد',wait:'أعد الإرسال بعد {n} ث'};
 const EN={hide:'Hide',show:'Show',wait:'Send again in {n}s'};
 let lang='en';const T=k=>lang==='ar'?AR[k]:(EN[k]||k);
-$$('[data-t]').forEach(el=>el.dataset.en=el.innerHTML);
-$$('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  $$('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  $$('[data-t]').forEach(el=>{const v=AR[el.dataset.t];el.innerHTML=lang==='ar'&&v?v:el.dataset.en});});
+$$('main [data-t]').forEach(el=>el.dataset.en=el.innerHTML);
+function translate(){lang=MF.AR?'ar':'en';
+  $$('main [data-t]').forEach(el=>{const v=AR[el.dataset.t];el.innerHTML=lang==='ar'&&v?v:el.dataset.en});}
+MF.on(w=>w==='lang'&&translate());translate();
 </script>
 </body>
 </html>

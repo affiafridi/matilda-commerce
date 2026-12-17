@@ -76,7 +76,7 @@ export class AccessService {
     name: string;
     description: string | null;
     kind: string;
-    systemKey: string | null;
+    isLocked: boolean;
     permissions: { permissionKey: string }[];
   }) {
     return {
@@ -84,7 +84,8 @@ export class AccessService {
       name: r.name,
       description: r.description,
       kind: r.kind,
-      editable: r.kind === 'CUSTOM',
+      editable: !r.isLocked,
+      deletable: r.kind === 'CUSTOM',
       permissions: r.permissions.map((p) => p.permissionKey).sort(),
     };
   }

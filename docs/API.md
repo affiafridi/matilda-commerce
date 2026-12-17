@@ -39,6 +39,7 @@ NestJS REST API, versioned, documented with Swagger/OpenAPI. Only the API access
 /api/v1/admin/brands/:brandId/customers                      GET customers with order counts, filters q, status, page, limit (customers.view, whole brand) (6.11)
 /api/v1/admin/brands/:brandId/customers/:customerId          GET profile with preferences, notes and the orders the actor may see; PATCH name, phone, language (customers.edit) (6.11)
 /api/v1/admin/brands/:brandId/customers/:customerId/notes    POST an internal note (customers.notes) (6.11)
+/api/v1/customer/addresses                                   GET, POST; PATCH, DELETE /:id: saved delivery addresses of the signed-in customer (max 10, one default, CSRF on writes)
 /api/v1/customer/orders                                      GET the signed-in customer's own orders (6.11)
 /api/v1/customer/orders/:orderId                             GET one of their own orders, customer-safe view (6.11)
 /api/v1/orders/lookup                                        POST guest lookup by order number and email; 5 per minute; one 404 for every miss (6.11)
@@ -101,7 +102,7 @@ All under `/api/v1/admin`, cookie-authenticated, tagged `admin-*` in Swagger. Re
 |---|---|
 | Context | `GET /me`, `GET /me/context` (optional `X-Admin-Brand`) |
 | Brands | `GET/POST /brands`, `GET/PATCH /brands/:id`, `GET/POST /brands/:id/domains`, `PATCH/DELETE /brands/:id/domains/:domainId` |
-| Markets | `GET/POST /markets`, `GET/PATCH /markets/:id` |
+| Markets | `GET/POST /markets`, `GET/PATCH /markets/:id` (`orderTrackingEnabled`, default true, needs `markets.manage`; when false the guest order lookup answers 404 and the storefront context reports it) |
 | Branches | `GET/POST /branches`, `GET/PATCH /branches/:id`, `PUT/DELETE /branches/:id/markets/:marketId` |
 | Staff | `GET/POST /staff`, `GET/PATCH /staff/:id`, `POST /staff/:id/invite`, `PATCH /staff/:id/status`, `POST /staff/:id/assignments`, `DELETE /assignments/:id` |
 | Access | `GET /permissions`, `GET/POST /roles`, `GET/PATCH/DELETE /roles/:id`, `POST /roles/:id/clone` |

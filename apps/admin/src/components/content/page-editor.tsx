@@ -496,6 +496,7 @@ interface PreviewData {
     | { type: 'PRODUCT_RAIL'; heading: { en: string; ar?: string } }
     | { type: 'BANNER_ROW'; bannerIds: string[] }
     | { type: 'CATEGORY_TILES'; categoryIds: string[] }
+    | { type: 'DELIVERY_AREAS'; heading: string | null }
   >;
 }
 
@@ -548,6 +549,10 @@ function Preview({ page, onClose }: { page: PageDetail; onClose: () => void }) {
               {s.type === 'HERO' && placeholder(`Main picture: ${pick(s.heading)}`)}
               {s.type === 'PRODUCT_RAIL' && placeholder(`Row of products: ${pick(s.heading)}`)}
               {s.type === 'BANNER_ROW' && placeholder(`Row of ${s.bannerIds.length} banner(s)`)}
+              {s.type === 'DELIVERY_AREAS' &&
+                placeholder(
+                  `Delivery areas${s.heading ? `: ${s.heading}` : ''} (from Delivery settings)`,
+                )}
               {s.type === 'CATEGORY_TILES' &&
                 placeholder(`${s.categoryIds.length} category tile(s)`)}
             </div>

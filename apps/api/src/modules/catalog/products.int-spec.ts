@@ -483,6 +483,11 @@ describe('catalog products (permission, scope, rules, audit)', () => {
       expect((await publisher.call('post', P(`/${p.id}/archive`))).body.visibility).toBe(
         'archived',
       );
+      // Put away: off the everyday list and its counts, still there when asked for.
+      const everyday = (await viewer.call('get', P())).body;
+      expect(everyday.items.map((i: { id: string }) => i.id)).toEqual([bare.id]);
+      expect(everyday.counts.all).toBe(1);
+      expect((await viewer.call('get', P('?status=ARCHIVED'))).body.total).toBe(1);
       expect(await auditCount('product.publish')).toBe(1);
     });
 

@@ -24,6 +24,7 @@ import { SitemapService } from './sitemaps/sitemap.service';
  * overrides, the content checks and the public metadata route. Step 7.7: redirects and the log of
  * missing addresses. Step 7.8: sitemaps, robots rules and the product feed.
  */
+/** Metadata, sitemaps, robots, feeds and redirects (Phase 7). Product addresses are /product/<name>. */
 @Module({
   imports: [CatalogModule, ContentModule],
   controllers: [

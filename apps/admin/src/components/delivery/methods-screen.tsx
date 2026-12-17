@@ -29,6 +29,7 @@ import {
 
 interface Charge {
   id: string;
+  marketId: string;
   zoneId: string;
   methodId: string;
   currencyCode: string;
@@ -47,9 +48,10 @@ export function MethodsScreen() {
     queryKey: ['delivery', brandId, 'charges', marketId],
     enabled: !!brandId && !!marketId,
     queryFn: async () => {
+      // Filtered by the fee's own market: filtering by the loaded zones dropped every fee
+      // whenever the fees arrived before the zones, and the empty list stayed cached.
       const all = itemsOrArray(await api.get<Charge[] | { items: Charge[] }>('charges'));
-      const zoneIds = new Set((zones.data ?? []).map((z) => z.id));
-      return all.filter((c) => zoneIds.has(c.zoneId));
+      return all.filter((c) => c.marketId === marketId);
     },
   });
   const [editing, setEditing] = useState<Method | 'new' | null>(null);
@@ -145,7 +147,7 @@ export function MethodsScreen() {
                 header: 'Method',
                 cell: (c) => {
                   const m = methods.data?.find((x) => x.id === c.methodId);
-                  return m ? methodName(m) : 'Unknown method';
+                  return m ? `${methodName(m)} · ${methodKindLabel(m.kind)}` : 'Unknown method';
                 },
               },
               {
@@ -445,7 +447,7 @@ function ChargeDrawer({
         <option value="">Choose a method</option>
         {methods.map((m) => (
           <option key={m.id} value={m.id}>
-            {methodName(m)}
+            {methodName(m)} · {methodKindLabel(m.kind)}
           </option>
         ))}
       </SelectField>

@@ -27,6 +27,7 @@ import { APP_ENV, type Env } from '../../config/env';
             paths: [
               'req.headers.authorization',
               'req.headers.cookie',
+              'req.headers["x-matilda-proxy-secret"]',
               'res.headers["set-cookie"]',
               'req.body.password',
               'req.body.token',

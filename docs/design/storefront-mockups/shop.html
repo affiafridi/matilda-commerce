@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Birthday flowers · Matilda Flower (design mockup v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="v2/shell.css">
+<link rel="stylesheet" href="v2/quick.css">
+<style>
+.shop{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start}
+.crumb{display:flex;gap:8px;font-size:13px;color:var(--muted);margin-bottom:2px}
+.crumb a:hover{color:var(--ink)}
+.title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.title h1{font-size:clamp(1.7rem,2.4vw,2.2rem)}
+.title span{color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips:empty{display:none}
+.chip{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;background:var(--cream);font-size:14px;animation:drop .25s var(--ease)}
+.chip svg{width:14px;height:14px}
+.chip:hover{background:var(--sand)}
+.clear{font-size:14px;padding:0 6px}
+.phbar{display:none}
+
+/* the sidebar starts under the header and runs the height of the screen */
+.filters{position:sticky;top:var(--hh,120px);height:calc(100vh - var(--hh,120px));overflow:auto;scrollbar-width:thin;border-inline-end:1px solid var(--line);padding:8px 24px 32px var(--pad)}
+[dir=rtl] .filters{padding:8px var(--pad) 32px 24px}
+.fg{border-bottom:1px solid var(--line)}
+.fg>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0;cursor:pointer;list-style:none;font-weight:500;font-size:15px}
+.fg>summary::-webkit-details-marker{display:none}
+.fg>summary small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.fg>summary svg{flex:none;transition:transform .25s var(--ease)}
+.fg[open]>summary svg{transform:rotate(180deg)}
+.fg>div{padding:0 0 18px}
+.fg.plain{padding:16px 0}
+.ftitle{font-size:15px;font-weight:500;padding:18px 0 2px}
+.radios{display:grid;gap:10px}
+.radios label{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14px}
+.radios input{width:16px;height:16px;accent-color:var(--green)}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.swatches button{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);position:relative;transition:transform .2s}
+.swatches button:hover{transform:scale(1.1)}
+.swatches button[aria-pressed=true]::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.checks{display:grid;gap:10px}
+.check{font-size:14px}
+.check .n,.cats .n{color:var(--muted);font-size:13px}
+.checks .check .n{margin-inline-start:auto}
+.range{position:relative;height:28px;margin-top:4px}
+.range input{position:absolute;inset:0;width:100%;appearance:none;background:none;pointer-events:none;height:28px}
+.range input::-webkit-slider-thumb{appearance:none;pointer-events:auto;width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid var(--ink);cursor:grab;position:relative;z-index:2}
+.range input::-moz-range-thumb{pointer-events:auto;width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid var(--ink);cursor:grab}
+.range i{position:absolute;top:13px;height:2px;background:var(--line);inset-inline:0}
+.range i b{position:absolute;inset-block:0;background:var(--ink)}
+.prices{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.cats{display:grid;gap:2px}
+.cats a{display:flex;gap:6px;align-items:baseline;padding:5px 0;font-size:14px;color:var(--ink)}
+.cats a:hover{color:var(--green)}
+.cats a[aria-current]{font-weight:500}
+.cats ul{display:grid;gap:10px;padding:6px 0 8px;padding-inline-start:14px}
+.fhead,.ffoot{display:none}
+
+.results{min-width:0;padding:14px var(--pad) 0 28px}
+[dir=rtl] .results{padding:14px 28px 0 var(--pad)}
+.results .pgrid{margin-top:20px}
+.edit{grid-column:span 2;position:relative;overflow:hidden;background:var(--sand);min-height:100%;color:#fff;display:flex;align-items:end;padding:26px;opacity:0;animation:rise .6s var(--ease) forwards;animation-delay:calc(var(--i,0)*50ms);transform:translateY(18px)}
+.edit img{position:absolute;inset:0;transition:transform 1.2s var(--ease)}
+.edit:hover img{transform:scale(1.04)}
+.edit::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(0,0,0,.45));z-index:1}
+.edit p{position:relative;z-index:2;font-size:clamp(1.3rem,2vw,1.7rem);font-weight:300;line-height:1.2;display:flex;gap:12px;align-items:center}
+.more{display:grid;justify-items:center;gap:14px;margin-top:48px}
+.more p{font-size:14px;color:var(--muted)}
+.meter{width:200px;height:2px;background:var(--line);position:relative}
+.meter b{position:absolute;inset-block:0;inset-inline-start:0;background:var(--ink);transition:width .5s var(--ease)}
+.none{grid-column:1/-1;padding:60px 0;text-align:center;display:grid;gap:16px;justify-items:center}
+
+@media (max-width:1180px){.shop{grid-template-columns:240px minmax(0,1fr)}.filters{padding-inline:20px 18px}}
+@media (max-width:980px){
+  .shop{grid-template-columns:minmax(0,1fr)}
+  .results{padding:12px 16px 0!important}
+  .phbar{display:flex;position:sticky;top:var(--hh,107px);z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:8px 16px}
+  .fbtn{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--ink)}
+  .fbtn b{font-weight:500;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:11px;line-height:18px;text-align:center}
+  .filters{position:fixed;inset:auto 0 0 0;top:auto;height:auto;max-height:86vh;background:#fff;z-index:40;padding:0 20px!important;display:flex;flex-direction:column;border:0;animation:up .35s var(--ease)}
+  .filters:not(.open){display:none}
+  @keyframes up{from{transform:translateY(100%)}}
+  .fhead{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);background:#fff}
+  .fhead h2{font-size:1.2rem;font-weight:400}
+  .fscroll{overflow:auto}
+  .ffoot{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:14px 0 18px;border-top:1px solid var(--line);background:#fff}
+  .edit{grid-column:span 2;min-height:300px}
+}
+</style>
+<script src="v2/products.js"></script>
+<script src="v2/quick.js"></script>
+</head>
+<body data-page="shop">
+<main id="main">
+  <div class="phbar"><button class="fbtn" id="fbtn" aria-controls="filters" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span data-t="filtersort">Filter and sort</span><b id="fcount" hidden>0</b></button></div>
+  <div class="shop">
+    <aside class="filters" id="filters" aria-label="Sort and filter">
+      <div class="fhead"><h2 data-t="filtersort">Filter and sort</h2><button id="fclose" aria-label="Close filters"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>
+      <div class="fscroll">
+        <details class="fg"><summary><span><span data-t="sortby">Sort by</span><small id="sortnow"></small></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div class="radios" id="fsort" role="radiogroup" aria-label="Sort by"></div></details>
+        <p class="ftitle" data-t="filters">Filters</p>
+        <details class="fg" open><summary><span data-t="category"></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div><nav aria-label="Categories"><ul class="cats" id="fcats"></ul></nav></div></details>
+        <div class="fg plain"><label class="switch"><input type="checkbox" id="ftoday"><i></i><span data-t="arrivestoday">Arrives today</span></label></div>
+        <details class="fg" open><summary><span data-t="price"></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div><div class="range"><i><b id="rfill"></b></i><label class="vh" for="pmin">Lowest price</label><input type="range" id="pmin" min="100" max="700" step="10" value="100"><label class="vh" for="pmax">Highest price</label><input type="range" id="pmax" min="100" max="700" step="10" value="700"></div><div class="prices"><span id="plo"></span><span id="phi"></span></div></div></details>
+        <details class="fg" open><summary><span data-t="colour"></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div><div class="swatches" id="fcolour"></div></div></details>
+        <details class="fg" open><summary><span data-t="size"></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div><div class="opts" id="fsize"></div></div></details>
+        <details class="fg" ><summary><span data-t="flower"></span><svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></summary><div><div class="checks" id="fflower"></div></div></details>
+      </div>
+      <div class="ffoot"><button class="btn line" id="fclear" data-t="clear">Clear</button><button class="btn" id="fshow"></button></div>
+    </aside>
+
+    <section class="results" aria-labelledby="h1">
+      <nav class="crumb" aria-label="Breadcrumb"><a href="home-v2.html" data-t="home">Home</a><span aria-hidden="true">/</span><a href="shop.html" data-t="occasions">Occasions</a></nav>
+      <div class="title"><h1 id="h1"></h1><span id="count"></span></div>
+      <div class="chips" id="chips" aria-label="Active filters" role="group"></div>
+      <div class="pgrid" id="grid" aria-live="polite"></div>
+      <div class="more" id="more"><p id="shown"></p><div class="meter" aria-hidden="true"><b id="meter"></b></div><button class="btn line" id="loadmore" data-t="loadmore">Load more</button></div>
+    </section>
+  </div>
+</main>
+<script src="v2/shell.js"></script>
+<script>
+(() => {
+  const { $, $$, P, pic, aed, t, card, studio } = MF;
+  MF.words({
+    home: ['Home', 'الرئيسية'], filtersort: ['Filter and sort', 'التصفية والترتيب'], filters: ['Filters', 'التصفية'], category: ['Category', 'الفئة'], forwhom: ['For whom', 'لمن'], congratulations: ['Congratulations', 'تهاني'], 'love-romance': ['Love & Romance', 'حب ورومانسية'], graduation: ['Graduation', 'تخرج'], 'new-born': ['New born', 'مولود جديد'], 'get-well-soon': ['Get well soon', 'تمنيات بالشفاء'], 'sympathy-support': ['Sympathy', 'مواساة'], 'appreciation-thank-you': ['Thank you', 'شكر'], wedding: ['Wedding', 'زفاف'], birthday: ['Birthday', 'عيد ميلاد'], filter: ['Filter', 'تصفية'], sortby: ['Sort by', 'ترتيب حسب'],
+    s1: ['Most loved', 'الأكثر حباً'], s2: ['Newest', 'الأحدث'], s3: ['Price, low to high', 'السعر، من الأقل'], s4: ['Price, high to low', 'السعر، من الأعلى'],
+    price: ['Price', 'السعر'], colour: ['Colour', 'اللون'], size: ['Size', 'الحجم'], flower: ['Flower', 'الزهرة'], clear: ['Clear', 'مسح'],
+    loadmore: ['Load more', 'عرض المزيد'], items: ['items', 'منتج'], showing: ['Showing', 'عرض'], of: ['of', 'من'], show: ['Show', 'عرض'],
+    nomatch: ['Nothing matches these filters.', 'لا توجد نتائج لهذه الخيارات.'], clearall: ['Clear filters', 'مسح الخيارات'],
+    petite: ['Petite', 'صغير'], classic: ['Classic', 'كلاسيكي'], grand: ['Grand', 'كبير'], all: ['All', 'الكل'],
+    handmade: ['Arranged by hand, every morning', 'تُنسّق يدوياً كل صباح'],
+    red: ['Red', 'أحمر'], pink: ['Pink', 'وردي'], white: ['White', 'أبيض'], purple: ['Purple', 'بنفسجي'], peach: ['Peach', 'خوخي'], blue: ['Blue', 'أزرق'],
+    roses: ['Roses', 'ورد'], tulips: ['Tulips', 'توليب'], orchids: ['Orchids', 'أوركيد'], 'mixed-bouquets': ['Mixed bouquets', 'باقات مشكلة'], 'seasonal-flowers': ['Seasonal', 'موسمية'],
+    'for-her': ['For her', 'لها'], 'for-him': ['For him', 'له'], 'for-kids': ['For kids', 'للأطفال'], 'for-family': ['For family', 'للعائلة'], 'for-friends': ['For friends', 'للأصدقاء'],
+  });
+
+  /* this category: Birthday, with its real products */
+  const CATS = ['birthday', 'congratulations', 'love-romance', 'appreciation-thank-you', 'graduation', 'new-born', 'get-well-soon', 'sympathy-support', 'wedding'];
+  const WHO = ['for-her', 'for-him', 'for-family', 'for-friends', 'for-kids'];
+  let cat = 'birthday', base = P.filter((p) => p.cats.includes(cat));
+  const HEX = { red: '#b3202c', pink: '#eab0c0', white: '#ffffff', purple: '#7d5a9e', peach: '#f3c3a4', blue: '#7f9cc9' };
+  const SIZES = [['petite', 0, 15], ['classic', 16, 30], ['grand', 31, 999]];
+  const FLOWERS = ['roses', 'tulips', 'orchids', 'mixed-bouquets', 'seasonal-flowers'];
+  const f = { sub: null, today: false, lo: 100, hi: 700, colour: new Set(), size: new Set(), flower: new Set(), sort: 'pop', who: new Set() };
+  let shown = 12; const cols = 4;
+  const SORTS = [['pop', 's1'], ['new', 's2'], ['lo', 's3'], ['hi', 's4']];
+
+  /* the sticky bar sits under the header, whatever its height */
+  const hh = () => document.documentElement.style.setProperty('--hh', $('#site').offsetHeight + 'px');
+  new ResizeObserver(hh).observe($('#site')); hh();
+
+  function matches(p, skip) {
+    if (skip !== 'who' && f.who.size && !p.cats.some((c) => f.who.has(c))) return false;
+    if (f.today && !p.today) return false;
+    if (p.price < f.lo || p.price > f.hi) return false;
+    if (skip !== 'colour' && f.colour.size && !p.colours.some((c) => f.colour.has(c))) return false;
+    if (skip !== 'size' && f.size.size && !SIZES.some(([k, a, b]) => f.size.has(k) && p.stems.some((s) => s >= a && s <= b))) return false;
+    if (skip !== 'flower' && f.flower.size && !p.cats.some((c) => f.flower.has(c))) return false;
+    return true;
+  }
+  const list = () => {
+    const l = base.filter((p) => matches(p));
+    if (f.sort === 'lo') l.sort((a, b) => a.price - b.price);
+    if (f.sort === 'hi') l.sort((a, b) => b.price - a.price);
+    if (f.sort === 'new') l.reverse();
+    return l;
+  };
+
+  /* each occasion links to its page; the open one lists who it is for */
+  function renderCats() {
+    const n = (fn) => base.filter((p) => matches(p, 'who') && fn(p)).length;
+    $('#h1').textContent = t(cat);
+    $('#fcats').innerHTML = CATS.map((c) => `<li><a href="#" data-cat="${c}" ${c === cat ? 'aria-current="page"' : ''}>${t(c)} <span class="n">(${P.filter((p) => p.cats.includes(c)).length})</span></a>${c === cat ? `<ul>${WHO.map((k) => `<li><label class="check"><input type="checkbox" data-who="${k}" ${f.who.has(k) ? 'checked' : ''}><span>${t(k)} <span class="n">(${n((p) => p.cats.includes(k))})</span></span></label></li>`).join('')}</ul>` : ''}</li>`).join('');
+    $('#fsort').innerHTML = SORTS.map(([v, k]) => `<label><input type="radio" name="sort" value="${v}" ${f.sort === v ? 'checked' : ''}>${t(k)}</label>`).join('');
+    $('#sortnow').textContent = t(SORTS.find((x) => x[0] === f.sort)[1]);
+    $$('[data-t]', $('#filters')).forEach((el) => { const k = el.dataset.t; if (!el.textContent.trim()) el.textContent = t(k); });
+  }
+  function renderFilters() {
+    const n = (fn) => base.filter((p) => matches(p, fn.skip) && fn.test(p)).length;
+    $('#fcolour').innerHTML = Object.keys(HEX).map((c) => `<button aria-pressed="${f.colour.has(c)}" data-colour="${c}" style="background:${HEX[c]}" aria-label="${t(c)}" title="${t(c)}"></button>`).join('');
+    $('#fsize').innerHTML = SIZES.map(([k]) => `<button class="opt" aria-pressed="${f.size.has(k)}" data-size="${k}">${t(k)}</button>`).join('');
+    $('#fflower').innerHTML = FLOWERS.map((k) => `<label class="check"><input type="checkbox" data-flower="${k}" ${f.flower.has(k) ? 'checked' : ''}><span>${t(k)}</span><span class="n">${n({ skip: 'flower', test: (p) => p.cats.includes(k) })}</span></label>`).join('');
+    const a = (f.lo - 100) / 6, b = (f.hi - 100) / 6;
+    $('#rfill').style.insetInlineStart = a + '%'; $('#rfill').style.insetInlineEnd = 100 - b + '%';
+    $('#plo').textContent = aed(f.lo); $('#phi').textContent = aed(f.hi) + (f.hi === 700 ? '+' : '');
+  }
+  function chips() {
+    const c = [];
+    if (f.today) c.push(['today', t('arrivestoday')]);
+    if (f.lo > 100 || f.hi < 700) c.push(['price', aed(f.lo) + ' – ' + aed(f.hi)]);
+    f.colour.forEach((x) => c.push(['colour:' + x, t(x)]));
+    f.size.forEach((x) => c.push(['size:' + x, t(x)]));
+    f.flower.forEach((x) => c.push(['flower:' + x, t(x)]));
+    f.who.forEach((x) => c.push(['who:' + x, t(x)]));
+    $('#chips').innerHTML = c.map(([k, l]) => `<button class="chip" data-chip="${k}" aria-label="${l}, remove">${l}${MF.I.close}</button>`).join('') + (c.length > 1 ? `<button class="clear u" data-chip="all">${t('clearall')}</button>` : '');
+    $('#fcount').textContent = c.length; $('#fcount').hidden = !c.length;
+  }
+  function renderGrid(animateFrom = 0) {
+    const l = list(), view = l.slice(0, shown);
+    $('#count').textContent = l.length + ' ' + t('items');
+    $('#fshow').textContent = t('show') + ' ' + l.length;
+    if (!l.length) { $('#grid').innerHTML = `<div class="none"><p>${t('nomatch')}</p><button class="btn line" data-chip="all">${t('clearall')}</button></div>`; $('#more').hidden = true; return; }
+    const cells = view.map((p, i) => card(p, Math.max(0, i - animateFrom)));
+    if (view.length > 6 && !f.who.size) cells.splice(6, 0, `<a class="edit" href="product.html" style="--i:6"><img alt="" src="${studio('1344_DONE')}"><p>${t('handmade')} ${MF.I.arrow}</p></a>`);
+    $('#grid').innerHTML = cells.join('');
+    if (animateFrom) $$('#grid .card').slice(0, animateFrom).forEach((c) => { c.style.animation = 'none'; c.style.opacity = 1; c.style.transform = 'none'; });
+    $('#more').hidden = false;
+    $('#shown').textContent = `${t('showing')} ${view.length} ${t('of')} ${l.length}`;
+    $('#meter').style.width = (view.length / l.length) * 100 + '%';
+    $('#loadmore').hidden = view.length >= l.length;
+  }
+  /* changes feel like a fetch: a short skeleton, then the cards rise in */
+  let timer;
+  function refresh(keep) {
+    if (!keep) shown = 12;
+    renderFilters(); chips(); renderCats();
+    const g = $('#grid'); g.style.setProperty('--cols', cols);
+    if (MF.reduce) return renderGrid();
+    g.innerHTML = Array.from({ length: Math.min(8, Math.max(4, list().length)) }, () => '<div><div class="skel"></div><i></i><i></i></div>').join('');
+    clearTimeout(timer); timer = setTimeout(() => renderGrid(), 380);
+  }
+
+  $('#fcats').onclick = (e) => { const a = e.target.closest('[data-cat]'); if (!a) return; e.preventDefault(); cat = a.dataset.cat; f.who.clear(); base = P.filter((p) => p.cats.includes(cat)); scrollTo({ top: 0, behavior: MF.reduce ? 'auto' : 'smooth' }); refresh(); };
+  $('#fcats').onchange = (e) => { const v = e.target.dataset.who; if (!v) return; e.target.checked ? f.who.add(v) : f.who.delete(v); refresh(); };
+  $('#fsort').onchange = (e) => { f.sort = e.target.value; refresh(); };
+  $('#ftoday').onchange = (e) => { f.today = e.target.checked; refresh(); };
+  const range = () => { let lo = +$('#pmin').value, hi = +$('#pmax').value; if (lo > hi - 20) { lo = Math.min(lo, hi - 20); $('#pmin').value = lo; } f.lo = lo; f.hi = hi; renderFilters(); };
+  $('#pmin').oninput = $('#pmax').oninput = range;
+  $('#pmin').onchange = $('#pmax').onchange = () => refresh();
+  $('#filters').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-colour]'), s = e.target.closest('[data-size]');
+    const toggle = (set, v) => (set.has(v) ? set.delete(v) : set.add(v));
+    if (c) { toggle(f.colour, c.dataset.colour); refresh(); }
+    if (s) { toggle(f.size, s.dataset.size); refresh(); }
+  });
+  $('#fflower').onchange = (e) => { const v = e.target.dataset.flower; e.target.checked ? f.flower.add(v) : f.flower.delete(v); refresh(); };
+  function reset() { f.today = false; f.lo = 100; f.hi = 700; f.colour.clear(); f.size.clear(); f.flower.clear(); f.who.clear(); $('#ftoday').checked = false; $('#pmin').value = 100; $('#pmax').value = 700; refresh(); }
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-chip]'); if (!c) return;
+    const [k, v] = c.dataset.chip.split(':');
+    if (k === 'all') return reset();
+    if (k === 'today') { f.today = false; $('#ftoday').checked = false; }
+    if (k === 'price') { f.lo = 100; f.hi = 700; $('#pmin').value = 100; $('#pmax').value = 700; }
+    if (v) f[k].delete(v);
+    refresh();
+  });
+  $('#fclear').onclick = reset;
+  $('#loadmore').onclick = () => {
+    const from = $$('#grid .card').length; shown += 12;
+    const b = $('#loadmore'); b.disabled = true; b.textContent = '…';
+    setTimeout(() => { b.disabled = false; b.textContent = t('loadmore'); renderGrid(from); }, MF.reduce ? 0 : 450);
+  };
+
+  /* filter panel: a side column on computers, a sheet from the bottom on phones */
+  const scrim = $('#scrim');
+  function openSheet() { $('#filters').classList.add('open'); scrim.hidden = false; $('#fbtn').setAttribute('aria-expanded', 'true'); $('#fclose').focus(); }
+  function closeSheet() { $('#filters').classList.remove('open'); scrim.hidden = true; $('#fbtn').setAttribute('aria-expanded', 'false'); $('#fbtn').focus(); }
+  $('#fbtn').onclick = () => ($('#filters').classList.contains('open') ? closeSheet() : openSheet());
+  $('#fclose').onclick = $('#fshow').onclick = closeSheet;
+  scrim.addEventListener('click', () => $('#filters').classList.contains('open') && closeSheet());
+  addEventListener('keydown', (e) => e.key === 'Escape' && $('#filters').classList.contains('open') && closeSheet());
+
+  MF.on((what) => what === 'lang' && (renderFilters(), chips(), renderCats(), renderGrid()));
+  refresh();
+})();
+</script>
+</body>
+</html>

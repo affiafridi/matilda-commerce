@@ -60,11 +60,15 @@ export interface StorefrontMarket {
   status: 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
   country: { iso2: string; name: string };
   timezone: string;
+  /** False when customers cannot follow orders here (no /track page, no delivery progress). */
+  orderTrackingEnabled: boolean;
   currencies: StorefrontCurrency[];
   languages: StorefrontLanguage[];
 }
 
 export interface StorefrontContext {
+  /** Which storefront features are on for this brand (a feature missing here is on). */
+  features: Record<string, boolean>;
   brand: { slug: string; name: string; themeKey: string };
   /** The market of the requested domain; null for brand-level domains. */
   market: StorefrontMarket | null;

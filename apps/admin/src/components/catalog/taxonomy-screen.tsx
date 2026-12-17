@@ -19,7 +19,7 @@ import {
   StatusTag,
   ViewTabs,
 } from '@/components/ui/kit';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { Alert, Button, FIELD_CONTROL, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import {
   type CatalogStatus,
@@ -89,6 +89,48 @@ interface Row {
   item: Taxon;
   depth: number;
   children: number;
+  /** One entry per level above: whether a later sibling keeps that level's line going. */
+  rails: boolean[];
+}
+
+/** Lines that join sub-categories to their parent. Each level is 1.75rem wide. */
+function TreeLines({ row, open }: { row: Row; open: boolean }) {
+  const at = (level: number) => `calc(${level * 1.75}rem + 0.75rem)`;
+  const line = 'pointer-events-none absolute border-line-strong';
+  return (
+    <span aria-hidden>
+      {row.rails.map((more, level) => {
+        const own = level === row.depth - 1;
+        if (!own && !more) return null;
+        return (
+          <span
+            key={level}
+            className={cx(
+              line,
+              '-top-px border-s',
+              own && !more ? 'h-[calc(50%+1px)]' : 'bottom-0',
+            )}
+            style={{ insetInlineStart: at(level) }}
+          />
+        );
+      })}
+      {row.depth > 0 && (
+        <span
+          className={cx(line, 'top-1/2 border-t')}
+          style={{
+            insetInlineStart: at(row.depth - 1),
+            width: row.children > 0 ? '0.875rem' : '2.25rem',
+          }}
+        />
+      )}
+      {open && row.children > 0 && (
+        <span
+          className={cx(line, 'bottom-0 top-[calc(50%+0.75rem)] border-s')}
+          style={{ insetInlineStart: at(row.depth) }}
+        />
+      )}
+    </span>
+  );
 }
 
 /** Parents first, each followed by its sub-categories while it is open. */
@@ -101,13 +143,17 @@ function treeRows(items: Taxon[], open: ReadonlySet<string>): Row[] {
     byParent.set(parent, [...(byParent.get(parent) ?? []), i]);
   }
   const out: Row[] = [];
-  const walk = (parent: string | null, depth: number) => {
-    for (const item of byParent.get(parent) ?? []) {
-      out.push({ item, depth, children: byParent.get(item.id)?.length ?? 0 });
-      if (open.has(item.id)) walk(item.id, depth + 1);
-    }
+  const walk = (parent: string | null, above: boolean[]) => {
+    const siblings = byParent.get(parent) ?? [];
+    siblings.forEach((item, i) => {
+      // Top-level categories are not joined to each other.
+      const rails = parent === null ? [] : [...above, i < siblings.length - 1];
+      const children = byParent.get(item.id)?.length ?? 0;
+      out.push({ item, depth: rails.length, children, rails });
+      if (open.has(item.id)) walk(item.id, rails);
+    });
   };
-  walk(null, 0);
+  walk(null, []);
   return out;
 }
 
@@ -154,7 +200,7 @@ export function TaxonomyScreen({ kind }: { kind: Kind }) {
                   (t) => t.name.toLowerCase().includes(needle) || t.slug.includes(needle),
                 )),
           )
-          .map((item) => ({ item, depth: 0, children: childrenOf(item.id) }));
+          .map((item) => ({ item, depth: 0, children: childrenOf(item.id), rails: [] }));
 
   const bulk = useMutation({
     mutationFn: async (status: CatalogStatus) => {
@@ -178,9 +224,10 @@ export function TaxonomyScreen({ kind }: { kind: Kind }) {
       header: copy.column,
       cell: (r) => (
         <span
-          className="flex items-center gap-2"
+          className="relative flex h-12 items-center gap-2"
           style={{ paddingInlineStart: `${r.depth * 1.75}rem` }}
         >
+          {tree && !filtering && <TreeLines row={r} open={open.has(r.item.id)} />}
           {tree &&
             !filtering &&
             (r.children > 0 ? (
@@ -523,7 +570,7 @@ function TaxonDrawer({
             {error}
           </Alert>
         )}
-        <Fields>
+        <Fields columns={kind === 'categories' ? 3 : 2}>
           <SelectField
             label="Status"
             disabled={!canManage}
@@ -550,39 +597,75 @@ function TaxonDrawer({
             </SelectField>
           )}
           <TextField
-            label="Sort order"
+            label="Position"
             inputMode="numeric"
+            help="Lower numbers come first in menus and lists."
             disabled={!canManage}
             value={draft.sortOrder}
             onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })}
           />
         </Fields>
-        <div className="mt-5 grid gap-x-3 gap-y-5 border-t border-line pt-4 sm:grid-cols-2">
-          {LANGUAGES.map((l) => (
-            <div key={l.code}>
-              <TextField
-                label={`Name (${l.name})`}
-                disabled={!canManage}
-                dir={l.code === 'ar' ? 'rtl' : undefined}
-                value={draft.text[l.code]!.name}
-                onChange={(e) => setText(l.code, 'name', e.target.value)}
-              />
-              <TextField
-                label={`Web address (${l.name})`}
-                disabled={!canManage}
-                placeholder="Built from the name"
-                value={draft.text[l.code]!.slug}
-                onChange={(e) => setText(l.code, 'slug', e.target.value)}
-              />
-              <TextField
-                label={`Description (${l.name})`}
-                disabled={!canManage}
-                dir={l.code === 'ar' ? 'rtl' : undefined}
-                value={draft.text[l.code]!.description}
-                onChange={(e) => setText(l.code, 'description', e.target.value)}
-              />
-            </div>
-          ))}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {LANGUAGES.map((l) => {
+            const t = draft.text[l.code]!;
+            const rtl = l.code === 'ar';
+            const missing = !t.name.trim();
+            return (
+              <fieldset
+                key={l.code}
+                className="rounded-lg border border-line p-4 [&>div]:!mt-0 [&>div+div]:!mt-4"
+              >
+                <legend className="flex items-center gap-2 px-1 text-[13px] font-semibold">
+                  {l.name}
+                  {missing && (
+                    <span className="rounded-sm bg-warn-bg px-1.5 py-px text-[11px] font-medium text-warn">
+                      {l.required ? 'Needed' : 'Not translated'}
+                    </span>
+                  )}
+                </legend>
+                <TextField
+                  label="Name"
+                  lang={l.code}
+                  disabled={!canManage}
+                  dir={rtl ? 'rtl' : undefined}
+                  value={t.name}
+                  onChange={(e) => setText(l.code, 'name', e.target.value)}
+                />
+                <TextField
+                  label="Web address"
+                  disabled={!canManage}
+                  placeholder="Made from the name"
+                  help={
+                    t.slug.trim()
+                      ? `Shop address: /${rtl ? 'ar/' : ''}${t.slug.trim()}`
+                      : 'Leave empty to make it from the name.'
+                  }
+                  value={t.slug}
+                  onChange={(e) => setText(l.code, 'slug', e.target.value)}
+                />
+                <div>
+                  <label
+                    htmlFor={`taxon-description-${l.code}`}
+                    className="mb-1 block text-[13px] font-medium text-ink"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id={`taxon-description-${l.code}`}
+                    lang={l.code}
+                    rows={4}
+                    dir={rtl ? 'rtl' : undefined}
+                    disabled={!canManage}
+                    // An English hint inside a right-to-left box reads backwards.
+                    placeholder={rtl ? undefined : 'Shown at the top of its page in the shop.'}
+                    value={t.description}
+                    onChange={(e) => setText(l.code, 'description', e.target.value)}
+                    className={cx(FIELD_CONTROL, 'h-auto border-line-strong py-2 leading-relaxed')}
+                  />
+                </div>
+              </fieldset>
+            );
+          })}
         </div>
       </Drawer>
       <ConfirmDialog

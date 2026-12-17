@@ -32,6 +32,7 @@ export const SECTION_LABEL: Record<SectionType, string> = {
   CATEGORY_TILES: 'Category tiles',
   TEXT: 'Text',
   FAQ: 'Questions and answers',
+  DELIVERY_AREAS: 'Delivery areas',
 };
 
 /** A section with a key of its own, so that moving one keeps its editor with it. */
@@ -68,6 +69,8 @@ function blank(type: SectionType): PageSection {
       return { type, visible: true, body: { en: emptyDoc() } };
     case 'FAQ':
       return { type, visible: true, items: [{ question: { en: '' }, answer: { en: '' } }] };
+    case 'DELIVERY_AREAS':
+      return { type, visible: true };
   }
 }
 
@@ -90,6 +93,8 @@ export function cleanSection(s: PageSection): PageSection {
       return { ...s, heading: optional(s.heading) };
     case 'TEXT':
       return { ...s, body: isBlank(s.body.ar) ? { en: s.body.en } : s.body };
+    case 'DELIVERY_AREAS':
+      return { ...s, heading: optional(s.heading) };
     case 'FAQ':
       return {
         ...s,
@@ -412,6 +417,16 @@ function Fields({
             disabled={disabled}
             onChange={(ar) => onChange({ ...s, body: { ...s.body, ar } })}
           />
+        </>
+      );
+    case 'DELIVERY_AREAS':
+      return (
+        <>
+          {words('Heading (optional)', s.heading, (heading) => onChange({ ...s, heading }))}
+          <p className="mt-2 text-xs text-muted">
+            Lists the areas this market delivers to and the order-by time for today, straight from
+            Delivery settings. Change those there; this page follows.
+          </p>
         </>
       );
     case 'FAQ':

@@ -133,7 +133,7 @@ test('detail screens pass the checks and fit a phone', async ({ page }) => {
     'Edit short description, address and search text',
     'Add or remove photos',
     'Sale dates and price preview',
-    'Edit add-ons',
+    'Edit extras',
     'Edit customisation options',
     'Edit related products and more',
     'Edit selling rules',

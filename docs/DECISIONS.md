@@ -56,6 +56,12 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - **D4-18 Availability**: ready time is preparation plus lead time, rolled into branch opening hours; a method is offered in a zone only when a charge exists; shoppers never see branch ids or quantities.
 - **D4-19 Assignment**: eligibility (coverage, stock, hours, slot places) is always enforced; the ordered rules only rank; a manual override must be eligible, needs a reason and is audited.
 
+## Storefront addresses (owner, 2026-12-08) [Approved]
+
+- English has no prefix (`/…`), Arabic is `/ar/…`; `/en/…` redirects to the plain address. No country: the domain decides the country. Replaces `/{country}/{language}` (D7-07, P-004).
+- A category is `/{slug}` (Arabic `/ar/{slug}`). Products, collections, pages and blog keep their section. Category addresses that clash with other pages are refused.
+- [Assumption] A second country gets its own domain or subdomain; two countries cannot share one domain.
+
 ## Phase 7 decisions made while building (2026-12-04, not yet reviewed by the owner)
 
 - **Storefront addresses (D7-07):** `/{country}/{language}`, then `products/`, `categories/`, `collections/`, `pages/` or `blog/` and the slug. Country is the ISO code in lower case. Built in one place (`storefrontPath`). Legacy Matilda Cake addresses stay for Phase 11 redirects.
@@ -79,6 +85,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - **Admin redesign (2026-12-07):** the owner approved `docs/design/admin-mockups/admin.html`: 8 main menu sections with sub-pages under them, setup screens moved into one Settings page, one brand and branch switcher, the Home work queue, and the order, product and settings layouts. It keeps the neutral admin colours of D2-21. Not built yet.
 - **Arabic and right-to-left only for customers (2026-12-07):** Arabic and right-to-left layout are required on the customer side (storefront and customer account) only. The staff admin is English only, left to right. This narrows the earlier "full RTL" rule for the admin.
 - **Admin rebuild plan (2026-12-07):** approved with DA-01 to DA-07 as recommended ([ADMIN-REBUILD-PLAN](ADMIN-REBUILD-PLAN.md)): keep each screen's data and form logic and rebuild the layout; the navigation map as proposed; Home sales figures for staff with `orders.view`, limited to their branches; keep dark mode; built-in list views only; no notification bell yet; bulk order actions only where the API already supports them.
+
+- **Matilda Flower first (2026-12-08):** complete Matilda Flower with all features before Matilda Cake and Cookies by Matilda. The engine stays brand-neutral. A Phase 8 plan was requested ([PHASE-8-PLAN](PHASE-8-PLAN.md)).
+- **Phase 8 plan (2026-12-08):** approved with D8-01 to D8-08 as recommended. The owner approved adding next-intl and the Jost and IBM Plex Sans Arabic font packages, and taking the logo from matildaflower.com.
+- **Storefront foundation (2026-12-08):** addresses are `/{country}/{language}`; the storefront server passes the visitor's hostname to the API with the shared proxy secret; pictures are served from the shop's own origin; colours and fonts are theme tokens per brand; search engines are blocked unless `STOREFRONT_INDEXABLE=true`.
 
 ## Proposed decisions awaiting review
 
@@ -124,6 +134,10 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 20. Full audit of Cake and Cookies WooCommerce setups (plugins, custom code, workflows) — see [FEATURE-PARITY](FEATURE-PARITY.md).
 21. SEO inventory (URLs, rankings, backlinks) and the 301 map — see [SEO](SEO.md).
 
+## 2026-12-09
+
+- **Order tracking is a per-market switch.** Some shops have a website only, with no drivers or delivery to follow. The platform owner turns tracking off per market (`markets.manage`); the API refuses the guest lookup and the storefront hides the links. Order history in a signed-in account is a separate thing and stays.
+
 ## Assumptions
 
 - A-001: Initial market is UAE; default currency AED; timezone Asia/Dubai; VAT applies (to be confirmed).
@@ -131,3 +145,32 @@ Full wording is in [PHASE-4-PLAN.md](PHASE-4-PLAN.md) (D4-17 to D4-19):
 - A-003: One brand per cart/order.
 - A-004: Customers and carts are brand-specific.
 - A-005: Observations of live sites in this document come from text-only fetches (colors, fonts, imagery not visible) and are unverified.
+
+## 2026-12-09 — Built-in roles are editable (owner request)
+
+The earlier rule (built-in roles immutable, reset from code) is replaced: they are editable except Super Admin, not deletable, and the seed no longer overwrites edits. Reason: the owner runs one coordinator who moves every status for now, and needs to adjust roles without code changes. Escalation checks and audit stay.
+
+## 2026-12-09 — Email sending with nodemailer over SMTP
+
+The email package was open; nodemailer (SMTP) is used so each brand can bring its own provider without code changes. Settings live in `email_settings` per brand, with a platform row (brand_id NULL) for staff emails and as fallback. One-time links are rendered only in direct account sends and never stored in notification job variables. WhatsApp and SMS follow as extra channel adapters.
+
+## 2026-12-09 — Feature switches per brand (owner request)
+
+Super Admin can turn storefront features on or off per brand. Stored in `brand_feature`; default is on; checked on the server (API refuses the action, public reads return nothing) and in the storefront (hides the screens). Switching off never deletes data. Market-level switches can be added later if a feature must differ by country.
+
+- **Product address (2026-12-09):** products live at `/product/<slug>` (`/ar/product/<slug>` in Arabic); categories stay at the root. The older `/products/<slug>` address redirects permanently. Closes the open URL-scheme question in [SEO](SEO.md); legacy WordPress `/product/...` addresses already match.
+
+## 2026-12-10 — Skeletons without losing 404s and redirects
+
+A route `loading.tsx` makes Next.js start the answer before the page knows whether it exists, so a missing page answers 200 (with noindex) and an old address redirects only in the browser. Pages that can be missing or moved (home, categories and pages, products, collections, journal, account) therefore have no `loading.tsx`; their skeleton shows on the client the moment a link is followed. Cart, checkout and search, which never 404, keep theirs. Pages share the root address with categories; a page cannot take a category's address or a shop word, and the reverse.
+
+## 2026-12-10 — Extras library: shared sets assigned to places (owner request)
+
+Add-ons were groups copied onto every product. They are now a library of shared **extras sets** (`addon_group` with no product), each with its choices, prices and pictures, and an assignment table (`addon_assignment`) that says where a set appears: the whole brand, a category (and its sub-categories), a collection or one product, with an optional start and end date for seasons and a HIDE effect to keep a set off a place. A group tied to one product (`product_id` set) still works for something that belongs to that product alone.
+
+- **One resolver decides, for the shop and for pricing** (`addon-resolver.ts`): the more specific reach wins (product, then collection or category, then brand) and HIDE wins a tie. The pricing engine takes its groups from the same resolver, so a customer can only buy what the pop-up offered.
+- **Order in the pop-up:** the sets made for the product (its own, collection, category) first, then brand-wide ones, then "browse" sets: a set marked browsable is offered on products it is not assigned to, never required.
+- **Add-on pictures:** an inline choice may carry a picture (`addon_item.media_asset_id`); a choice that is a product shows that product's photo. The storefront falls back to an icon.
+- **Cart check:** the database trigger that tied a cart add-on to its product now also accepts shared sets (`product_id` null); which sets a product offers stays the pricing engine's job.
+- **Name:** "Extras" for customers and in admin; "add-on" remains the technical name in code.
+- The WooCommerce importer now writes balloons and cards once as brand-wide library sets instead of copying them to every product; `consolidate-extras` turned the existing copies into library sets and moved carts across.

@@ -134,7 +134,7 @@ export class FeedBuilder {
         .flatMap((m) => absolute(images.get(m.mediaAssetId)?.urls) ?? []);
       const link =
         t && place.origin
-          ? `${place.origin}${storefrontPath(place.market.iso2, ctx.language, 'PRODUCT', t.slug)}`
+          ? `${place.origin}${storefrontPath(ctx.language, 'PRODUCT', t.slug)}`
           : null;
       const needs = (variationId: string | null): Need[] =>
         p.type === 'BUNDLE'

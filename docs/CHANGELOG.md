@@ -2,6 +2,238 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-17 — Admin home dashboard tidied
+
+- The four figures sit in one bordered strip with equal heights; sales and average order compare with the same weekday last week, and "For delivery today" shows "x of y orders".
+- A date line under the title; grey placeholder blocks while the figures load, instead of a line of text.
+- Every panel has the same header (title, rule, period or link on the right). "Needs your attention" shows a count and full-row links.
+- Delivery slots: times no longer wrap, counts line up on the right, and the legend sits under the bars.
+- By branch, Where orders came from and Best sellers say which period they cover; a best seller links to its product.
+- Delivery methods and fees: the "Fees by zone" list no longer shows "No fees yet" when the fees load before the zones; each fee and the fee form's method list name the kind (Same day, Next day, Scheduled).
+- Development database only: Dubai had a Same day fee but no Next day or Scheduled fee, so "Tomorrow" and later dates offered no times. Both were added at AED 0 through the admin.
+
+## 2026-12-14 — Admin catalog screens made easier to use
+
+- Extras: choices are a compact list with price, limit and warnings for a missing photo, Arabic name or price, and two buttons to add one ("Add a new choice", "Add one of your products"). A product-only set has English and Arabic headings and a "Customers must choose one" switch.
+- A product used as a choice shows its own name, photo and price; its sizes are picked from tiles.
+- Categories, collections and tags: English and Arabic panels, each flagged when the name is missing, with the shop address shown under the web address.
+- Attribute values are edited in place (colour, English, Arabic), with Save and Undo on a changed row.
+- Sizes and prices: the price and SKU boxes no longer stretch across the table.
+
+## 2026-12-12 — Storefront final pass (step 8.13, second round)
+
+- The API refuses checkout (`CARD_MESSAGE_REQUIRED`) when a card is in the cart and no message was written, at checkout start and at order placement.
+- Account, password, checkout, thank-you, order detail and tracking pages checked in a browser with test accounts and cash-on-delivery test orders (English desktop, Arabic phone). Fixed: the "Change password" button's label spilling out of its border; an order total wrapping in Arabic; footer headings out of order for screen readers.
+- Keyboard: Tab now goes from an open header menu into its links and on to the next menu; the city list takes focus when opened; tabbing into the search box no longer opens the search panel, and the box takes typing again after the panel closes.
+- Cart, checkout, search, tracking, thank-you and account pages have their own tab titles, in the shopper's language.
+- An empty cart or checkout is drawn empty from the server: layout shift went from about 0.25–0.37 to 0.
+- Development database only: three duplicate products archived (their categories added to the kept copy) and draft Arabic labels added for categories, collections, filter values and extras (`data/import/arabic-drafts.sql`, not committed).
+
+## 2026-12-12 — Archived products off the everyday list
+
+- The staff product list leaves out archived products unless the Archived view asks for them. This also applies to the All and Needs attention counts, the admin search box and the product picker for manual orders.
+
+## 2026-12-12 — Storefront final pass (step 8.13, first round)
+
+- Automated WCAG 2.2 A/AA and sideways-scroll checks on 68 page views (English and Arabic, 360px and 1280px): no findings.
+- Mini cart: add-ons take the full width beside the photo instead of a narrow column. Product page: the price on the add button no longer breaks apart on phones.
+- Speed: the home slideshow fetches only the first photo with the page; checkout reserves its height while loading (with a filled cart, layout shift went from 0.10 to 0.00 on an emulated phone).
+- The six studio photos are served by the shop (WebP, 1600px) instead of hotlinked from the old website; home page largest paint on an emulated 4G phone went from 5.6s to 1.7s.
+- Security: storefront sends a Content-Security-Policy (`base-uri`, `object-src`, `frame-ancestors`, `form-action`). CCAvenue (8.8) must be added to `form-action`. `pnpm audit --prod` found no known vulnerabilities.
+
+## 2026-12-10 — Extras admin redesign
+
+- Extras sets have their own page (`/extras/:id`): choices as photo cards (add, click to edit, reorder), a plain-language "Where it shows" panel (every product or chosen categories, collections and products, leave-offs, a season, suggest elsewhere) with a one-sentence summary, and simple optional/required rules.
+- A choice is edited in one panel: photo (upload in one step or pick from the library), name, price with currency, most per order. A product choice shows its photo and sizes with prices and follows the product name.
+- The product's Extras panel lists library sets with a switch each, "Add a set", and "Only for this product" using the same cards.
+- API: `GET .../extras/product-cards?ids=` (name, photo, variations, prices); set lists return photos of product choices; media upload accepts `reuse=true` to return the picture already in the library.
+
+## 2026-12-10 — Extras library
+
+- Extras are shared sets assigned to the whole brand, a category, a collection or a product, with dates for seasons and hide rules (new table `addon_assignment`; `addon_group.product_id` is optional; `addon_item.media_asset_id`; migrations `extras_library`, `addon_item_image`, `extras_cart_check`).
+- API: `/admin/brands/:brandId/catalog/extras` (list, create, update, assign, delete, per-product overrides). The public product detail lists each set with its `level`, `matched` and pictures. Pricing uses the same resolver.
+- Admin: Products → Extras (table and editor with photos, prices, places, dates); the product's Add-ons tab shows the shared sets that reach it.
+- Storefront pop-up: the sets for the product first, then the rest; tabs, search, photos; the cart and checkout show each extra with its photo and price.
+- `consolidate-extras` merged the identical per-product balloon and card groups into two library sets; the WooCommerce importer now writes library sets.
+
+## 2026-12-10 — Shorter checkout with a final review
+
+- The checkout order summary lists the extras chosen in the pop-up (balloons, cards) as their own priced rows under their bouquet; the bouquet row shows its own price. The cart page and mini cart do the same: the price on the right is the bouquet alone and each extra has its own priced row (`line-extras.tsx`).
+- Steps: Recipient, Delivery time, Card message (only when a card is in the cart), Your details, Review and pay.
+- The last step lists everything entered (deliver to with phone, address and driver note; time; card message and sender; your details), each with Edit, above the payment choice and Place order.
+- Optional fields are quiet links until wanted: "Add a note for the driver", "Add a note for us". "From" on the card is marked optional and hidden when the name is kept off the card.
+- A card in the cart needs a message before continuing (checked in the browser; not yet enforced by the API).
+
+## 2026-12-10 — Storefront polish
+
+- Adding to the cart opens the mini cart after the photo lands (no more small toast); failures still show a message.
+- Switching language is a soft navigation: the outer `<html>` moved to `app/layout.tsx` (language from the `x-matilda-path` header) and `HtmlLanguage` updates `lang` and `dir`, so there is no page reload.
+- Search panel: the skeleton shows only for answers slower than 350 ms and earlier results stay until new ones arrive, so a quick "no match" no longer flashes.
+- Search results page: with no filters set, the empty-state button is "Clear search" and returns to all bouquets; "Clear filters" still clears filters.
+- Checkout: a card with no message shows a note to write it (the message box was already there, prefilled from the product popup).
+- Footer: "Cookie settings" now sits on the same line as the other links.
+
+## 2026-12-10 — Footer pages, journal SEO, delivery areas section
+
+- Published Matilda Flower pages: Delivery areas and times, Questions and answers, Contact us, Our story, Corporate orders (English and Arabic), and a first journal post ("How to keep your flowers fresh for longer") with the topic "Flower care". Written from the facts on the current matildaflower.com; created through the content services by `apps/api/src/cli/flower-pages.ts` (re-run with `--update` to apply wording changes).
+- New content section "Delivery areas": lists the places the market delivers to and today's order-by time, read live from Delivery settings.
+- SEO: FAQPage structured data for pages and posts with questions; the journal list has topic filters, per-page canonical addresses, language links, social data, Blog and breadcrumb structured data; unknown topics answer 404.
+- Tests: SEO tests updated for the `/product/<name>` and root-level page addresses.
+
+## 2026-12-10 — Pages, journal, cookie choice and launch polish
+
+- Pages written in the content editor render at `/<name>`; the journal at `/blog` and `/blog/<name>` (list with paging, post with date, author and cover).
+- The home page always has SEO data (canonical, language links, Organization), even without a homepage in the content editor; the description falls back to the brand's own line until one is set in SEO settings.
+- Cookie choice: a corner card asks once (Accept all, Only necessary, Choose), "Cookie settings" in the footer reopens it; the choice is recorded by the API and only the tags it allows (GA4, GTM, Meta Pixel) are loaded. Orders note the choice through the `X-Consent-Visitor` header.
+- Loading: route `loading.tsx` removed from pages that can be missing or moved (they made a missing page answer 200 and an old address redirect only in the browser). Instead the next page's skeleton shows the moment a link is followed (`nav-skeleton.tsx`). Cart, checkout and search keep their loading screens.
+- Square favicon and Apple icon cut from the MF mark; "Journal" in the footer; home promise card now says "Add a greeting card and we handwrite your message."
+- Fixes: cookie switches mirror in Arabic; the search panel input has a name for screen readers; skeletons no longer add a second heading. Journal pages past the last answer 404 and each list page has its own canonical address; the post breadcrumb is named in Arabic; withdrawing cookie consent reloads the page so tags already running stop. `Cross-Origin-Opener-Policy` header, and HSTS in production (this host only, not subdomains).
+
+## 2026-12-09 — Skeleton loading
+
+- Each loading screen is built with its page's own classes (listing, product, cart, checkout, account, home), so blocks sit where the content lands. Shimmering placeholder blocks (`.sk`, `components/skeletons.tsx`) replace loading text: in the search panel while results arrive, and while the next page loads (see 2026-12-10). They respect reduced motion.
+
+- The mini cart and the cart page show skeleton lines while the cart loads; the "Loading…" word and the "…" on the load-more button are gone.
+
+## 2026-12-09 — Live search panel
+
+- Clicking the header search box (or the search icon on a phone) opens the search panel from the design: popular searches, new arrivals, and products matching what is typed as the visitor types (no page load, arrow keys, Enter, Escape). The hint text no longer overlaps what is typed. Served by `/api/v1/search`, which asks the catalog API.
+
+## 2026-12-09 — Pages have no parent address
+
+- A published page is at `/<name>` (`/ar/<name>`), like a category, instead of `/pages/<name>`. The old `/pages/<name>` address redirects permanently. Footer links and sitemaps follow (`storefrontPath`, storefront `href`).
+- Categories and pages share the root, so neither can take the other's address nor a shop word (cart, checkout, account, search, product, collections, blog...): publishing a page or saving a category now refuses a clash. Blog posts stay under `/blog`, collections under `/collections`.
+
+## 2026-12-09 — Storefront SEO wired up
+
+- Pages now carry the API's SEO data (`/seo/meta`): title, description, canonical address, language links, social (Open Graph, Twitter) data and structured data (product with sizes and prices, breadcrumbs, organisation on the home page). Product, category, collection and home pages (`apps/storefront/src/lib/seo.tsx`).
+- Product structured data includes the star rating from approved reviews when the Reviews switch is on.
+- `/robots.txt`, `/sitemap.xml` and `/sitemaps/<name>` are served by the storefront from the API. Until `STOREFRONT_INDEXABLE=true`, robots.txt disallows everything and every page is noindex.
+- Unknown addresses first ask the API for a redirect staff set up (301/302), otherwise show "not found" and note the address for staff.
+
+## 2026-12-09 — Product address is /product/<name>
+
+- Product pages moved from `/products/<name>` to `/product/<name>` (also `/ar/product/<name>`), matching the WordPress address already indexed. The old `/products/...` address redirects permanently (308). Sitemaps, language links and every storefront link use the new address through `storefrontPath` (packages/validation) and `href` (storefront).
+- Product page: the delivery day and time picker (real availability for the chosen size and city); checkout opens on the chosen time.
+
+## 2026-12-09 — Order note and written card are separate
+
+- Product page: "Add a note" (free, always available) replaces "Card message / Free". The note is kept until checkout, where it is the order note (`instructions`, already stored by the API and shown on the account order page).
+- Checkout step 3 is "Add a note"; when the cart holds a card (an add-on from the group keyed `cards`, see `apps/storefront/src/lib/card.ts`) it becomes "Card and note" and also asks what to write on the card. Without a card nothing is written on a card.
+- No API or schema change.
+
+## 2026-12-09 — Feature switches (Super Admin)
+
+- Settings → Features on or off: Super Admin switches storefront features per brand. First two: Product reviews and Newsletter sign-up. A feature without a saved switch is on, so nothing changes until it is switched off. Permission `features.manage` (sensitive); changes are audited. Table `brand_feature` (migration `20261209170000_brand_features`).
+- Reviews off: product pages hide the rating and reviews, the public reviews list answers empty, customers cannot write reviews, moderation in admin still works, and nothing is deleted. The storefront context now carries `features`; the storefront sees a change within about 30 seconds.
+- Add a feature by adding one line to `modules/features/feature-catalog.ts` and checking `featureOn` where it works.
+- Fixes found while checking: the role-name test failed because the code compared the Super Admin role by key; it now uses the role's locked flag (only Super Admin is locked). Product pages no longer show the same description twice. Lint errors in the review form and the messages screen fixed.
+
+## 2026-12-09 — Product reviews (Phase 8 step 8.10)
+
+- Customers who received a product (order delivered or collected, or completed) can review it once: 1 to 5 stars, optional title and text, English or Arabic. Reviews wait for staff approval (decision D8-04). Shoppers see first name and last initial only.
+- Product page: rating line under the name, rating summary with bars, approved reviews, and the write-a-review form for signed-in buyers (others see why they cannot).
+- Admin: Products → Reviews with Waiting, Shown, Not shown and All; approve, reject or hide. Permissions `reviews.view` and `reviews.moderate` (moderate already existed); given by default to Operations Manager, Marketing and SEO Manager and Customer Support.
+- API: public `GET /catalog/products/:id/reviews`, customer `/customer/reviews`, admin `/admin/brands/:id/reviews`. Migration `20261209150000_product_reviews`. Not yet: review-request email after delivery, photos, pagination beyond the latest 10, rating on product cards and search-engine rating data (step 8.12).
+
+## 2026-12-09 — Email module (SMTP, branded emails, staff alerts)
+
+- Per-brand SMTP settings (password encrypted, never shown), sender name/address, reply-to, logo, accent colour, footer; a platform default sender for staff emails and brands without their own; send-test button recording the last result. Admin → Other → Email (tabs: This brand, Order alerts, Default sender).
+- Branded HTML emails (table layout, English and Arabic right-to-left, plain-text twin, buttons from `[Label](link)` lines). Account emails now come from templates: confirm email, account exists, welcome, reset and changed password, deletion requested, staff invite and reset. Customer order emails use the same look; Arabic built-in wording for customer and account events.
+- Staff alerts to chosen addresses: new order, cancelled, payment failed, refund requested (low stock later).
+- Marketing emails carry an unsubscribe link in the footer and the plain text.
+- Permissions `email.view` and `email.manage` (sensitive). Messages screen lists the new events and variables (`brandName`, `link`, `expires`) and previews the finished page.
+- Without SMTP settings, mail is only written to the server log; in production queued order emails fail and retry instead of being lost silently. Migration `20261209120000_email_module`.
+
+## 2026-12-09 — Checkout for signed-in customers
+
+- Signed-in checkout: saved addresses to choose from (default pre-selected) or a new one with "Save this address for next time"; name, email and mobile are filled in; "Signed in as … / Sign out" line. Guests are unchanged. Mockup: `docs/design/storefront-mockups/checkout-signed-in.html`.
+- Fix: a signed-in customer's cart and checkout calls now send the CSRF token (the API requires it); before, adding to the cart while signed in failed.
+- Thank-you page: a guest can choose a password to create an account with the order's email. When they confirm the email, guest orders of that brand with the same email are attached to the account (API `verifyEmail`).
+
+## 2026-12-09 — Built-in roles are editable
+
+- Super Admin (anyone with `roles.manage`) can now change the permissions, name and description of the built-in roles (migration `20261209110000_editable_system_roles`). Super Admin itself stays fixed, and built-in roles cannot be created or deleted in the app. The seed gives a built-in role its default permissions only when it is first created, so edits survive; new permissions added to the catalog later are not forced onto edited roles. Changes are audited and nobody can add a permission they do not hold.
+
+## 2026-12-09 — Signed-in account area
+
+- Storefront: orders list, one order (items, totals, delivery, card message, invoice link, progress bar when the market has tracking on), my details (name, mobile, email language, marketing choice, password change, delete account) and saved addresses (add, edit, make default, remove), English and Arabic, to the approved panel mockup.
+- API: customer saved addresses `/customer/addresses` (brand and customer scoped, emirate must be an active delivery area of the brand, max 10); customer order lines now carry `productId` so photos can be shown.
+- The CSRF token from sign-in is kept in a script-readable cookie `mf_csrf` set by the storefront customer route and sent back as `X-CSRF-Token`; the route handler allowlists methods and paths.
+- Date and time text helpers moved to `lib/dates.ts`.
+
+## 2026-12-09 — Order tracking on or off per market
+
+- New market setting `orderTrackingEnabled` (migration `20261209100000_market_order_tracking`, default on), changed in the admin market screen by anyone with `markets.manage`. Off: the guest order lookup answers as for an unknown order, the storefront hides the Track an order links and the Track order button, and `/track` is not found.
+
+## 2026-12-09 — Account area mockup
+
+- Panel version: `docs/design/storefront-mockups/account-area-panels.html` (the list layout on a light page, each order, address and section in its own white panel with a light border).
+- Card version for comparison: `docs/design/storefront-mockups/account-area-cards.html` (orders and addresses as a grid of cards, order and details in cards).
+
+- Signed-in account area designed for review (`docs/design/storefront-mockups/account-area.html`): orders, one order, details and password, addresses. Third pass: title and tabs on one line, one slim row per order and address, order and details each fit one screen, new address replaces the list while open.
+
+## 2026-12-09 — Sign-in, sign-up and password screens
+
+- Storefront screens to the account mockup: sign in (`/account`), create account, forgot password, new password and email confirmation (`/account/register`, `/account/forgot-password`, `/account/reset-password`, `/account/verify-email`), English and Arabic. They reach the API only through an allowlisted route (`/api/v1/customer/auth/*`).
+
+## 2026-12-08 — Order tracking
+
+- Guest order tracking at `/track` (order number and email), linked from the footer and the thank-you page. `track` is a reserved category address.
+- Request limits count the visitor the storefront names (believed only with the proxy secret). The live storefront needs `CLIENT_IP_HEADER`.
+
+## 2026-12-08 — Thank-you page
+
+- Thank-you page to the mockup, at `/orders/thank-you`, after an order is placed.
+- Order tracking mockup added for review (`docs/design/storefront-mockups/track.html`).
+
+## 2026-12-08 — Checkout with cash on delivery
+
+- Checkout page to the mockup: five steps, delivery day and time picker, order summary, cash on delivery, order confirmation.
+- Local development only: test delivery zones, times, fees, hours, stock and cash on delivery (`apps/api/scripts/dev-test-delivery.sql`).
+
+## 2026-12-08 — Cart page and mini cart
+
+- Cart page to the mockup: quantities, remove with undo, gift code, totals from the API, small gifts row; the header opens a mini cart.
+- The product list API takes `ids`.
+
+## 2026-12-08 — Product page and add to cart
+
+- Product page to the mockup: photos with side zoom, sizes, card message, quantity, add-ons window, related products, sticky add button on phones.
+- Card "+" and "N options" buttons add to the cart; the header shows the number of items.
+- Add-on items in the product API carry their `id`. Requests the website passes on for a visitor's browser stay under the request limit.
+
+## 2026-12-08 — Shop pages no longer fail under load
+
+- Fixed: each public product request held two database connections at once, so many requests together timed out.
+
+## 2026-12-08 — Website page reads no longer hit the request limit
+
+- The API's per-address limit (300 a minute) skips reads made by the website server with the proxy secret. Everything else, including sign-in, is limited as before.
+
+## 2026-12-08 — Shorter website addresses
+
+- Addresses no longer carry the country; English has no prefix, Arabic is under `/ar`, and a category is `/birthday`. Sitemaps, canonical links, the product feed and automatic redirects follow.
+
+## 2026-12-08 — Shop, category, collection and search pages
+
+- New pages with the mockup's side filters, phone filter sheet, chips, sorting, load more and picture tile. Filters live in the address.
+- The product list API takes `within=a,b` to narrow a category or search by further categories.
+- Fixed: the home tab "Under AED 200" was not filtering by price.
+- A burst of API requests now waits up to 10 seconds for a database connection.
+
+## 2026-12-08 — Website rebuilt to the version 2 design: header, home, footer
+
+- Header, menus, city picker, home page, footer and product card follow the version 2 mockups, using their stylesheets.
+- The product list API also returns up to four photos and the number of sizes; new `GET /delivery/same-day` gives today's order cut-off from the delivery slots.
+- The API log no longer records the storefront's proxy secret.
+
+## 2026-12-08 — Matilda Flower website: foundation and home page
+
+- Header, home page and footer match the approved mockup (branch bar, mega menus with photos and colours, delivery finder, feature banners, shop by flower, newsletter, footer columns).
+- The storefront status page is replaced by the shop at `/{country}/{language}`: Matilda Flower theme and logo, English and Arabic, header with menu panels, phone menu, footer and home page.
+- Category tree lines in the admin.
+
 ## 2026-12-08 — Same look across the other admin pages
 
 - Filter dropdowns and date fields are one compact control with the label inside; the audit log uses the date-range button.

@@ -628,7 +628,7 @@ describe('admin management APIs (permission, scope, step-up, audit)', () => {
       expect(roles.some((r) => r.kind === 'SYSTEM')).toBe(true);
     });
 
-    it('creates, edits, clones and deletes custom roles; system roles are immutable', async () => {
+    it('creates, edits, clones and deletes custom roles; Super Admin is fixed', async () => {
       const created = await mgrA
         .call('post', '/roles', { name: 'Front desk', permissions: ['brands.view'] })
         .expect(201);
@@ -648,7 +648,7 @@ describe('admin management APIs (permission, scope, step-up, audit)', () => {
         .expect(201);
       expect(clone.body.permissions).toEqual(['brands.view', 'markets.view']);
       const system = (await mgrA.call('get', '/roles').expect(200)).body.find(
-        (r: { kind: string }) => r.kind === 'SYSTEM',
+        (r: { name: string }) => r.name === 'Super Admin',
       );
       await mgrA.call('patch', `/roles/${system.id}`, { name: 'Hacked' }).expect(409);
       await mgrA.call('delete', `/roles/${created.body.id}`).expect(204);

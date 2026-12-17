@@ -1,0 +1,49 @@
+/* From track.html, on top of thanks.css. */
+/* tracking: the same pieces as thank-you, plus a two-field search */
+.ty.tracking h1,
+.ty.tracking .no,
+.ty.tracking .steps,
+.ty.tracking .card2 {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+.find {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: start;
+  text-align: start;
+  margin-top: 18px;
+}
+.find .btn {
+  height: 50px;
+  margin-top: 23px;
+}
+.lead {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.miss {
+  color: #b3202c;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.ty.tracking .it {
+  grid-template-columns: 1fr auto;
+}
+@media (max-width: 700px) {
+  .find {
+    grid-template-columns: 1fr;
+  }
+  .find .btn {
+    margin-top: 0;
+  }
+}
+.ty.tracking .steps::after {
+  width: var(--done);
+  animation: none;
+}
+.ty.tracking .no {
+  margin-top: 22px;
+}

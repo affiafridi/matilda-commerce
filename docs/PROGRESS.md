@@ -1,6 +1,45 @@
 # Progress
 
-Last updated: 2026-12-07
+Last updated: 2026-12-12
+
+## Current position (2026-12-12): Phase 8 in progress
+
+Branch `phase-8-storefront` (pushed, no pull request yet). This summary is taken from the Phase 8 plan, the changelog and the commit history; nothing was re-tested for it.
+
+| Step | Content | State |
+|---|---|---|
+| 8.1 | Theme, languages, header, footer, menus | Built, awaiting owner review of the look |
+| 8.2 | Home page from the content editor | Built, awaiting owner review of the look |
+| 8.3 | Category, collection and search pages | Built |
+| 8.4 | Product page | Built |
+| 8.5 | Cart, mini cart, coupons | Built |
+| 8.6 | Checkout with cash on delivery | Built, owner test order outstanding |
+| 8.7 | Confirmation and order tracking | Built |
+| 8.8 | CCAvenue card payment | **Not built**, needs test credentials and the registered domain |
+| 8.9 | Customer account and saved addresses | Built |
+| 8.10 | Reviews | Built, awaiting owner review |
+| 8.11 | Real email service | SMTP adapter built; **needs a provider account** and a real sending test |
+| 8.12 | SEO, sitemaps, redirects, cookie consent, analytics | Built; to confirm at deployment: product feed and picture addresses on the brand domain |
+| 8.13 | Arabic, phone, accessibility, speed, security pass | Two rounds done 2026-12-12 (see below); device and screen reader checks and owner approval outstanding |
+
+Added during Phase 8: the extras library with its redesigned admin (2026-12-10) and the checkout order summary redesign (2026-12-11).
+
+Step 8.13, first round (2026-12-12): see the changelog. Still open from it:
+
+- Done 2026-12-12: the six studio photos were copied from the old website into `apps/storefront/public/brands/matilda-flower/photos/` (resized, about 280KB together). The home page main photo now appears in 1.7s (was 5.6s) on an emulated phone.
+Step 8.13, second round (2026-12-12): account, password, checkout, thank-you, order and tracking pages tested; keyboard fixes; page titles; empty-cart layout shift fixed; card message enforced by the API. See the changelog. Still open from it:
+
+- Real phones and a real screen reader have not been used (automated WCAG checks and keyboard walks only). These need a person.
+- Arabic labels for categories, collections, filter values and extras are machine-written drafts in the development database (`data/import/arabic-drafts.sql`); a native speaker must check them and a production load must carry them. Product names and descriptions have no Arabic.
+
+Open items:
+
+- Arabic and phone layouts of the new Extras admin screens are not checked (the admin is English only; check the Arabic content fields).
+- Arabic text needs a native speaker; Arabic product names and descriptions are missing.
+- Product data (development database, checked 2026-12-12): duplicate copies of product names were archived (12 drafts and 3 published, set directly, so no audit entry). **Bloom Rose Bouquet** still shows twice: the two copies have different sizes and prices (AED 130–463 or 130–490), awaiting the owner's choice. A production import must not bring the copies back. One product has no price.
+- Store data from the owner: prices, delivery areas, fees, time slots, cut-off times, branch addresses, phones, hours, VAT rate, UAE invoice rules, policy texts, contact and WhatsApp numbers.
+- Admin rebuild (A.1 to A.9) awaits the owner's final review.
+- Database integration tests were last noted as still to run on 2026-12-07.
 
 
 ## 2026-12-07 — Admin design match and popups (awaiting owner review)
@@ -315,6 +354,49 @@ Nothing in Phase 2 has changed `schema.prisma` or created a migration yet.
 
 List filters, tabs, dates, settings and long forms across the admin now follow one pattern. Code checks and 45 browser tests pass; database integration tests have not been run on the 2026-12-07 list changes.
 
+## Phase 8 plan (2026-12-08)
+
+[PHASE-8-PLAN](PHASE-8-PLAN.md) approved. Steps 8.1 (foundation, header, menus, footer) and 8.2 (home page) are built and await the owner's review of the look, at http://flower.localhost:3000.
+
+- Verified: `pnpm check`; an accessibility and overflow audit of the home page at 1366, 768, 375 and 320 px in English and Arabic (one-off script, not part of the test suite). Storefront browser tests come with the buying flow (8.6). Database tests not run; no database or API change.
+- 2026-12-08: the owner approved the rebuilt home page, then asked for a new design first: no top bar (area and language move into the header), a banner slider, occasion row and product tabs with animation, inspired by fnp.ae without copying it. Mockup: `docs/design/storefront-mockups/home-v2.html`, approved by the owner on 2026-12-08; not built.
+- 2026-12-08: mockups in the same style for the category listing (`shop.html`), product (`product.html`), bag (`cart.html`), checkout (`checkout.html`) and thank-you (`thank-you.html`) pages, sharing `v2/shell.css`, `v2/shell.js` and real product data (`v2/products.js`). Little text by request. Awaiting the owner's review; not built.
+- 2026-12-08, after the owner's review: the header, home page and footer were rebuilt to match the approved mockup exactly (its stylesheet is ported into `globals.css`). The mockup's layout and wording live in `src/themes/matilda-flower.ts`, filled with real categories, collections, products, prices and counts. Published menus or a published homepage replace them.
+- Shown as in the mockup but not working yet: branch chooser (display only), delivery finder (goes to the search page, step 8.3/8.4), search, account and bag icons (their steps), newsletter (says sign-up is not open; nothing is stored). Branch names, "order by 3 pm" and the phone number are the mockup's text and must come from admin settings or be confirmed before launch. Instagram, Facebook and TikTok icons stay hidden until their addresses are given.
+- 2026-12-08: the owner reviewed and refined the version 2 page mockups (home, shop, product, cart, checkout, thank-you, account) and said the design is done. Decisions to carry into the build: "cart" wording; delivery picker lists cities only; card buttons are "+" or "N options"; add-ons open in their own window with quantities; product page has side zoom and a trust panel. Add-on items have no photos yet. Not built in the real storefront yet (only the header label changed to "Cart").
+- Category and product links show "not found" until 8.3 and 8.4.
+- Known gaps: category names have no Arabic text; an unknown country or language shows the plain default "not found" page.
+
 ## Next step
 
 Owner reviews step 2.11 and Phase 2 as a whole, signs off D2-08 (default role permissions) and provides the business information listed in PHASE-2-PLAN section 14. Phase 3 does not start without explicit approval.
+
+**Version 2 design, steps 1 and 2 (2026-12-08):** header, menus, city picker, home and footer are built and await the owner's review. Open: card add buttons only open the product (cart is steps 4 and 5); search results, shop and product pages are not built yet; "Today" badges come with step 3; the development shop has no delivery methods or slots, so same-day link and countdown stay hidden, and only Dubai is listed; studio photos are still loaded from matildaflower.com; database tests were not run.
+
+**Version 2 design, step 3 (2026-12-08):** shop, category, collection and search pages are built and await the owner's review. Open: no "Arrives today" filter or "Today" badges (no delivery slots in development and no per-product same-day rule); no wishlist hearts (no wishlist function); "Most loved" is the staff featured order; header search opens the results page, without live suggestions; categories without Arabic names show in English; database tests were not run.
+
+**Version 2 design, step 4 (2026-12-08):** product page and add to cart are built and await the owner's review. Open: delivery date and time picker, "Today" and "Arrives" (no delivery slots in development); colour swatches (colour is not a size choice in the catalog); Care and Delivery text sections (no real content); products with required customization or bundles cannot be added online yet; the cart page is step 5; "VAT included", the trust panel and the payment logos need the owner's confirmation; cart requests from all visitors share one request limit until the visitor's address is passed through (before launch); database tests were not run.
+
+**Version 2 design, step 5 (2026-12-08):** cart page and mini cart are built and await the owner's review. Open: delivery fee shows "Calculated at checkout" (the area is chosen there); no date, time or area on cart lines; checkout is step 6; no valid gift code exists in development, so only refusal was tested; database tests were not run.
+
+**Version 2 design, step 6 (2026-12-08):** checkout with cash on delivery is built and awaits the owner's review. A test order (MATI-100000, local database) was placed. Delivery zones, fees, times, opening hours, stock and cash on delivery in development are made-up test data (`apps/api/scripts/dev-test-delivery.sql`); real values are needed. Differences from the mockup: only cash on delivery (CCAvenue is step 8); a "Your name" field (the order needs it); no sign-in link (step 9) or newsletter box (not built); the confirmation is a short message (the thank-you page is step 7). Open: signed-in customers cannot check out here yet; the +971 code is fixed; the order-confirmation email is not sent (no provider); the product page has no date picker yet; database tests were not run.
+
+**Version 2 design, step 7 (2026-12-08):** the thank-you page is built; order tracking is designed (`track.html`) and waits for the owner's approval. Left out of thank-you until they work: "Track order" button (with tracking) and "Add a password" (step 9; guest orders are not linked to new accounts yet). Before building tracking: the lookup allows 5 tries a minute per address, and the storefront must pass the visitor's address so all visitors do not share it.
+
+**Order tracking (2026-12-08):** built to the approved `track.html` at `/track`; step 7 is done. Product lines show names only (the lookup returns no photos or sizes). Per-visitor request limits need `CLIENT_IP_HEADER` set on the live storefront to a header its front server overwrites; unset, visitors share one limit. Statuses after "Received" were not tried with real staff updates; database tests were not run.
+
+**Version 2 design, step 9, first part (2026-12-09):** the sign-in, create-account, forgot-password, new-password and email-confirmation screens are built to `account.html` and tested end to end against the local API (register, confirm, sign in, reset, reused link, weak password, wrong password; phone and Arabic; no accessibility violations). Left out because nothing sits behind them: "Keep me signed in" (the API has one session length) and the "send it again" button on the account-created screen (resending needs a signed-in session). The new-password screen does not name the account (the link carries no email). Mail links are built from the host without the port, so locally the port has to be added by hand; Arabic visitors get English-address links. Still to do in step 9: the signed-in account area (orders, details, saved addresses) is not designed yet and needs a mockup first; the header does not yet show who is signed in; "Add a password" on the thank-you page. No mail provider exists, so confirmation and reset emails only reach the API log until one is chosen.
+
+**Account area mockup (2026-12-09):** `account-area.html` shows orders (list, empty state, one order with progress, totals, track, order again, invoice), my details (name, mobile, email language, marketing consent, change password, delete account) and saved addresses (list, add, edit, default, remove). Waits for the owner's approval before building. Functions that exist: orders list and one order, documents, profile update, password change, deletion request. Not in the API yet: saved addresses (table only), "order again", changing the email, and a "signed in" state in the header.
+
+**Order tracking switch (2026-12-09):** per-market `orderTrackingEnabled`. Checked by hand against the local API and shop: off hides the footer and mobile menu links and the thank-you button, `/track` gives not found, and the lookup answers 404; on restores all of it. Changes reach the shop within about 30 seconds (the shop caches the market settings). Not covered: an automated test, and the admin switch was type-checked but not clicked (needs a staff sign-in). The account area, once built, must hide the progress bar and Track button the same way.
+
+- 2026-12-09: Phase 8 step 9 built: signed-in account area (orders, order, details and password, saved addresses) with the saved-addresses API; tested in the browser (sign-up, details, password, addresses, sign out, Arabic, 375px, axe). Not built: Order again, changing email, header signed-in marker (the account icon opens the area or the sign-in screen), no automated tests for the addresses API yet.
+- 2026-12-09: Checkout for signed-in customers (saved addresses, prefill, save new address), create-account offer for guests on the thank-you page with guest orders joining the account on email confirmation, and the CSRF fix for signed-in carts; browser-tested (signed-in, guest, 375px, axe). No automated tests added for these yet.
+- 2026-12-09: Email module built (SMTP per brand, branded EN/AR emails, account and order emails from templates, staff alerts, unsubscribe footer, Admin Email screen). API type-checks and boots; layout unit tests pass. Not yet checked: sending through a real SMTP server and the Admin screen in the browser (needs the owner's SMTP details and a sign-in); integration tests not re-run.
+- 2026-12-09: Reviews (step 8.10) built: table, API, storefront product page, admin moderation screen; 4 integration tests and a unit test pass. Not yet checked in a browser end to end (needs a signed-in customer with a delivered order).
+- 2026-12-09: Feature switches built (Settings → Features on or off; reviews and newsletter first). Reviews are ON until switched off. Integration tests for reviews, iam, admin and staff-auth pass; unit and e2e suites pass. Admin screens not yet seen in a browser by me (sign-in needed).
+- 2026-12-10: Storefront: pages at the root and the journal (`/blog`), home SEO fallback, cookie choice with consent-gated tags, client-side skeletons (route `loading.tsx` dropped where it broke 404s and redirects), favicon, Arabic and phone checks of the new screens. Not done: tag loading not tested with real IDs (no tracking IDs set in admin); speed not measured (needs a production build and Lighthouse); no Content-Security-Policy yet; products and categories have no Arabic text, so Arabic search finds nothing; no pages or posts are published, so footer links to them show "not found".
+- 2026-12-10: Footer pages (delivery, FAQ, contact, our story, corporate) and a first journal post published from the current site's facts; "Delivery areas" content section; FAQPage data; journal topics and SEO. Content and SEO integration tests pass (97). Open: the Arabic text needs a native speaker; Corporate orders has no source on the old site and needs the owner's offer (minimum order, invoicing, lead time); no email address or opening hours (hidden or missing on the old site); delivery settings list Abu Dhabi, Dubai, Sharjah and Ajman while the old site says Dubai only, so the owner should confirm; privacy, terms and cookie policy pages are still not written (need the owner's legal text); the admin editor for the new section was type-checked but not opened in the browser.
+- 2026-12-10: Checkout shortened and given a final review step before paying; card message required when a card is in the cart (storefront only; the API does not yet know which add-ons are cards). Tried in the browser up to the review step (desktop and 375px), not through Place order, and not in Arabic.
+- 2026-12-10: Extras library built (shared sets, places, dates, hide, pictures, search in the pop-up). API unit tests for the resolver and an integration spec for the library pass, as do the add-on, pricing, cart, checkout and schema specs. The admin screen is type-checked and linted but not opened in a browser (sign-in needs an authenticator); the storefront pop-up, cart and search were tried in the browser. Arabic text for the new words needs a native speaker.

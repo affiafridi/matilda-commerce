@@ -252,7 +252,8 @@ export class ProductsService {
       const where: Prisma.ProductWhereInput = {
         brandId,
         ...live,
-        ...(q.status && { status: q.status }),
+        // Archived products are put away: listed only when they are asked for.
+        status: q.status ?? { not: 'ARCHIVED' },
         ...(q.collectionId && { collectionLinks: { some: { collectionId: q.collectionId } } }),
         ...(q.valueId && {
           ProductAttributeProductRel0: {
@@ -309,7 +310,7 @@ export class ProductsService {
           take: q.pageSize,
         });
       }
-      const all = { brandId, ...live };
+      const all = { brandId, ...live, status: { not: 'ARCHIVED' as const } };
       const counts = {
         all: await tx.product.count({ where: all }),
         published: await tx.product.count({ where: { ...all, status: 'PUBLISHED' } }),

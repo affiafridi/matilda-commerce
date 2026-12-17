@@ -1,3 +1,4 @@
+import { AddonResolver } from '../addon-resolver';
 import { Injectable } from '@nestjs/common';
 import { effectivePrice, formatMinorUnits, languageCodeSchema, z } from '@matilda/validation';
 import { ApiException } from '../../../common/errors/api-exception';
@@ -49,12 +50,36 @@ const attributeFilters = z
     return [...wanted.keys()].sort().map((key) => ({ key, values: [...wanted.get(key)!].sort() }));
   });
 
+/**
+ * `within=for-her,for-kids&within=roses`: also in any category of one group, and in every group.
+ * Narrows a category or search page without leaving it.
+ */
+const withinFilters = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((raw, ctx) => {
+    const groups = (raw === undefined ? [] : [raw].flat()).map((item) => item.split(',').sort());
+    const bad = (slug: string) => slug.length > 160 || !slug.trim();
+    if (groups.length > 4 || groups.some((g) => g.length > 20 || g.some(bad))) {
+      ctx.addIssue({ code: 'custom', message: 'Write each group as category,category' });
+      return z.NEVER;
+    }
+    return groups.map((g) => g.join(',')).sort();
+  });
+
 /** A price in the currency's minor units (fils for AED), as everywhere else. */
 const priceBound = z.coerce.number().int().min(0).max(1_000_000_000).optional();
 
 export const publicProductListQuery = publicFilterQuery
   .extend({
+    /** Only these products, e.g. the ones in a cart. Those no longer live are left out. */
+    ids: z
+      .string()
+      .transform((v) => v.split(',').sort())
+      .pipe(z.array(z.uuid()).max(50))
+      .optional(),
     attr: attributeFilters,
+    within: withinFilters,
     minPrice: priceBound,
     maxPrice: priceBound,
     sort: z.enum(['featured', 'newest', 'price_asc', 'price_desc']).default('featured'),
@@ -110,12 +135,16 @@ interface PriceRow {
 }
 
 interface AddonItemOut {
+  /** What a cart line sends to choose this item. */
+  id: string;
   key: string | null;
   kind: string;
   label: string;
   maxQuantity: number;
   productId?: string;
   variationId?: string | null;
+  /** The add-on's own picture, or its product's main photo; null when there is none. */
+  image: { alt: string; urls: Record<string, string> } | null;
   price: { currency: string; amount: number; display: string };
 }
 
@@ -197,11 +226,22 @@ export class PublicCatalogService {
   }
 
   products(tenant: ResolvedTenant, query: ListQuery) {
-    const { language: _l, market: _m, attr, ...rest } = query;
-    const params = { ...rest, attr: attr.map((a) => `${a.key}:${a.values.join(',')}`).join(';') };
+    const { language: _l, market: _m, attr, within, ...rest } = query;
+    const params = {
+      ...rest,
+      within: within.join(';'),
+      attr: attr.map((a) => `${a.key}:${a.values.join(',')}`).join(';'),
+    };
     return this.cached(tenant, query, 'products', params, async (tx, ctx) => {
       const { page, limit } = query;
       const and = await this.scopeWhere(tx, ctx, query);
+      if (query.ids) and.push({ id: { in: query.ids } });
+      for (const group of within) {
+        const ids = await Promise.all(
+          group.split(',').map((slug) => this.categoryIds(tx, ctx, slug)),
+        );
+        and.push({ categoryLinks: { some: { categoryId: { in: ids.flat() } } } });
+      }
       for (const a of attr) {
         and.push({
           ProductAttributeProductRel0: {
@@ -574,21 +614,21 @@ export class PublicCatalogService {
   // ---------------------------------------------------------------------------------------------
 
   /** Context resolution, cache lookup and the scoped read in one place. */
-  private cached<T>(
+  private async cached<T>(
     tenant: ResolvedTenant,
     query: ContextQuery,
     resource: string,
     params: Record<string, unknown>,
     load: (tx: Tx, ctx: Ctx) => Promise<T>,
   ): Promise<T> {
-    return this.access.runPublic(tenant.brand.id, async (tx) => {
-      const ctx = await this.context(tx, tenant, query);
-      const key = catalogCacheKey(ctx, resource, params);
-      // The load runs in its own transaction so a cache fill never outlives the request's scope.
-      return this.cache.get(key, () =>
-        this.access.runPublic(ctx.brandId, (inner) => load(inner, ctx)),
-      );
-    });
+    // One transaction after the other, never one inside the other: a request that holds a
+    // connection while asking for a second one can use up the pool and stall every request.
+    const ctx = await this.access.runPublic(tenant.brand.id, (tx) =>
+      this.context(tx, tenant, query),
+    );
+    return this.cache.get(catalogCacheKey(ctx, resource, params), () =>
+      this.access.runPublic(ctx.brandId, (tx) => load(tx, ctx)),
+    );
   }
 
   /**
@@ -722,6 +762,9 @@ export class PublicCatalogService {
     if (products.length === 0) return [];
     const ids = products.map((p) => p.id);
     const offers = await this.offers(tx, ctx, products, match);
+    // How many sizes a product really has, whatever the price or colour filter hides, so a card of
+    // a product with several sizes always offers the choice instead of a plain "+".
+    const allSizes = match ? await this.offers(tx, ctx, products) : offers;
     const media = await tx.productMedia.findMany({
       where: { productId: { in: ids } },
       orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
@@ -748,6 +791,12 @@ export class PublicCatalogService {
           madeToOrder: p.madeToOrder,
           price: { ...lowest, from: p.type === 'VARIABLE' && money.length > 1 },
           image: (mainAsset && images.get(mainAsset)) || null,
+          // A card shows these one after another, and offers the sizes when there are several.
+          images: media
+            .filter((m) => m.productId === p.id)
+            .slice(0, 4)
+            .flatMap((m) => images.get(m.mediaAssetId) ?? []),
+          options: p.type === 'VARIABLE' ? (allSizes.get(p.id)?.length ?? money.length) : 0,
         },
       ];
     });
@@ -1033,9 +1082,11 @@ export class PublicCatalogService {
   }
 
   private async addons(tx: Tx, ctx: Ctx, productId: string) {
-    const groups = await tx.addonGroup.findMany({
-      where: { productId },
-      orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+    const placed =
+      (await new AddonResolver().resolve(tx, ctx.brandId, [productId])).get(productId) ?? [];
+    if (placed.length === 0) return [];
+    const stored = await tx.addonGroup.findMany({
+      where: { id: { in: placed.map((p) => p.groupId) } },
       include: {
         translations: true,
         items: {
@@ -1046,6 +1097,10 @@ export class PublicCatalogService {
           },
         },
       },
+    });
+    const groups = placed.flatMap((place) => {
+      const group = stored.find((s) => s.id === place.groupId);
+      return group ? [{ ...group, place }] : [];
     });
     if (groups.length === 0) return [];
     // Add-ons that are products: sold at that product's own price, only while it is live here.
@@ -1066,6 +1121,21 @@ export class PublicCatalogService {
     const linkedPrices = linked.length
       ? await this.priceRows(tx, ctx, linkedProductIds, linkedVariationIds)
       : [];
+    const ownAssets = groups.flatMap((g) =>
+      g.items.flatMap((i) => (i.mediaAssetId ? [i.mediaAssetId] : [])),
+    );
+    const photos = linked.length
+      ? await tx.productMedia.findMany({
+          where: { productId: { in: linkedProductIds } },
+          orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { mediaAssetId: 'asc' }],
+          select: { productId: true, mediaAssetId: true },
+        })
+      : [];
+    const images = await this.images(tx, ctx, [...ownAssets, ...photos.map((p) => p.mediaAssetId)]);
+    const imageOf = (assetId: string | undefined | null) => {
+      const found = assetId ? images.get(assetId) : undefined;
+      return found ? { alt: found.alt, urls: found.urls } : null;
+    };
     return groups.flatMap((g) => {
       const t = pick(g.translations, ctx.language);
       if (!t) return [];
@@ -1076,10 +1146,12 @@ export class PublicCatalogService {
           if (!price || !label) return []; // an add-on with no price here is not offered here
           return [
             {
+              id: i.id,
               key: i.key,
               kind: i.kind,
               label,
               maxQuantity: i.maxQuantity,
+              image: imageOf(i.mediaAssetId),
               price: {
                 currency: ctx.currency,
                 amount: price.deltaMinor,
@@ -1099,12 +1171,14 @@ export class PublicCatalogService {
         const money = this.money(ctx, row);
         return [
           {
+            id: i.id,
             key: null,
             kind: i.kind,
             label: name,
             maxQuantity: i.maxQuantity,
             productId: product.id,
             variationId: i.addonVariationId,
+            image: imageOf(photos.find((p) => p.productId === product.id)?.mediaAssetId),
             price: { currency: money.currency, amount: money.amount, display: money.display },
           },
         ];
@@ -1113,8 +1187,11 @@ export class PublicCatalogService {
         {
           key: g.key,
           label: t.label,
-          required: g.required,
-          minSelect: g.minSelect,
+          /** Where it applies: the shop shows the sets made for this product first. */
+          level: g.place.level,
+          matched: g.place.matched,
+          required: g.place.matched && g.required,
+          minSelect: g.place.matched ? g.minSelect : 0,
           maxSelect: g.maxSelect,
           items,
         },

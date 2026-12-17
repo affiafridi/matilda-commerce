@@ -1,3 +1,4 @@
+import { featureOn } from '../../features/feature-catalog';
 import { Injectable } from '@nestjs/common';
 import {
   type SeoEntity,
@@ -28,6 +29,7 @@ import {
   localBusiness,
   organizationData,
   productData,
+  faqPage,
 } from './structured-data';
 
 export const publicSeoQuery = publicContextQuery
@@ -118,7 +120,7 @@ export class PublicSeoService {
     if (!place) throw notFound();
     const origin = (market: MarketPlace) => originOf(market.id);
     const at = (market: MarketPlace, language: string, type: SeoPageType, slug?: string | null) =>
-      `${origin(market)}${storefrontPath(market.iso2, language, type, slug)}`;
+      `${origin(market)}${storefrontPath(language, type, slug)}`;
 
     const subject = await this.subject(tx, ctx, query);
     const translated = subject.slugs.has(ctx.language);
@@ -267,20 +269,29 @@ export class PublicSeoService {
   private async home(tx: Tx, ctx: Ctx): Promise<Subject> {
     const found = await this.content.liveHomepage(tx, ctx);
     const t = found && pick(found.snapshot.translations, ctx.language);
-    if (!found || !t) throw notFound();
+    // The home page is always there: without one written in the content editor it is the brand's
+    // designed home, in every language of the market, described by the SEO settings.
+    const brand = t
+      ? null
+      : await tx.brand.findFirstOrThrow({ where: { id: ctx.brandId }, select: { name: true } });
     return {
       type: 'HOME',
-      override: { entity: 'PAGE', id: found.pageId },
-      name: t.title,
-      seoTitle: t.seoTitle ?? null,
-      seoDescription: t.seoDescription ?? null,
-      summary: t.excerpt ?? null,
+      override: found && t ? { entity: 'PAGE', id: found.pageId } : null,
+      name: t?.title ?? brand!.name,
+      seoTitle: t?.seoTitle ?? null,
+      seoDescription: t?.seoDescription ?? null,
+      summary: t?.excerpt ?? null,
       category: null,
       imageId: null,
-      slugs: new Map(found.snapshot.translations.map((x) => [x.language, null])),
+      slugs: new Map(
+        found && t
+          ? found.snapshot.translations.map((x) => [x.language, null])
+          : ctx.languages.map((language) => [language, null]),
+      ),
       availableIn: async (inner, other) => {
         const there = await this.content.liveHomepage(inner, other);
-        return !!there?.snapshot.translations.some((x) => x.language === other.language);
+        if (!there) return true;
+        return there.snapshot.translations.some((x) => x.language === other.language);
       },
       data: async (inner, page) => {
         const { organization } = page.settings;
@@ -375,9 +386,21 @@ export class PublicSeoService {
         const variesBy = [
           ...new Set(variations.flatMap((v) => v.choices.map((c) => c.attributeLabel))),
         ];
+        const reviewsOn = await featureOn(inner, ctx.brandId, 'reviews');
+        const stars = reviewsOn
+          ? await inner.productReview.aggregate({
+              where: { brandId: ctx.brandId, productId: product.id, status: 'APPROVED' },
+              _avg: { rating: true },
+              _count: { _all: true },
+            })
+          : null;
         return [
           productData({
             id: product.id,
+            rating:
+              stars?._avg.rating && stars._count._all
+                ? { average: Math.round(stars._avg.rating * 10) / 10, count: stars._count._all }
+                : null,
             name: t.name,
             description: page.description,
             url: page.url,
@@ -519,7 +542,16 @@ export class PublicSeoService {
           ...(type === 'BLOG_POST' ? [{ name: 'Blog', type, slug: null }] : []),
           { name: t.title, type, slug: null },
         ]);
-        if (type !== 'BLOG_POST') return [trail];
+        // Only questions shown on the page are described.
+        const say = (text: { en: string; ar?: string }) =>
+          (ctx.language === 'ar' && text.ar) || text.en;
+        const questions = snapshot.sections.flatMap((s) =>
+          s.type === 'FAQ' && s.visible
+            ? s.items.map((i) => ({ question: say(i.question), answer: say(i.answer) }))
+            : [],
+        );
+        const faq = questions.length ? [faqPage(questions)] : [];
+        if (type !== 'BLOG_POST') return [trail, ...faq];
         const image = imageId ? (await page.images(inner, [imageId])).get(imageId) : undefined;
         return [
           blogPosting({
@@ -532,6 +564,7 @@ export class PublicSeoService {
             image: image?.url ?? null,
           }),
           trail,
+          ...faq,
         ];
       },
     };

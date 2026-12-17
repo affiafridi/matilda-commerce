@@ -8,6 +8,7 @@ import {
   type ContentStatus,
   type PageSection,
   type PageTranslationInput,
+  RESERVED_CATEGORY_SLUGS,
   contentMachine,
   pageSectionsSchema,
 } from '@matilda/validation';
@@ -118,6 +119,29 @@ function publishErrors(page: PageRow): ApiFieldError[] {
   return errors;
 }
 
+/** A page sits directly under the language, so a category or a shop page may already hold its address. */
+async function assertRootFree(
+  tx: Tx,
+  brandId: string,
+  translations: readonly { language: string; slug: string | null }[],
+): Promise<void> {
+  for (const t of translations) {
+    if (!t.slug) continue;
+    const used =
+      RESERVED_CATEGORY_SLUGS.includes(t.slug) ||
+      (await tx.categoryTranslation.findFirst({
+        where: { brandId, language: t.language, slug: t.slug },
+        select: { slug: true },
+      }));
+    if (used) {
+      throw contentConflict(
+        'ADDRESS_TAKEN',
+        `The address "${t.slug}" is used by a category or a shop page; choose another.`,
+      );
+    }
+  }
+}
+
 const addressTaken = () =>
   contentConflict('ADDRESS_TAKEN', 'Another published page already uses one of these addresses.');
 
@@ -200,6 +224,9 @@ export class ContentPagesService {
           .filter((s) => s.visible)
           .map((s) => {
             if (s.type === 'TEXT') return { type: s.type, html: renderRichText(pick(s.body)) };
+            if (s.type === 'DELIVERY_AREAS') {
+              return { type: s.type, heading: s.heading ? pick(s.heading) || s.heading.en : null };
+            }
             if (s.type === 'FAQ') {
               const local = (t: { en: string; ar?: string }) => pick(t) || t.en;
               return {
@@ -444,6 +471,7 @@ export class ContentPagesService {
                 before.unpublishAt > new Date()
               ? before.unpublishAt
               : null;
+        if (before.kind !== 'HOMEPAGE') await assertRootFree(tx, brandId, before.translations);
         await tx.contentRoute.deleteMany({ where: { pageId: id } });
         await tx.contentPage.update({
           where: { id },

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Expander, toggled } from '@/components/ui/expander';
@@ -267,15 +268,20 @@ function Swatch({ hex, title }: { hex: string | null; title?: string }) {
   );
 }
 
-/** The values of an opened attribute, with a quick way to add one. */
+/** The values of an opened attribute: each one editable where it stands, and a row to add one. */
 function Values({ attribute, canManage }: { attribute: Attribute; canManage: boolean }) {
   const { brandId, api } = useCatalog();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState('');
+  const [arabic, setArabic] = useState('');
   const [hex, setHex] = useState('#c8a2c8');
   const [error, setError] = useState<string | null>(null);
   const isColor = attribute.kind === 'COLOR';
   const name = labelIn(attribute.translations);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'attributes'] });
+  const fail = (e: unknown) =>
+    setError(e instanceof Error && !('status' in e) ? e.message : errorMessage(e));
 
   const add = useMutation({
     mutationFn: () => {
@@ -289,85 +295,234 @@ function Values({ attribute, canManage }: { attribute: Attribute; canManage: boo
         key,
         colorHex: isColor ? hex : null,
         sortOrder: attribute.values.length,
-        translations: translations(label, ''),
+        translations: translations(label, arabic),
       });
     },
     onSuccess: async () => {
       setLabel('');
+      setArabic('');
       setError(null);
-      await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'attributes'] });
+      await refresh();
     },
-    onError: (e) => setError(e instanceof Error && !('status' in e) ? e.message : errorMessage(e)),
+    onError: fail,
   });
 
+  const cols = isColor
+    ? 'grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_5rem_7.5rem]'
+    : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_7.5rem]';
+
   return (
-    <div>
-      {attribute.values.length > 0 && (
-        <table
-          aria-label={`${name} values`}
-          className="w-full rounded-md border border-line bg-surface"
-        >
-          <thead>
-            <tr className="text-xs text-muted">
-              <th scope="col" className="h-8 px-3 text-start font-medium">
-                Value
-              </th>
-              <th scope="col" className="h-8 px-3 text-end font-medium">
-                Products
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {attribute.values.map((v) => (
-              <tr key={v.id} className="border-t border-line">
-                <td className="h-9 px-3">
-                  <span className="flex items-center gap-2">
-                    {isColor && <Swatch hex={v.colorHex} />}
-                    {labelIn(v.translations)}
-                  </span>
-                </td>
-                <td className="px-3 text-end">{v.productCount ?? 0}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="overflow-hidden rounded-md border border-line bg-surface">
+      <div
+        role="row"
+        className={cx(
+          'grid items-center gap-3 border-b border-line px-3 py-2 text-xs text-muted',
+          cols,
+        )}
+      >
+        {isColor && <span>Colour</span>}
+        <span>English</span>
+        <span>Arabic</span>
+        <span className="text-end">Products</span>
+        <span className="sr-only">Actions</span>
+      </div>
+      <ul aria-label={`${name} values`}>
+        {attribute.values.map((v) => (
+          <ValueRowEditor
+            key={v.id}
+            attributeId={attribute.id}
+            value={v}
+            isColor={isColor}
+            cols={cols}
+            canManage={canManage}
+            onSaved={refresh}
+            onError={fail}
+          />
+        ))}
+      </ul>
+      {attribute.values.length === 0 && (
+        <p className="px-3 py-3 text-[13px] text-muted">No values yet.</p>
       )}
       {canManage && (
         <form
           noValidate
-          className="mt-2 flex max-w-md gap-2"
+          className={cx('grid items-center gap-3 border-t border-line bg-raised px-3 py-2.5', cols)}
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate();
           }}
         >
-          <input
-            aria-label={`New ${name} value`}
-            placeholder="New value"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            className={cx(FIELD_CONTROL, 'border-line-strong')}
-          />
           {isColor && (
             <input
               type="color"
               aria-label="Colour of the new value"
               value={hex}
               onChange={(e) => setHex(e.target.value)}
-              className="h-[34px] w-11 shrink-0 rounded-md border border-line-strong bg-surface p-1"
+              className="h-[34px] w-11 rounded-md border border-line-strong bg-surface p-1"
             />
           )}
-          <Button type="submit" busy={add.isPending}>
+          <input
+            aria-label={`New ${name} value in English`}
+            placeholder="New value"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            className={cx(FIELD_CONTROL, 'border-line-strong')}
+          />
+          <input
+            aria-label={`New ${name} value in Arabic`}
+            placeholder="بالعربية"
+            dir="rtl"
+            lang="ar"
+            value={arabic}
+            onChange={(e) => setArabic(e.target.value)}
+            className={cx(FIELD_CONTROL, 'border-line-strong')}
+          />
+          <span />
+          <Button type="submit" busy={add.isPending} className="justify-self-end">
             Add value
           </Button>
         </form>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-danger">
+        <p role="alert" className="border-t border-line px-3 py-2 text-[13px] text-danger">
           {error}
         </p>
       )}
     </div>
+  );
+}
+
+/** One value: its colour, English and Arabic names; Save shows once something changed. */
+function ValueRowEditor({
+  attributeId,
+  value,
+  isColor,
+  cols,
+  canManage,
+  onSaved,
+  onError,
+}: {
+  attributeId: string;
+  value: Attribute['values'][number];
+  isColor: boolean;
+  cols: string;
+  canManage: boolean;
+  onSaved: () => Promise<unknown>;
+  onError: (e: unknown) => void;
+}) {
+  const { api } = useCatalog();
+  const start = {
+    en: labelOf(value.translations, 'en'),
+    ar: labelOf(value.translations, 'ar'),
+    hex: value.colorHex ?? '#dddddd',
+  };
+  const [d, setD] = useState(start);
+  const [confirm, setConfirm] = useState(false);
+  const changed = d.en !== start.en || d.ar !== start.ar || (isColor && d.hex !== start.hex);
+  const base = `attributes/${attributeId}/values/${value.id}`;
+  const used = (value.productCount ?? 0) > 0;
+  const label = start.en || value.key;
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!d.en.trim()) throw new Error('Every value needs an English name.');
+      if (isColor && d.hex !== start.hex) {
+        await api.patch(base, { key: value.key, colorHex: d.hex, sortOrder: value.sortOrder });
+      }
+      if (d.en.trim() !== start.en)
+        await api.put(`${base}/translations/en`, { label: d.en.trim() });
+      if (d.ar.trim() !== start.ar) {
+        if (d.ar.trim()) await api.put(`${base}/translations/ar`, { label: d.ar.trim() });
+        else await api.del(`${base}/translations/ar`);
+      }
+    },
+    onSuccess: onSaved,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del(base),
+    onSuccess: async () => {
+      setConfirm(false);
+      await onSaved();
+    },
+    onError: (e) => {
+      setConfirm(false);
+      onError(e);
+    },
+  });
+
+  return (
+    <li
+      className={cx('grid items-center gap-3 border-b border-line px-3 py-2 last:border-b-0', cols)}
+    >
+      {isColor && (
+        <input
+          type="color"
+          aria-label={`Colour of ${label}`}
+          disabled={!canManage}
+          value={d.hex}
+          onChange={(e) => setD({ ...d, hex: e.target.value })}
+          className="h-[34px] w-11 rounded-md border border-line-strong bg-surface p-1 disabled:opacity-60"
+        />
+      )}
+      <input
+        aria-label={`${label} in English`}
+        disabled={!canManage}
+        value={d.en}
+        onChange={(e) => setD({ ...d, en: e.target.value })}
+        className={cx(FIELD_CONTROL, 'border-transparent hover:border-line-strong')}
+      />
+      <input
+        aria-label={`${label} in Arabic`}
+        dir="rtl"
+        lang="ar"
+        disabled={!canManage}
+        placeholder="Not translated"
+        value={d.ar}
+        onChange={(e) => setD({ ...d, ar: e.target.value })}
+        className={cx(
+          FIELD_CONTROL,
+          'border-transparent hover:border-line-strong',
+          !d.ar && 'placeholder:text-warn',
+        )}
+      />
+      <span className="tabular text-end text-[13px] text-ink-2">{value.productCount ?? 0}</span>
+      <span className="flex justify-end gap-1">
+        {canManage && changed && (
+          <>
+            <Button size="sm" variant="quiet" onClick={() => setD(start)}>
+              Undo
+            </Button>
+            <Button size="sm" variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+              Save
+            </Button>
+          </>
+        )}
+        {canManage && !changed && (
+          <button
+            type="button"
+            aria-label={used ? `${label} is used by products` : `Delete ${label}`}
+            title={used ? 'Used by products, so it cannot be deleted' : `Delete ${label}`}
+            disabled={used}
+            onClick={() => setConfirm(true)}
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-danger-bg hover:text-danger disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted"
+          >
+            <Trash2 size={14} aria-hidden />
+          </button>
+        )}
+      </span>
+      <ConfirmDialog
+        open={confirm}
+        title={`Delete ${label}?`}
+        confirmLabel="Delete value"
+        danger
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate()}
+        onCancel={() => setConfirm(false)}
+      >
+        No product uses it. It disappears from the shop’s filters.
+      </ConfirmDialog>
+    </li>
   );
 }
 

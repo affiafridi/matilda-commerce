@@ -179,7 +179,7 @@ describe('access control (database)', () => {
       expect(perms.map((p) => p.permissionKey)).toEqual(['orders.view']);
     });
 
-    it('is read-only for the runtime role (permissions and system roles)', async () => {
+    it('keeps Super Admin fixed, and built-in roles undeletable, for the runtime role', async () => {
       const sa = await systemRole(SUPER_ADMIN_SYSTEM_KEY);
       await expect(
         app.role.update({ where: { id: sa.id }, data: { name: 'Hacked' } }),
@@ -193,6 +193,15 @@ describe('access control (database)', () => {
         app.permission.create({ data: { key: 'x.y', groupName: 'x', description: 'x' } }),
       ).rejects.toThrow();
       expect((await systemRole(SUPER_ADMIN_SYSTEM_KEY)).name).toBe('Super Admin');
+      // Other built-in roles can be edited, but not removed.
+      const bm = await systemRole('branch_manager');
+      await app.rolePermission.deleteMany({
+        where: { roleId: bm.id, permissionKey: 'inventory.adjust' },
+      });
+      await expect(app.role.delete({ where: { id: bm.id } })).rejects.toThrow();
+      await app.rolePermission.create({
+        data: { roleId: bm.id, permissionKey: 'inventory.adjust' },
+      });
     });
   });
 
@@ -268,7 +277,8 @@ describe('access control (database)', () => {
         roles.createCustom(actor, { name: 'Bad', permissions: ['no.such'] }),
       ).rejects.toMatchObject({ code: 'UNKNOWN_PERMISSION' });
       const sys = await systemRole('branch_manager');
-      await expect(roles.updateCustom(actor, sys.id, { name: 'x' })).rejects.toMatchObject({
+      const sa = await systemRole(SUPER_ADMIN_SYSTEM_KEY);
+      await expect(roles.updateCustom(actor, sa.id, { name: 'x' })).rejects.toMatchObject({
         code: 'SYSTEM_ROLE_IMMUTABLE',
       });
       await expect(roles.deleteCustom(sys.id)).rejects.toMatchObject({

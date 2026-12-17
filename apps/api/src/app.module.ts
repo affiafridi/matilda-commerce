@@ -10,6 +10,9 @@ import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './modules/health/health.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { IamModule } from './modules/iam/iam.module';
+import { FeaturesModule } from './modules/features/features.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { CustomerAddressesModule } from './modules/customer-addresses/customer-addresses.module';
 import { CustomerAuthModule } from './modules/customer-auth/customer-auth.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { StaffAuthModule } from './modules/staff-auth/staff-auth.module';
@@ -49,6 +52,9 @@ import { StaffCustomersModule } from './modules/customers/customers.module';
     StaffAuthModule,
     AdminModule,
     CustomerAuthModule,
+    CustomerAddressesModule,
+    ReviewsModule,
+    FeaturesModule,
     IamModule,
     CatalogModule,
     JobsModule,

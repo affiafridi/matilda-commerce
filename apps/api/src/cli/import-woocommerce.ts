@@ -13,7 +13,7 @@ import { AppModule } from '../app.module';
 import { PrismaService } from '../database/prisma.service';
 import { withScope } from '../database/scope';
 import type { AdminActor } from '../modules/admin/admin-common';
-import { AddonsService, putAddonsBody } from '../modules/catalog/addons.service';
+import { ExtrasService, extrasGroupBody } from '../modules/catalog/extras.service';
 import { AttributesService, createAttributeBody } from '../modules/catalog/attributes.service';
 import { PricingService, putPricesBody } from '../modules/catalog/pricing.service';
 import { ProductsService, createProductBody } from '../modules/catalog/products.service';
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     const attributes = app.get(AttributesService);
     const variations = app.get(VariationsService);
     const pricing = app.get(PricingService);
-    const addons = app.get(AddonsService);
+    const extras = app.get(ExtrasService);
 
     const { brandId, marketId } = await withScope(
       prisma.client,
@@ -239,6 +239,23 @@ async function main(): Promise<void> {
       { key: 'cards', translations: en('Add a card'), items: addonItems('card'), sortOrder: 1 },
     ].filter((g) => g.items.length > 0);
 
+    // Balloons and cards are sets of the extras library, shown on every product (admin can narrow
+    // that to categories later); a set already in the library is left as the owner edited it.
+    const library = (await extras.list(staff, brandId)) as { groups: Array<{ key: string }> };
+    for (const group of groups) {
+      if (library.groups.some((l) => l.key === group.key)) continue;
+      const made = (await extras.create(
+        staff,
+        brandId,
+        extrasGroupBody.parse({ ...group, browsable: false }),
+      )) as { id: string };
+      await extras.putAssignments(staff, brandId, made.id, {
+        assignments: [
+          { scope: 'BRAND', effect: 'SHOW', sortOrder: 0, startsAt: null, endsAt: null },
+        ],
+      });
+    }
+
     const takenSlugs = new Set(existing.slugs);
     const report = [
       ['Product', 'Status here', 'Suggested colours (please check)', 'Notes']
@@ -371,9 +388,6 @@ async function main(): Promise<void> {
         marketIds: [marketId],
         branchIds: [],
       });
-      if (groups.length) {
-        await addons.put(staff, brandId, product.id, putAddonsBody.parse({ groups }));
-      }
 
       const publish = source['Published'] === '1' && complete;
       if (publish) await products.setStatus(staff, brandId, product.id, 'publish');
