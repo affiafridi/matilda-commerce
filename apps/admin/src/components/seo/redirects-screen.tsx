@@ -72,6 +72,7 @@ export function RedirectsScreen() {
     <>
       <PageHeader
         title="Redirects"
+        lede="Send visitors and Google from an old web address to a new one, for example after a product is renamed, so old links keep working."
         actions={
           canEdit &&
           brandId && (

@@ -13,10 +13,13 @@ import {
   type TimelineEntry,
   canEditOrder,
   canReprice,
+  dayText,
   isOpenOrder,
   money,
+  nextStep,
   originLabel,
   progress,
+  slotText,
   textOf,
   words,
 } from '@/lib/commerce';
@@ -125,8 +128,22 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
     ['ASSIGNED', 'OUT_FOR_DELIVERY'].includes(a.status),
   );
   const pickup = o?.delivery.methodKind === 'PICKUP';
-  const state = o
-    ? progress({ ...o, deliveryDate: o.delivery.date }, new Date().toLocaleDateString('en-CA'))
+  // The usual next step once a branch has the order: the header offers it as the main button.
+  const needsRider =
+    !!o &&
+    can.rider &&
+    !pickup &&
+    !!o.delivery.branchId &&
+    ['CONFIRMED', 'IN_PROGRESS'].includes(o.status) &&
+    ['UNASSIGNED', 'FAILED_DELIVERY'].includes(o.fulfillmentStatus);
+  const today = new Date().toLocaleDateString('en-CA');
+  const state = o ? progress({ ...o, deliveryDate: o.delivery.date }, today) : null;
+  const next = o
+    ? nextStep(
+        { ...o, currency: o.totals.currency, collectMinor: due },
+        today,
+        activeTrip ? nameOf(activeTrip.riderStaffId) : null,
+      )
     : null;
 
   const address = o
@@ -184,13 +201,22 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
                 </Button>
               )}
               {canTakePayment && (
-                <Button variant="primary" onClick={() => setPanel('payment')}>
+                // Cash on delivery is collected by the rider; recording it here is the exception.
+                <Button
+                  variant={o.paymentStatus === 'COD_PENDING' ? 'secondary' : 'primary'}
+                  onClick={() => setPanel('payment')}
+                >
                   Record a payment
                 </Button>
               )}
               {can.assign && open && !o.delivery.branchId && (
                 <Button variant="primary" onClick={() => setPanel('branch')}>
                   Assign a branch
+                </Button>
+              )}
+              {needsRider && (
+                <Button variant="primary" onClick={() => setPanel('rider')}>
+                  Assign a rider
                 </Button>
               )}
             </div>
@@ -220,10 +246,16 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
               Cancelled: {o.cancelReason}
             </Alert>
           )}
+          {next && (
+            <Alert tone={next.tone} className="mb-4">
+              <strong>Next step: </strong>
+              {next.text}
+            </Alert>
+          )}
           <SplitLayout
             main={
               <>
-                <Progress order={o} pickup={pickup} />
+                <Progress order={o} pickup={pickup} today={today} />
                 <section aria-labelledby="items-h" className={CARD}>
                   <div className="flex items-center justify-between px-4 py-3">
                     <h2 id="items-h" className="text-sm font-semibold">
@@ -524,12 +556,14 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
                   {o.deliveryAddress.notes && <p>{o.deliveryAddress.notes}</p>}
                 </Block>
                 <Block title="Delivery">
-                  <p>
+                  <p className="font-medium">
                     {o.delivery.date
-                      ? `${o.delivery.date}, ${o.delivery.start ?? ''} to ${o.delivery.end ?? ''}`
+                      ? `${dayText(o.delivery.date, today)}, ${slotText(o.delivery.start, o.delivery.end)}`
                       : '—'}
-                    {o.delivery.methodKind ? ` · ${words(o.delivery.methodKind)}` : ''}
                   </p>
+                  {o.delivery.methodKind && (
+                    <p className="text-muted">{words(o.delivery.methodKind)}</p>
+                  )}
                   <p className="text-muted">
                     {o.delivery.branchId
                       ? `From ${branchName(o.delivery.branchId)}`
@@ -554,10 +588,10 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
                   {o.payment ? (
                     <>
                       <p>
-                        {words(o.payment.provider)} · {words(o.payment.status)}
+                        {words(o.payment.provider)} · {words(o.paymentStatus)}
                       </p>
                       <p className="text-muted">
-                        Received {money(o.payment.paidMinor, o.totals.currency)}, due{' '}
+                        Received {money(o.payment.paidMinor, o.totals.currency)}, still to pay{' '}
                         {money(due, o.totals.currency)}
                         {o.payment.refundedMinor > 0 &&
                           `, refunded ${money(o.payment.refundedMinor, o.totals.currency)}`}
@@ -572,36 +606,42 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
                     <p className="text-muted">No payment has been started.</p>
                   )}
                 </Block>
-                <Block title="Origin">
-                  <p>{originLabel(o.originChannel)}</p>
-                  {o.attribution && (
-                    <>
-                      {o.attribution.source && (
-                        <p className="text-muted">
-                          Source{' '}
-                          {[o.attribution.source, o.attribution.medium].filter(Boolean).join(' / ')}
-                        </p>
-                      )}
-                      {o.attribution.campaign && (
-                        <p className="text-muted">Campaign {o.attribution.campaign}</p>
-                      )}
-                      {o.attribution.landingPath && (
-                        <p className="break-all text-muted">
-                          Landed on {o.attribution.landingPath}
-                        </p>
-                      )}
-                      {o.attribution.first && (
-                        <p className="text-muted">
-                          First visit {formatDateTime(o.attribution.first.at)},{' '}
-                          {originLabel(o.attribution.first.channel).toLowerCase()}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </Block>
+                {(o.originChannel || o.attribution) && (
+                  <Block title="Where the customer came from">
+                    <p>{originLabel(o.originChannel)}</p>
+                    {o.attribution && (
+                      <>
+                        {o.attribution.source && (
+                          <p className="text-muted">
+                            Source{' '}
+                            {[o.attribution.source, o.attribution.medium]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          </p>
+                        )}
+                        {o.attribution.campaign && (
+                          <p className="text-muted">Campaign {o.attribution.campaign}</p>
+                        )}
+                        {o.attribution.landingPath && (
+                          <p className="break-all text-muted">
+                            Landed on {o.attribution.landingPath}
+                          </p>
+                        )}
+                        {o.attribution.first && (
+                          <p className="text-muted">
+                            First visit {formatDateTime(o.attribution.first.at)},{' '}
+                            {originLabel(o.attribution.first.channel).toLowerCase()}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </Block>
+                )}
                 <Block title="Order">
                   <p className="text-muted">
-                    {words(o.source)} · version {o.currentRevision}
+                    {words(o.source)}
+                    {o.currentRevision === 2 && ' · changed once'}
+                    {o.currentRevision > 2 && ` · changed ${o.currentRevision - 1} times`}
                   </p>
                   <p className="text-muted">Placed {formatDateTime(o.placedAt)}</p>
                 </Block>

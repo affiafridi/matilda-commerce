@@ -82,7 +82,7 @@ export function RefundsScreen() {
             loading={list.isPending}
             error={list.isError ? errorMessage(list.error, 'We could not load refunds.') : null}
             onRetry={() => void list.refetch()}
-            empty="No refunds."
+            empty="No refunds. To refund an order, open it and choose More actions, then Ask for a refund. It appears here for approval."
             columns={[
               { id: 'at', header: 'Asked', cell: (r) => formatDateTime(r.requestedAt) },
               {

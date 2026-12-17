@@ -22,10 +22,13 @@ import {
   originLabel,
   PAYMENT_STATUSES,
   type OrderRow,
+  dayText,
   money,
   progress,
+  slotText,
   words,
 } from '@/lib/commerce';
+import { cx } from '@/components/ui/primitives';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 
 const PAGE_SIZE = 25;
@@ -63,19 +66,6 @@ function viewFilters(view: string) {
     deliveryTo: view === 'today' ? today : '',
   };
 }
-
-const slot = (o: OrderRow) =>
-  o.slotStart ? `${o.slotStart.replace(':00', '')}–${o.slotEnd?.replace(':00', '')}` : '';
-const dateWord = (date: string) =>
-  date === dayFrom(0)
-    ? 'Today'
-    : date === dayFrom(1)
-      ? 'Tomorrow'
-      : new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        });
 
 /** Orders of the brand within the signed-in person's scope, with the filters dispatch uses. */
 export function OrdersScreen({ startView = 'all' }: { startView?: string }) {
@@ -195,8 +185,8 @@ export function OrdersScreen({ startView = 'all' }: { startView?: string }) {
                 'branchId',
                 branches.map((b) => [b.id, b.name] as const),
               )}
-            {chip('Channel', 'source', names(ORDER_SOURCES))}
-            {chip('Origin', 'origin', ORIGIN_OPTIONS)}
+            {chip('Taken via', 'source', names(ORDER_SOURCES))}
+            {chip('Came from', 'origin', ORIGIN_OPTIONS)}
             <DateRangeFilter
               label="Delivery"
               from={filters.deliveryFrom}
@@ -245,9 +235,14 @@ export function OrdersScreen({ startView = 'all' }: { startView?: string }) {
                 cell: (o) => (
                   <>
                     <span
-                      className={progress(o, today).tone === 'danger' ? 'text-danger' : undefined}
+                      className={cx(
+                        'whitespace-nowrap',
+                        progress(o, today).tone === 'danger' && 'font-medium text-danger',
+                      )}
                     >
-                      {o.deliveryDate ? `${dateWord(o.deliveryDate)} ${slot(o)}` : '—'}
+                      {o.deliveryDate
+                        ? `${dayText(o.deliveryDate, today)}, ${slotText(o.slotStart, o.slotEnd)}`
+                        : '—'}
                     </span>
                     {o.deliveryArea && (
                       <span className="block text-xs text-muted">{o.deliveryArea}</span>
@@ -286,11 +281,11 @@ export function OrdersScreen({ startView = 'all' }: { startView?: string }) {
               },
               {
                 id: 'origin',
-                header: 'Origin',
+                header: 'Came from',
                 cell: (o) => (
                   <>
                     <span className={o.originChannel ? undefined : 'text-muted'}>
-                      {originLabel(o.originChannel)}
+                      {o.originChannel ? originLabel(o.originChannel) : '—'}
                     </span>
                     {(o.originSource || o.originCampaign) && (
                       <span className="block text-xs text-muted">

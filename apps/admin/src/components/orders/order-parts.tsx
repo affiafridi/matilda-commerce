@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/auth';
-import { type OrderDetail, type TimelineEntry, words } from '@/lib/commerce';
+import { type OrderDetail, type TimelineEntry, dayText, slotText, words } from '@/lib/commerce';
 import { formatDateTime } from '@/lib/forms';
 import { useBrandApi } from '@/lib/ops';
 import { useDismiss } from '../shell/use-dismiss';
@@ -70,7 +70,15 @@ export function MoreActions({
 }
 
 /** Where the order is on its way from received to delivered. */
-export function Progress({ order: o, pickup }: { order: OrderDetail; pickup: boolean }) {
+export function Progress({
+  order: o,
+  pickup,
+  today,
+}: {
+  order: OrderDetail;
+  pickup: boolean;
+  today: string;
+}) {
   const steps = pickup
     ? ['Received', 'Confirmed', 'In production', 'Ready', 'Picked up']
     : ['Received', 'Confirmed', 'In production', 'Ready', 'Out for delivery', 'Delivered'];
@@ -94,8 +102,8 @@ export function Progress({ order: o, pickup }: { order: OrderDetail; pickup: boo
         </h2>
         {o.delivery.date && (
           <p className="text-[13px] text-muted">
-            Due {o.delivery.date}
-            {o.delivery.start ? `, ${o.delivery.start}–${o.delivery.end}` : ''}
+            {pickup ? 'Collect' : 'Deliver'} {dayText(o.delivery.date, today)}
+            {o.delivery.start ? `, ${slotText(o.delivery.start, o.delivery.end)}` : ''}
           </p>
         )}
       </div>

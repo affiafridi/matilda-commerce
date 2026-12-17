@@ -2,6 +2,16 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-17 — Orders made clearer for coordinators; short page explanations
+
+- Order page: a "Next step" line under the title says what to do now (waiting for payment, choose a branch, prepare and assign a rider, out for delivery, delivery failed, ready for pickup), says when the order is late, and how much cash the rider collects for cash on delivery. "Assign a rider" is the main button when an order needs one.
+- Plain words everywhere: "Waiting for payment", "Cash to collect", "Part paid", "Delivery failed", "Ready for pickup", "Cash on delivery". Delivery times read "Mon 14 Dec, 1–3 PM" (Today and Tomorrow where it applies) instead of "2026-12-14 13:00–15:00".
+- Order list: progress reads "Late, not started", "Today, rider assigned" and so on instead of a red "Not started" on every order; "Taken via" and "Came from" replace "Channel" and "Origin".
+- New order: numbered steps (where and how, items, customer, recipient and delivery, card message), "Same as customer" for the recipient, related fields side by side, and a note on what happens after the order is created. Delivery times are grouped by day as choices showing the fee or "Free".
+- Sizes and options show their names (for example "Number of stems: 18") instead of stock codes in New order, Stock, Transfers and Branch assignment. An order item without a chosen size now says "choose the size or option" instead of the server's "Variation not found".
+- Deliveries, Production and Refunds explain where their rows come from and what to do when they are empty.
+- Inventory, Customers, Promotions, Campaigns, Content and Search & SEO pages each have a one-line explanation. The Campaigns warning about email shows only when no email sending is set up, with a link to Email sending.
+
 ## 2026-12-17 — Admin settings screens made easier to follow
 
 - Email: order-alert addresses containing the letter "s" (for example sales@…) were refused and typed lists were cut at every "s"; the address check now works. The Save button reads "Save alert addresses".

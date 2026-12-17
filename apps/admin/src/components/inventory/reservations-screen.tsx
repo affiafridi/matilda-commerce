@@ -89,7 +89,10 @@ export function ReservationsScreen() {
 
   return (
     <>
-      <PageHeader title="Reservations" />
+      <PageHeader
+        title="Reservations"
+        lede="Stock and delivery times held for shoppers while they pay. Holds end on their own when the order is placed or the time runs out, so this page is mainly for checking."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Reservations" />
       ) : (

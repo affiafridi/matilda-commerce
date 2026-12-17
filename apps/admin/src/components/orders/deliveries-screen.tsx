@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { DataTable, PageHeader, SelectField, StatusTag, Toolbar } from '@/components/ui/kit';
 import { TextField } from '@/components/ui/primitives';
 import { errorMessage } from '@/lib/auth';
-import { type DeliveryTrip, money, words } from '@/lib/commerce';
+import { type DeliveryTrip, dayText, money, slotText, words } from '@/lib/commerce';
 import { formatDateTime } from '@/lib/forms';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { useStaffNames } from './shared';
@@ -20,6 +20,7 @@ export function DeliveriesScreen() {
   const [branchId, setBranchId] = useState('');
   const [date, setDate] = useState('');
   const [status, setStatus] = useState('');
+  const today = new Date().toLocaleDateString('en-CA');
 
   const board = useQuery({
     queryKey: ['orders', brandId, 'deliveries', branchId, date, status],
@@ -37,6 +38,13 @@ export function DeliveriesScreen() {
   return (
     <>
       <PageHeader title="Deliveries" />
+      <p className="-mt-2 mb-4 max-w-prose text-[13px] text-muted">
+        Orders that have a rider, and how each trip went. Orders still waiting for a rider are under{' '}
+        <Link href="/orders?view=unassigned" className="text-link underline underline-offset-2">
+          Orders, Not assigned
+        </Link>
+        ; open one and press Assign a rider.
+      </p>
       {!brandId ? (
         <NeedsBrand ready={ready} what="Deliveries" />
       ) : (
@@ -93,13 +101,12 @@ export function DeliveriesScreen() {
                 id: 'when',
                 header: 'Day and time',
                 cell: (t) => (
-                  <>
-                    {t.order.deliveryDate ?? '—'}
+                  <span className="whitespace-nowrap">
+                    {t.order.deliveryDate ? dayText(t.order.deliveryDate, today) : '—'}
                     <span className="block text-xs text-muted">
-                      {t.order.slotStart ?? ''}
-                      {t.order.slotEnd ? ` to ${t.order.slotEnd}` : ''}
+                      {slotText(t.order.slotStart, t.order.slotEnd)}
                     </span>
-                  </>
+                  </span>
                 ),
               },
               {
@@ -108,7 +115,7 @@ export function DeliveriesScreen() {
                 cell: (t) => (
                   <Link
                     href={`/orders/${t.order.id}`}
-                    className="underline-offset-2 hover:underline"
+                    className="font-semibold underline-offset-2 hover:underline"
                   >
                     {t.order.number}
                   </Link>
@@ -139,7 +146,14 @@ export function DeliveriesScreen() {
               {
                 id: 'rider',
                 header: 'Rider',
-                cell: (t) => `${nameOf(t.riderStaffId)} (try ${t.attempt})`,
+                cell: (t) => (
+                  <>
+                    {nameOf(t.riderStaffId)}
+                    {t.attempt > 1 && (
+                      <span className="block text-xs text-muted">Try {t.attempt}</span>
+                    )}
+                  </>
+                ),
               },
               {
                 id: 'status',
@@ -160,7 +174,7 @@ export function DeliveriesScreen() {
               },
               {
                 id: 'collect',
-                header: 'Collect',
+                header: 'Cash to collect',
                 className: 'text-end',
                 cell: (t) =>
                   t.order.collect

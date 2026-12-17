@@ -8,6 +8,7 @@ import {
   type CampaignKind,
   type CampaignStatus,
 } from '@matilda/validation';
+import Link from 'next/link';
 import { useState } from 'react';
 import { MarketField } from '@/components/content/shared';
 import { TextAreaField } from '@/components/orders/shared';
@@ -28,6 +29,7 @@ import { useCan } from '@/lib/auth';
 import { LANGUAGES, fromLocalInput, toLocalInput } from '@/lib/catalog';
 import { words } from '@/lib/commerce';
 import { problemText } from '@/lib/content';
+import { http } from '@/lib/http';
 import { NeedsBrand, toInt, useBrandApi } from '@/lib/ops';
 import { formatDateTime } from '@/lib/forms';
 
@@ -65,10 +67,28 @@ export function CampaignsScreen() {
         `?page=${page}${status ? `&status=${status}` : ''}`,
       ),
   });
+  // Campaigns go out through the brand's email account, or the default sender when it has none.
+  // Without permission to read those settings nothing is said either way.
+  const sending = useQuery({
+    queryKey: ['email-settings', 'can-send', brandId],
+    enabled: !!brandId,
+    retry: false,
+    queryFn: async () => {
+      const brand = await http.get<{ configured: boolean; enabled: boolean }>(
+        `/admin/brands/${brandId}/email/settings`,
+      );
+      if (brand.configured && brand.enabled) return true;
+      const fallback = await http.get<{ configured: boolean; enabled: boolean }>(
+        '/admin/email/platform',
+      );
+      return fallback.configured && fallback.enabled;
+    },
+  });
   return (
     <>
       <PageHeader
         title="Campaigns"
+        lede="Emails to customers who agreed to receive offers: a one-time message, or a reminder to shoppers who left items in their cart."
         actions={
           canEdit &&
           brandId && (
@@ -82,9 +102,16 @@ export function CampaignsScreen() {
         <NeedsBrand ready={ready} what="Campaigns" />
       ) : (
         <>
-          <Alert tone="warn" className="mb-3">
-            No email service is connected yet, so messages are recorded but not delivered.
-          </Alert>
+          {sending.data === false && (
+            <Alert tone="warn" className="mb-3">
+              Email sending is not set up, so campaign messages are recorded but not delivered. Set
+              it up under{' '}
+              <Link href="/email" className="underline underline-offset-2">
+                Settings, Email sending
+              </Link>
+              .
+            </Alert>
+          )}
           <Toolbar>
             <SelectField
               compact

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useScope } from '@/components/scope-context';
 import { Alert } from '@/components/ui/primitives';
+import { type Attribute, itemsOf, labelIn } from '@/lib/catalog';
 import { http } from '@/lib/http';
 import type { Branch, Market } from '@/lib/types';
 
@@ -93,6 +94,10 @@ export interface CatalogProduct {
 export interface CatalogVariation {
   id: string;
   sku: string;
+  active?: boolean;
+  values?: Array<{ attributeId: string; attributeValueId: string }>;
+  /** "Number of stems: 18"; the SKU when the attribute names are not known. */
+  label: string;
 }
 
 export const productName = (p: Pick<CatalogProduct, 'translations'>) =>
@@ -121,16 +126,46 @@ export function useProducts(brandId: string | null) {
   };
 }
 
-/** SKUs of a variable product's variations, for the item picker. */
+/**
+ * A variable product's variations for pickers and lists, each with a readable `label` such as
+ * "Number of stems: 18" built from the attribute names; the SKU only when no name is known.
+ */
 export function useVariations(brandId: string | null, productId: string | null) {
-  return useQuery({
+  const attributes = useQuery({
+    queryKey: ['catalog', brandId, 'attributes'],
+    enabled: !!brandId && !!productId,
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      itemsOf(
+        await http.get<Attribute[] | { items: Attribute[] }>(
+          `/admin/brands/${brandId}/catalog/attributes?pageSize=200`,
+        ),
+      ),
+  });
+  const variations = useQuery({
     queryKey: ['ops', brandId, 'variations', productId],
     enabled: !!brandId && !!productId,
     queryFn: () =>
-      http.get<CatalogVariation[]>(
+      http.get<Omit<CatalogVariation, 'label'>[]>(
         `/admin/brands/${brandId}/catalog/products/${productId}/variations`,
       ),
   });
+  const data = useMemo(
+    () =>
+      variations.data?.map((v): CatalogVariation => {
+        const label = (v.values ?? [])
+          .map((x) => {
+            const a = attributes.data?.find((y) => y.id === x.attributeId);
+            const value = a?.values.find((y) => y.id === x.attributeValueId);
+            return a && value ? `${labelIn(a.translations)}: ${labelIn(value.translations)}` : '';
+          })
+          .filter(Boolean)
+          .join(' / ');
+        return { ...v, label: label || v.sku };
+      }),
+    [variations.data, attributes.data],
+  );
+  return { data, isPending: variations.isPending };
 }
 
 export const WEEKDAYS = [

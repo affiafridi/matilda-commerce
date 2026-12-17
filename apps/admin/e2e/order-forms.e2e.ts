@@ -185,7 +185,10 @@ test.describe('Super Admin', () => {
     }
     await page.getByLabel('Delivery area').selectOption({ label: 'Jumeirah' });
     await page.getByRole('button', { name: 'Show delivery times' }).click();
-    await page.getByRole('radio', { name: /2027-01-15, 10:00 to 14:00/ }).check();
+    await page
+      .getByRole('group', { name: 'Fri 15 Jan' })
+      .getByRole('radio', { name: /10 AM–2 PM/ })
+      .check();
     await page.getByLabel('Delivery fee (AED)').fill('10');
 
     // A price change without a reason is stopped before it is sent.
@@ -193,7 +196,7 @@ test.describe('Super Admin', () => {
     await expect(page.getByRole('alert').first()).toContainText(/reason/i);
     expect(sent).toBeUndefined();
 
-    await page.getByLabel('Reason').fill('Agreed on the phone');
+    await page.getByLabel('Reason for the change').fill('Agreed on the phone');
     await page.getByRole('button', { name: 'Create order' }).click();
     await expect(page.getByRole('heading', { name: 'E2E-000001' })).toBeVisible();
 

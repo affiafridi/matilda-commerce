@@ -372,7 +372,7 @@ function Tester({ marketId }: { marketId: string }) {
             <option value="">Choose a variation</option>
             {variations.data?.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.sku}
+                {v.label}
               </option>
             ))}
           </SelectField>

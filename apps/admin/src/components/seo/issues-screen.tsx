@@ -75,7 +75,10 @@ export function IssuesScreen() {
 
   return (
     <>
-      <PageHeader title="Search checks" />
+      <PageHeader
+        title="Search checks"
+        lede="Problems that can hurt how the website shows in Google, such as a missing description or a broken link. Press Search options on a row to fix it."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Search checks" />
       ) : (
