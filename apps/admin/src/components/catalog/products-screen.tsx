@@ -277,7 +277,7 @@ export function ProductsScreen() {
               {
                 id: 'sizes',
                 header: 'Sizes',
-                className: 'text-muted',
+                className: 'whitespace-nowrap text-muted',
                 cell: (x) =>
                   x.type === 'VARIABLE'
                     ? `${x.variationCount ?? 0} ${x.variationCount === 1 ? 'size' : 'sizes'}`

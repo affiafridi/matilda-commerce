@@ -59,7 +59,10 @@ export function ExtrasScreen() {
       header: 'Set',
       cell: (r) => (
         <div className="flex items-center gap-3 py-1.5">
-          <SetThumbs preview={r.preview} total={r.itemCount} />
+          {/* Room for four overlapping tiles, so every set name starts at the same place. */}
+          <span className="w-34 shrink-0">
+            <SetThumbs preview={r.preview} total={r.itemCount} />
+          </span>
           <span className="flex min-w-0 flex-col">
             <Link
               href={`/extras/${r.id}`}
