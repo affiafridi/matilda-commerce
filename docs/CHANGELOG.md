@@ -9,6 +9,8 @@ Records important project changes. Newest first.
 - Every panel has the same header (title, rule, period or link on the right). "Needs your attention" shows a count and full-row links.
 - Delivery slots: times no longer wrap, counts line up on the right, and the legend sits under the bars.
 - By branch, Where orders came from and Best sellers say which period they cover; a best seller links to its product.
+- Delivery methods and fees: the "Fees by zone" list no longer shows "No fees yet" when the fees load before the zones; each fee and the fee form's method list name the kind (Same day, Next day, Scheduled).
+- Development database only: Dubai had a Same day fee but no Next day or Scheduled fee, so "Tomorrow" and later dates offered no times. Both were added at AED 0 through the admin.
 
 ## 2026-12-14 — Admin catalog screens made easier to use
 
