@@ -87,7 +87,7 @@ export default function MarketsPage() {
               <button
                 type="button"
                 onClick={() => setEditing(m)}
-                className="font-medium underline-offset-2 hover:underline"
+                className="text-start font-medium underline-offset-2 hover:underline"
               >
                 {m.country.name} <span className="text-muted">({m.code})</span>
               </button>
@@ -99,18 +99,15 @@ export default function MarketsPage() {
           {
             id: 'cur',
             header: 'Currencies',
-            cell: (m) =>
-              m.currencies.map((c) => c.currencyCode + (c.isDefault ? '*' : '')).join(', '),
+            cell: (m) => <Codes items={m.currencies.map((c) => [c.currencyCode, c.isDefault])} />,
           },
           {
             id: 'lang',
             header: 'Languages',
-            cell: (m) =>
-              m.languages.map((l) => l.languageCode + (l.isDefault ? '*' : '')).join(', '),
+            cell: (m) => <Codes items={m.languages.map((l) => [l.languageCode, l.isDefault])} />,
           },
         ]}
       />
-      <p className="mt-2 text-xs text-muted">* default</p>
       <MarketDrawer
         target={editing}
         canManage={canManage}
@@ -119,6 +116,22 @@ export default function MarketsPage() {
         onClose={() => setEditing(null)}
       />
     </>
+  );
+}
+
+/** Currency or language codes, the default one first and marked. */
+function Codes({ items }: { items: Array<[string, boolean]> }) {
+  const sorted = [...items].sort((a, b) => Number(b[1]) - Number(a[1]));
+  return (
+    <span className="whitespace-nowrap">
+      {sorted.map(([code, isDefault], i) => (
+        <span key={code}>
+          {i > 0 && ', '}
+          {code.toUpperCase()}
+          {isDefault && <span className="text-muted"> (default)</span>}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -280,11 +293,18 @@ function MarketDrawer({
         </div>
         <TextField
           label="Timezone"
+          placeholder="Asia/Dubai"
+          help="Decides when “today” ends for delivery times and cutoffs."
           disabled={!canManage}
           error={errors.timezone?.message}
           {...register('timezone')}
         />
-        <SelectField label="Status" disabled={!canManage} {...register('status')}>
+        <SelectField
+          label="Status"
+          help="Set to Active when the market is ready to sell."
+          disabled={!canManage}
+          {...register('status')}
+        >
           <option value="DRAFT">Draft</option>
           <option value="ACTIVE">Active</option>
           <option value="SUSPENDED">Suspended</option>
@@ -298,6 +318,8 @@ function MarketDrawer({
         <div className="mt-4 grid grid-cols-2 gap-x-3">
           <TextField
             label="Default currency"
+            placeholder="AED"
+            help="Three letters."
             disabled={!canManage}
             error={errors.defaultCurrency?.message}
             {...register('defaultCurrency')}
@@ -305,13 +327,15 @@ function MarketDrawer({
           <TextField
             label="Other currencies"
             disabled={!canManage}
-            help="Comma separated."
+            help="Optional, comma separated."
             {...register('otherCurrencies')}
           />
         </div>
         <div className="grid grid-cols-2 gap-x-3">
           <TextField
             label="Default language"
+            placeholder="en"
+            help="Two letters, e.g. en or ar."
             disabled={!canManage}
             error={errors.defaultLanguage?.message}
             {...register('defaultLanguage')}
@@ -319,7 +343,7 @@ function MarketDrawer({
           <TextField
             label="Other languages"
             disabled={!canManage}
-            help="Comma separated."
+            help="Optional, comma separated."
             {...register('otherLanguages')}
           />
         </div>

@@ -48,6 +48,8 @@ const PROVIDERS = [
   ['MANUAL', 'Manual payments (recorded by staff)'],
 ] as const;
 const providerLabel = (p: string) => PROVIDERS.find(([v]) => v === p)?.[1] ?? p;
+/** The method's name inside a sentence: "cash on delivery", "card payments (CCAvenue)". */
+const inSentence = (p: string) => providerLabel(p).replace(/^./, (c) => c.toLowerCase());
 
 /**
  * Payment settings per market (Phase 5 step 5.12, D5-08). Every save is a new version and the
@@ -60,8 +62,9 @@ export function PaymentSettingsScreen() {
   const canManage = useCan('settings.manage_payments');
   const queryClient = useQueryClient();
   const zones = useZones(marketId);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<PaymentConfig['provider'] | null>(null);
   const [switching, setSwitching] = useState<PaymentConfig | null>(null);
+  const [showOld, setShowOld] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const list = useQuery({
@@ -81,16 +84,28 @@ export function PaymentSettingsScreen() {
     },
   });
   const currency = market?.currencies.find((c) => c.isDefault)?.currencyCode ?? 'AED';
+  const items = list.data?.items;
+  const live = items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  const oldCount = (items?.length ?? 0) - live.length;
+  const rows = showOld ? items : items && live;
 
   return (
     <>
       <PageHeader
         title="Payment settings"
+        lede="The ways shoppers can pay in each market. To change a method, set it up again: the new settings replace the old ones, which are kept for refunds."
         actions={
           canManage &&
           marketId && (
-            <Button variant="primary" onClick={() => setEditing(true)}>
-              New version
+            <Button
+              variant="primary"
+              onClick={() =>
+                setEditing(
+                  PROVIDERS.find(([p]) => !live.some((c) => c.provider === p))?.[0] ?? 'COD',
+                )
+              }
+            >
+              Set up a payment method
             </Button>
           )
         }
@@ -106,18 +121,41 @@ export function PaymentSettingsScreen() {
           )}
           <Toolbar>
             <MarketSelect markets={markets} value={marketId} onChange={setMarketId} />
+            {oldCount > 0 && (
+              <Checkbox
+                label={`Show replaced settings (${oldCount})`}
+                checked={showOld}
+                onChange={(e) => setShowOld(e.target.checked)}
+              />
+            )}
           </Toolbar>
           <DataTable
-            caption="Payment configurations"
-            rows={list.data?.items}
+            caption="Payment methods"
+            rows={rows}
             rowKey={(c) => c.id}
             loading={list.isPending && !!marketId}
             error={list.isError ? errorMessage(list.error, 'We could not load settings.') : null}
             onRetry={() => void list.refetch()}
-            empty="No payment methods are set up for this market yet."
+            empty="No payment methods are set up for this market yet. Shoppers cannot check out until one is."
             columns={[
-              { id: 'provider', header: 'Method', cell: (c) => providerLabel(c.provider) },
-              { id: 'version', header: 'Version', className: 'text-end', cell: (c) => c.version },
+              {
+                id: 'provider',
+                header: 'Method',
+                className: 'whitespace-nowrap',
+                cell: (c) => {
+                  const shown = c.displayName.en?.trim() || providerLabel(c.provider);
+                  return (
+                    <>
+                      <span className="font-medium">{shown}</span>
+                      {shown !== providerLabel(c.provider) && (
+                        <span className="block text-xs text-muted">
+                          {providerLabel(c.provider)}
+                        </span>
+                      )}
+                    </>
+                  );
+                },
+              },
               { id: 'status', header: 'Status', cell: (c) => <StatusTag value={c.status} /> },
               {
                 id: 'mode',
@@ -135,30 +173,39 @@ export function PaymentSettingsScreen() {
                 header: 'Cash on delivery',
                 cell: (c) =>
                   c.provider === 'COD'
-                    ? `${c.codZoneIds.length} zone(s)${c.codMaxOrderMinor ? `, up to ${currency} ${fromMinor(c.codMaxOrderMinor, currency)}` : ''}`
+                    ? `${c.codZoneIds.length} ${c.codZoneIds.length === 1 ? 'zone' : 'zones'}${c.codMaxOrderMinor ? `, up to ${currency} ${fromMinor(c.codMaxOrderMinor, currency)}` : ''}`
                     : '—',
               },
               { id: 'saved', header: 'Saved', cell: (c) => formatDateTime(c.createdAt) },
               {
                 id: 'act',
                 header: 'Actions',
+                hideHeader: true,
+                className: 'text-end whitespace-nowrap',
                 cell: (c) =>
                   canManage && c.status === 'ACTIVE' ? (
-                    <Button variant="quiet" onClick={() => setSwitching(c)}>
-                      Switch off
-                    </Button>
+                    <span className="inline-flex gap-1">
+                      <Button variant="quiet" onClick={() => setEditing(c.provider)}>
+                        Change
+                      </Button>
+                      <Button variant="quiet" onClick={() => setSwitching(c)}>
+                        Switch off
+                      </Button>
+                    </span>
                   ) : null,
               },
             ]}
           />
           {marketId && (
             <ConfigDrawer
-              key={editing ? 'open' : 'closed'}
-              open={editing}
+              key={editing ?? 'closed'}
+              open={editing !== null}
+              initialProvider={editing ?? 'COD'}
+              live={live}
               marketId={marketId}
               currency={currency}
               zones={zones.data ?? []}
-              onClose={() => setEditing(false)}
+              onClose={() => setEditing(null)}
             />
           )}
           <ConfirmDialog
@@ -181,12 +228,16 @@ export function PaymentSettingsScreen() {
 
 function ConfigDrawer({
   open,
+  initialProvider,
+  live,
   marketId,
   currency,
   zones,
   onClose,
 }: {
   open: boolean;
+  initialProvider: PaymentConfig['provider'];
+  live: PaymentConfig[];
   marketId: string;
   currency: string;
   zones: Zone[];
@@ -194,15 +245,29 @@ function ConfigDrawer({
 }) {
   const { brandId, api } = useBrandApi('payment-configs');
   const queryClient = useQueryClient();
-  const [provider, setProvider] = useState<PaymentConfig['provider']>('COD');
-  const [name, setName] = useState('');
+  // The drawer starts from the method's live settings, so changing one thing does not mean typing
+  // everything again. Card credentials are never sent back, so they are always typed fresh.
+  const start = live.find((c) => c.provider === initialProvider);
+  const [provider, setProvider] = useState(initialProvider);
+  const [name, setName] = useState(start?.displayName.en ?? '');
   const [merchantId, setMerchantId] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [workingKey, setWorkingKey] = useState('');
-  const [testMode, setTestMode] = useState(true);
-  const [zoneIds, setZoneIds] = useState<string[]>([]);
-  const [maxOrder, setMaxOrder] = useState('');
+  const [testMode, setTestMode] = useState(start?.testMode ?? true);
+  const [zoneIds, setZoneIds] = useState<string[]>(start?.codZoneIds ?? []);
+  const [maxOrder, setMaxOrder] = useState(
+    start?.codMaxOrderMinor ? fromMinor(start.codMaxOrderMinor, currency) : '',
+  );
   const [error, setError] = useState<string | null>(null);
+  const current = live.find((c) => c.provider === provider);
+  const choose = (p: PaymentConfig['provider']) => {
+    const from = live.find((c) => c.provider === p);
+    setProvider(p);
+    setName(from?.displayName.en ?? '');
+    setTestMode(from?.testMode ?? true);
+    setZoneIds(from?.codZoneIds ?? []);
+    setMaxOrder(from?.codMaxOrderMinor ? fromMinor(from.codMaxOrderMinor, currency) : '');
+  };
 
   const save = useMutation({
     mutationFn: () => {
@@ -242,13 +307,13 @@ function ConfigDrawer({
   return (
     <Drawer
       open={open}
-      title="New payment settings version"
+      title={current ? `Change ${inSentence(provider)}` : 'Set up a payment method'}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-            Save version
+            {current ? 'Save changes' : 'Switch on'}
           </Button>
         </>
       }
@@ -261,16 +326,19 @@ function ConfigDrawer({
       <SelectField
         label="Method"
         value={provider}
-        onChange={(e) => setProvider(e.target.value as PaymentConfig['provider'])}
+        onChange={(e) => choose(e.target.value as PaymentConfig['provider'])}
       >
         {PROVIDERS.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
+            {live.some((c) => c.provider === v) ? ' (on now)' : ''}
           </option>
         ))}
       </SelectField>
       <TextField
         label="Name shown to shoppers"
+        placeholder={provider === 'COD' ? 'Cash on delivery' : 'Pay by card'}
+        help="Shown at checkout as the payment choice."
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
@@ -292,7 +360,11 @@ function ConfigDrawer({
             label="Working key"
             type="password"
             autoComplete="off"
-            help="Encrypted when saved. It cannot be shown again."
+            help={
+              current?.hasCredentials
+                ? `Saved key ends in ${current.credentialsLast4 ?? '····'}. Enter all three again to change anything: keys are encrypted and never shown.`
+                : 'Encrypted when saved. It cannot be shown again.'
+            }
             value={workingKey}
             onChange={(e) => setWorkingKey(e.target.value)}
           />
@@ -339,8 +411,9 @@ function ConfigDrawer({
         </>
       )}
       <p className="mt-6 text-xs text-muted">
-        Saving makes this the live {providerLabel(provider)} setting for the market and switches the
-        previous version off.
+        {current
+          ? `Saving replaces the current ${inSentence(provider)} settings for this market. The old settings are kept for refunds of earlier payments.`
+          : `Saving offers ${inSentence(provider)} to shoppers in this market straight away.`}
       </p>
     </Drawer>
   );

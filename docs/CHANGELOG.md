@@ -2,6 +2,15 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-17 — Admin settings screens made easier to follow
+
+- Email: order-alert addresses containing the letter "s" (for example sales@…) were refused and typed lists were cut at every "s"; the address check now works. The Save button reads "Save alert addresses".
+- Settings: each item shows a one-line description of what it is for; Delivery setup (the checklist) is listed first under Delivery.
+- Payment settings: "Set up a payment method" opens on a method that is not on yet, and each live method has a Change button that starts from its current name, zones and order limit (card keys are always typed again). Replaced settings are hidden behind a "Show replaced settings" box. The shopper-facing name leads the list.
+- Tracking: codes and the optional server keys are separate sections with a short explanation, "Tracking is switched on" replaces "Use these settings", and saving shows a confirmation.
+- Search settings: a short explanation of title patterns and business details, and saving shows a confirmation.
+- Markets and Branches: examples and help for time zone, currency and language; currencies and languages read "AED (default)" instead of an asterisk.
+
 ## 2026-12-17 — Admin home dashboard tidied
 
 - The four figures sit in one bordered strip with equal heights; sales and average order compare with the same weekday last week, and "For delivery today" shows "x of y orders".

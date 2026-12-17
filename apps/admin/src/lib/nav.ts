@@ -135,13 +135,14 @@ export const NAV: Nav = {
       id: 'delivery',
       label: 'Delivery',
       items: [
+        // The checklist comes first: it says which of the pages below still need something.
+        item('delivery-setup', 'Delivery setup', '/delivery/setup', 'delivery.view'),
         item('delivery-zones', 'Areas and zones', '/delivery/zones', 'delivery.view'),
         item('delivery-methods', 'Fees and methods', '/delivery/methods', 'delivery.view'),
         item('delivery-slots', 'Time slots', '/delivery/slots', 'delivery.view'),
         item('delivery-restrictions', 'Restrictions', '/delivery/restrictions', 'delivery.view'),
         item('delivery-calendar', 'Branch calendar', '/delivery/calendar', 'branches.view'),
         item('delivery-assignment', 'Branch assignment', '/delivery/assignment', 'delivery.view'),
-        item('delivery-setup', 'Delivery setup', '/delivery/setup', 'delivery.view'),
       ],
     },
     {

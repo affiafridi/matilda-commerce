@@ -90,7 +90,10 @@ export function EmailScreen() {
   );
   return (
     <>
-      <PageHeader title="Email" />
+      <PageHeader
+        title="Email"
+        lede="The mail account that order, account and team emails are sent from, and which staff are told about new orders and problems."
+      />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {tabs}
         <Link
@@ -119,7 +122,6 @@ function Connection({ platform, brandId }: { platform: boolean; brandId: string 
   const canManage = useCan('email.manage');
   const queryClient = useQueryClient();
   const base = platform ? '/admin/email/platform' : `/admin/brands/${brandId}/email/settings`;
-  const testPath = platform ? `${base}/test` : `${base}/test`;
   const key = ['email-settings', platform ? 'platform' : brandId];
   const query = useQuery({
     queryKey: key,
@@ -138,7 +140,7 @@ function Connection({ platform, brandId }: { platform: boolean; brandId: string 
         await http.put(base, body);
         await queryClient.invalidateQueries({ queryKey: key });
       }}
-      test={(to) => http.post<{ ok: boolean; error: string | null }>(testPath, { to })}
+      test={(to) => http.post<{ ok: boolean; error: string | null }>(`${base}/test`, { to })}
       reload={() => queryClient.invalidateQueries({ queryKey: key })}
     />
   );
@@ -497,14 +499,14 @@ function AlertsEditor({
       </Section>
       {canManage && (
         <Button variant="primary" busy={run.isPending} onClick={() => run.mutate()}>
-          Save
+          Save alert addresses
         </Button>
       )}
     </>
   );
 }
 
-const EMAIL_SHAPE = /^[^s@]+@[^s@]+.[^s@]+$/;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Email addresses shown as removable tags: type one, press Enter, comma or space to add it. */
 function EmailTags({
@@ -523,7 +525,7 @@ function EmailTags({
   const id = useId();
   const commit = (raw: string) => {
     const parts = raw
-      .split(/[s,;]+/)
+      .split(/[\s,;]+/)
       .map((p) => p.trim().toLowerCase())
       .filter(Boolean);
     if (parts.length === 0) return;
