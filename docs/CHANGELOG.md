@@ -2,6 +2,14 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-17 — Admin home dashboard tidied
+
+- The four figures sit in one bordered strip with equal heights; sales and average order compare with the same weekday last week, and "For delivery today" shows "x of y orders".
+- A date line under the title; grey placeholder blocks while the figures load, instead of a line of text.
+- Every panel has the same header (title, rule, period or link on the right). "Needs your attention" shows a count and full-row links.
+- Delivery slots: times no longer wrap, counts line up on the right, and the legend sits under the bars.
+- By branch, Where orders came from and Best sellers say which period they cover; a best seller links to its product.
+
 ## 2026-12-14 — Admin catalog screens made easier to use
 
 - Extras: choices are a compact list with price, limit and warnings for a missing photo, Arabic name or price, and two buttons to add one ("Add a new choice", "Add one of your products"). A product-only set has English and Arabic headings and a "Customers must choose one" switch.
