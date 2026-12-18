@@ -104,6 +104,13 @@ model Brand {
   consentRecords              ConsentRecord[]        @relation("c7_consent_record_brand")
   campaigns                   Campaign[]             @relation("c7_campaign_brand")
   marketingSuppressions       MarketingSuppression[] @relation("c7_marketing_suppression_brand")
+  financeEntries              FinanceEntry[]         @relation("c9_finance_entry_brand")
+  cashCollections             CashCollection[]       @relation("c9_cash_collection_brand")
+  cashHandovers               CashHandover[]         @relation("c9_cash_handover_brand")
+  branchFinanceSettings       BranchFinanceSetting[] @relation("c9_branch_finance_setting_brand")
+  branchDayCloses             BranchDayClose[]       @relation("c9_branch_day_close_brand")
+  dailySalesSummaries         DailySalesSummary[]    @relation("c9_daily_sales_summary_brand")
+  exportJobs                  ExportJob[]            @relation("c9_export_job_brand")
 
   @@map("brand")
 }
@@ -158,6 +165,9 @@ model Market {
   feedConfigs                   FeedConfig[]           @relation("c7_feed_config_market")
   trackingConfigs               TrackingConfig[]       @relation("c7_tracking_config_market")
   campaigns                     Campaign[]             @relation("c7_campaign_market")
+  financeEntries                FinanceEntry[]         @relation("c9_finance_entry_market")
+  branchDayCloses               BranchDayClose[]       @relation("c9_branch_day_close_market")
+  dailySalesSummaries           DailySalesSummary[]    @relation("c9_daily_sales_summary_market")
 
   @@unique([brandId, countryId])
   @@unique([brandId, code])
@@ -2237,6 +2247,8 @@ model CustomerOrder {
   notificationJobs     NotificationJob[]    @relation("c6_job_order")
   consent              OrderConsent?        @relation("c7_order_consent_order")
   serverEvents         ServerEvent[]        @relation("c7_server_event_order")
+  financeEntries       FinanceEntry[]       @relation("c9_finance_entry_order")
+  cashCollections      CashCollection[]     @relation("c9_cash_collection_order")
 
   @@unique([id, brandId])
   @@unique([brandId, number])
@@ -2248,6 +2260,7 @@ model CustomerOrder {
   @@index([branchId, deliveryDate])
   @@index([brandId, source, createdAt])
   @@index([brandId, originChannel, createdAt])
+  @@index([brandId, confirmedAt])
   @@map("customer_order")
 }
 
@@ -2351,24 +2364,25 @@ model PaymentConfig {
 }
 
 model Payment {
-  id            String           @id @default(uuid(7)) @db.Uuid
-  brandId       String           @map("brand_id") @db.Uuid
-  orderId       String           @unique @map("order_id") @db.Uuid
-  provider      PaymentProvider
-  configId      String           @map("config_id") @db.Uuid
-  configVersion Int              @map("config_version")
-  currencyCode  String           @map("currency_code") @db.Char(3)
-  amountMinor   Int              @map("amount_minor")
-  paidMinor     Int              @default(0) @map("paid_minor")
-  refundedMinor Int              @default(0) @map("refunded_minor")
-  status        PaymentStatus    @default(UNPAID)
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
-  order         CustomerOrder    @relation("c5_payment_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
-  config        PaymentConfig    @relation("c5_payment_config", fields: [configId, brandId], references: [id, brandId], onDelete: Restrict)
-  attempts      PaymentAttempt[] @relation("c5_attempt_payment")
-  events        PaymentEvent[]   @relation("c5_event_payment")
-  refunds       Refund[]         @relation("c6_refund_payment")
+  id             String           @id @default(uuid(7)) @db.Uuid
+  brandId        String           @map("brand_id") @db.Uuid
+  orderId        String           @unique @map("order_id") @db.Uuid
+  provider       PaymentProvider
+  configId       String           @map("config_id") @db.Uuid
+  configVersion  Int              @map("config_version")
+  currencyCode   String           @map("currency_code") @db.Char(3)
+  amountMinor    Int              @map("amount_minor")
+  paidMinor      Int              @default(0) @map("paid_minor")
+  refundedMinor  Int              @default(0) @map("refunded_minor")
+  status         PaymentStatus    @default(UNPAID)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+  order          CustomerOrder    @relation("c5_payment_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  config         PaymentConfig    @relation("c5_payment_config", fields: [configId, brandId], references: [id, brandId], onDelete: Restrict)
+  attempts       PaymentAttempt[] @relation("c5_attempt_payment")
+  events         PaymentEvent[]   @relation("c5_event_payment")
+  refunds        Refund[]         @relation("c6_refund_payment")
+  financeEntries FinanceEntry[]   @relation("c9_finance_entry_payment")
 
   @@unique([id, brandId])
   @@unique([orderId, brandId])
@@ -2393,9 +2407,11 @@ model PaymentAttempt {
   verifiedAt        DateTime?            @map("verified_at") @db.Timestamptz()
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz()
   payment           Payment              @relation("c5_attempt_payment", fields: [paymentId, brandId], references: [id, brandId], onDelete: Restrict)
+  financeEntries    FinanceEntry[]       @relation("c9_finance_entry_attempt")
 
   @@unique([brandId, reference])
   @@unique([brandId, idempotencyKey])
+  @@unique([id, brandId])
   @@index([paymentId, brandId])
   @@index([status, expiresAt])
   @@map("payment_attempt")
@@ -2750,8 +2766,10 @@ model DeliveryAssignment {
   proofMediaId      String?                  @map("proof_media_id") @db.Uuid
   order             CustomerOrder            @relation("c6_assignment_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
   proofMedia        MediaAsset?              @relation("c6_assignment_proof", fields: [proofMediaId, brandId], references: [id, brandId], onDelete: Restrict)
+  cashCollection    CashCollection?          @relation("c9_cash_collection_assignment")
 
   @@unique([orderId, attempt])
+  @@unique([id, brandId])
   @@index([orderId, brandId])
   @@index([riderStaffId, status])
   @@index([branchId, status])
@@ -2782,6 +2800,7 @@ model Refund {
   order                   CustomerOrder   @relation("c6_refund_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
   payment                 Payment         @relation("c6_refund_payment", fields: [paymentId, brandId], references: [id, brandId], onDelete: Restrict)
   documents               OrderDocument[] @relation("c6_document_refund")
+  financeEntries          FinanceEntry[]  @relation("c9_finance_entry_refund")
 
   @@unique([id, brandId])
   @@unique([brandId, idempotencyKey])
@@ -3544,4 +3563,259 @@ model BrandFeature {
 
   @@id([brandId, key])
   @@map("brand_feature")
+}
+
+// ---------------------------------------------------------------- Phase 9: finance and reporting
+// docs/PHASE-9-SCHEMA-DRAFT.md (approved 2026-12-18), migration `finance_reporting`.
+
+enum FinanceEntryKind {
+  RECEIPT
+  REFUND
+  CASH_DIFFERENCE
+  CORRECTION
+}
+
+enum MoneyMethod {
+  CASH
+  CARD_MACHINE
+  BANK_TRANSFER
+  ONLINE_CARD
+  OTHER
+}
+
+enum CashCollectionStatus {
+  WITH_RIDER
+  HANDED_OVER
+}
+
+enum CashHandoverStatus {
+  COUNTED
+  NEEDS_APPROVAL
+  APPROVED
+  CANCELLED
+}
+
+enum DayCloseStatus {
+  CLOSED
+  REOPENED
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
+}
+
+/// The append-only money record (D9-01): one row per money movement, never edited.
+model FinanceEntry {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  brandId           String           @map("brand_id") @db.Uuid
+  marketId          String           @map("market_id") @db.Uuid
+  /// Null for website payments taken before a branch is chosen.
+  branchId          String?          @map("branch_id") @db.Uuid
+  currencyCode      String           @map("currency_code") @db.Char(3)
+  kind              FinanceEntryKind
+  method            MoneyMethod
+  /// Signed: receipts above zero, refunds below, differences and corrections either way.
+  amountMinor       Int              @map("amount_minor")
+  occurredAt        DateTime         @map("occurred_at") @db.Timestamptz()
+  /// Market-local day, set by trigger from occurred_at (D9-02); a correction names its own day.
+  businessDay       DateTime         @default(dbgenerated("CURRENT_DATE")) @map("business_day") @db.Date
+  orderId           String?          @map("order_id") @db.Uuid
+  paymentId         String?          @map("payment_id") @db.Uuid
+  paymentAttemptId  String?          @map("payment_attempt_id") @db.Uuid
+  refundId          String?          @map("refund_id") @db.Uuid
+  cashHandoverId    String?          @map("cash_handover_id") @db.Uuid
+  dayCloseId        String?          @map("day_close_id") @db.Uuid
+  /// One per real event ("attempt:<id>", "refund:<id>", ...), so nothing is counted twice.
+  sourceKey         String           @map("source_key")
+  reason            String?
+  recordedByStaffId String?          @map("recorded_by_staff_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  brand             Brand            @relation("c9_finance_entry_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market            Market           @relation("c9_finance_entry_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  order             CustomerOrder?   @relation("c9_finance_entry_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  payment           Payment?         @relation("c9_finance_entry_payment", fields: [paymentId, brandId], references: [id, brandId], onDelete: Restrict)
+  paymentAttempt    PaymentAttempt?  @relation("c9_finance_entry_attempt", fields: [paymentAttemptId, brandId], references: [id, brandId], onDelete: Restrict)
+  refund            Refund?          @relation("c9_finance_entry_refund", fields: [refundId, brandId], references: [id, brandId], onDelete: Restrict)
+  cashHandover      CashHandover?    @relation("c9_finance_entry_handover", fields: [cashHandoverId, brandId], references: [id, brandId], onDelete: Restrict)
+  dayClose          BranchDayClose?  @relation("c9_finance_entry_day_close", fields: [dayCloseId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([id, brandId])
+  @@unique([brandId, sourceKey])
+  @@index([brandId, businessDay])
+  @@index([brandId, branchId, businessDay])
+  @@index([marketId, brandId])
+  @@index([orderId, brandId])
+  @@index([paymentId, brandId])
+  @@index([paymentAttemptId, brandId])
+  @@index([refundId, brandId])
+  @@index([cashHandoverId, brandId])
+  @@index([dayCloseId, brandId])
+  @@map("finance_entry")
+}
+
+/// Cash a rider took at the door on one trip (D9-05); amounts are frozen once entered.
+model CashCollection {
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  brandId              String               @map("brand_id") @db.Uuid
+  branchId             String               @map("branch_id") @db.Uuid
+  orderId              String               @map("order_id") @db.Uuid
+  deliveryAssignmentId String               @unique @map("delivery_assignment_id") @db.Uuid
+  riderStaffId         String               @map("rider_staff_id") @db.Uuid
+  currencyCode         String               @map("currency_code") @db.Char(3)
+  dueMinor             Int                  @map("due_minor")
+  collectedMinor       Int                  @map("collected_minor")
+  reason               String?
+  status               CashCollectionStatus @default(WITH_RIDER)
+  cashHandoverId       String?              @map("cash_handover_id") @db.Uuid
+  collectedAt          DateTime             @map("collected_at") @db.Timestamptz()
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
+  brand                Brand                @relation("c9_cash_collection_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  order                CustomerOrder        @relation("c9_cash_collection_order", fields: [orderId, brandId], references: [id, brandId], onDelete: Restrict)
+  deliveryAssignment   DeliveryAssignment   @relation("c9_cash_collection_assignment", fields: [deliveryAssignmentId, brandId], references: [id, brandId], onDelete: Restrict)
+  cashHandover         CashHandover?        @relation("c9_cash_collection_handover", fields: [cashHandoverId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@unique([id, brandId])
+  @@unique([deliveryAssignmentId, brandId])
+  @@index([orderId, brandId])
+  @@index([cashHandoverId, brandId])
+  @@index([brandId, branchId, riderStaffId, status])
+  @@map("cash_collection")
+}
+
+/// A rider's cash counted at the branch; a difference waits for approval by someone else (D9-05).
+model CashHandover {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  brandId          String             @map("brand_id") @db.Uuid
+  branchId         String             @map("branch_id") @db.Uuid
+  riderStaffId     String             @map("rider_staff_id") @db.Uuid
+  currencyCode     String             @map("currency_code") @db.Char(3)
+  expectedMinor    Int                @map("expected_minor")
+  countedMinor     Int                @map("counted_minor")
+  /// counted - expected (checked).
+  differenceMinor  Int                @map("difference_minor")
+  status           CashHandoverStatus
+  note             String?
+  idempotencyKey   String             @map("idempotency_key")
+  countedByStaffId String             @map("counted_by_staff_id") @db.Uuid
+  countedAt        DateTime           @map("counted_at") @db.Timestamptz()
+  decidedByStaffId String?            @map("decided_by_staff_id") @db.Uuid
+  decidedAt        DateTime?          @map("decided_at") @db.Timestamptz()
+  decisionNote     String?            @map("decision_note")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz()
+  brand            Brand              @relation("c9_cash_handover_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  collections      CashCollection[]   @relation("c9_cash_collection_handover")
+  financeEntries   FinanceEntry[]     @relation("c9_finance_entry_handover")
+
+  @@unique([id, brandId])
+  @@unique([brandId, idempotencyKey])
+  @@index([brandId, branchId, status])
+  @@map("cash_handover")
+}
+
+/// Per brand and branch finance settings; the rider cash limit is a warning only (D9-12).
+model BranchFinanceSetting {
+  brandId             String   @map("brand_id") @db.Uuid
+  branchId            String   @map("branch_id") @db.Uuid
+  currencyCode        String   @map("currency_code") @db.Char(3)
+  riderCashLimitMinor Int?     @map("rider_cash_limit_minor")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  brand               Brand    @relation("c9_branch_finance_setting_brand", fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@id([brandId, branchId])
+  @@map("branch_finance_setting")
+}
+
+/// A branch's business day, closed with its totals and counted cash (D9-06).
+model BranchDayClose {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  brandId           String         @map("brand_id") @db.Uuid
+  marketId          String         @map("market_id") @db.Uuid
+  branchId          String         @map("branch_id") @db.Uuid
+  businessDay       DateTime       @map("business_day") @db.Date
+  currencyCode      String         @map("currency_code") @db.Char(3)
+  status            DayCloseStatus @default(CLOSED)
+  /// Money in and out per method at closing, from the money record.
+  totals            Json           @default("{}")
+  expectedCashMinor Int            @map("expected_cash_minor")
+  countedCashMinor  Int            @map("counted_cash_minor")
+  /// counted - expected (checked).
+  differenceMinor   Int            @map("difference_minor")
+  note              String?
+  closedByStaffId   String         @map("closed_by_staff_id") @db.Uuid
+  closedAt          DateTime       @map("closed_at") @db.Timestamptz()
+  reopenedByStaffId String?        @map("reopened_by_staff_id") @db.Uuid
+  reopenedAt        DateTime?      @map("reopened_at") @db.Timestamptz()
+  reopenReason      String?        @map("reopen_reason")
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  brand             Brand          @relation("c9_branch_day_close_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market            Market         @relation("c9_branch_day_close_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+  financeEntries    FinanceEntry[] @relation("c9_finance_entry_day_close")
+
+  @@unique([id, brandId])
+  @@unique([brandId, branchId, businessDay, currencyCode])
+  @@index([marketId, brandId])
+  @@map("branch_day_close")
+}
+
+/// Orders taken per day, rebuilt by a job (D9-03, D9-08). One row per brand, market, branch (or
+/// none), day, currency and source; that key is a unique index with NULLS NOT DISTINCT in SQL.
+model DailySalesSummary {
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  brandId             String      @map("brand_id") @db.Uuid
+  marketId            String      @map("market_id") @db.Uuid
+  branchId            String?     @map("branch_id") @db.Uuid
+  businessDay         DateTime    @map("business_day") @db.Date
+  currencyCode        String      @map("currency_code") @db.Char(3)
+  source              OrderSource
+  ordersCount         Int         @map("orders_count")
+  itemsCount          Int         @map("items_count")
+  subtotalMinor       BigInt      @map("subtotal_minor")
+  discountMinor       BigInt      @map("discount_minor")
+  deliveryFeeMinor    BigInt      @map("delivery_fee_minor")
+  taxMinor            BigInt      @map("tax_minor")
+  totalMinor          BigInt      @map("total_minor")
+  cancelledCount      Int         @map("cancelled_count")
+  cancelledTotalMinor BigInt      @map("cancelled_total_minor")
+  newCustomerOrders   Int         @map("new_customer_orders")
+  refreshedAt         DateTime    @default(now()) @map("refreshed_at") @db.Timestamptz()
+  brand               Brand       @relation("c9_daily_sales_summary_brand", fields: [brandId], references: [id], onDelete: Restrict)
+  market              Market      @relation("c9_daily_sales_summary_market", fields: [marketId, brandId], references: [id, brandId], onDelete: Restrict)
+
+  @@index([brandId, businessDay])
+  @@index([marketId, brandId])
+  @@map("daily_sales_summary")
+}
+
+/// A requested CSV export (D9-07); the file expires after 24 hours, the row is the record.
+model ExportJob {
+  id                  String       @id @default(uuid(7)) @db.Uuid
+  brandId             String       @map("brand_id") @db.Uuid
+  kind                String
+  filter              Json
+  includePersonalData Boolean      @default(false) @map("include_personal_data")
+  status              ExportStatus @default(QUEUED)
+  requestedByStaffId  String       @map("requested_by_staff_id") @db.Uuid
+  rowCount            Int?         @map("row_count")
+  fileKey             String?      @map("file_key")
+  fileBytes           Int?         @map("file_bytes")
+  error               String?
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  startedAt           DateTime?    @map("started_at") @db.Timestamptz()
+  finishedAt          DateTime?    @map("finished_at") @db.Timestamptz()
+  expiresAt           DateTime?    @map("expires_at") @db.Timestamptz()
+  downloadedAt        DateTime?    @map("downloaded_at") @db.Timestamptz()
+  brand               Brand        @relation("c9_export_job_brand", fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@index([brandId, requestedByStaffId, createdAt])
+  @@index([status, expiresAt])
+  @@map("export_job")
 }

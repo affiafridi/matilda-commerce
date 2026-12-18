@@ -39,6 +39,8 @@ Status: **Phase 0 (Planning and Documentation).** No application code exists. En
 | [PERFORMANCE.md](PERFORMANCE.md) | Caching, optimization, Web Vitals |
 | [TESTING.md](TESTING.md) | QA strategy |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Infrastructure, CI/CD, backups |
+| [PHASE-9-PLAN.md](PHASE-9-PLAN.md) | Phase 9 plan: finance and operational reporting (approved 2026-12-18) |
+| [PHASE-9-SCHEMA-DRAFT.md](PHASE-9-SCHEMA-DRAFT.md) | Phase 9 finance schema (approved 2026-12-18, migration `finance_reporting`) |
 | [PHASE-3-PLAN.md](PHASE-3-PLAN.md) | Phase 3 plan (approved) |
 | [PHASE-3-SCHEMA-DRAFT.md](PHASE-3-SCHEMA-DRAFT.md) | Catalog schema (approved, migrated) |
 | [FEATURE-PARITY.md](FEATURE-PARITY.md) | Matilda Cake / WooCommerce parity checklist |

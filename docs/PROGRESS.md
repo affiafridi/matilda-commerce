@@ -4,7 +4,11 @@ Last updated: 2026-12-12
 
 ## Current position (2026-12-12): Phase 8 in progress
 
-Branch `phase-8-storefront` (pushed, no pull request yet). This summary is taken from the Phase 8 plan, the changelog and the commit history; nothing was re-tested for it.
+Branch `phase-8-storefront`, pull request affiafridi/matilda-commerce#1 (the owner merges it). Owner direction 2026-12-18: card payment (8.8) and email sending (8.11) move to later; finish the rest of Phase 8, then Phase 9 (finance and reporting). Phase 9 plan approved by the owner on 2026-12-18 ([PHASE-9-PLAN.md](PHASE-9-PLAN.md), steps 9.1 to 9.12, D9-01 to D9-12 as recommended). Step 9.1 (foundations) is done: permissions, role templates, shared finance contracts with tests, empty finance and reports modules; format, lint, type checks and unit tests pass (validation 53, API 274 + 22, admin 23). Step 9.2: schema approved by the owner on 2026-12-18 ([PHASE-9-SCHEMA-DRAFT.md](PHASE-9-SCHEMA-DRAFT.md)); the 7 tables are in `schema.prisma` and the hand-written migration `20261218100000_finance_reporting` (checks, append-only money record, market-local business day, cash handover and day-close rules, state machines, row-level security, backfill of past payments and refunds) with database tests in `finance-schema.int-spec.ts`. Type checks, lint and unit tests pass (API 274 + 22). **Not yet done:** applying the migration and running the database tests, which wait for Docker to work again (`pnpm --filter @matilda/api exec prisma migrate deploy`, then `pnpm test:int`). Step 9.3 (money record) is built: manual and online payments and completed refunds write their row in the same transaction; ledger list, mismatch check and corrections API (`/admin/brands/:brandId/finance`); unit tests pass (validation 54, API 276 + 22); database tests extended but not run.
+
+Checks on 2026-12-18: format, lint (0 errors; design mockups in `docs/design` are no longer linted), type checks and all unit tests pass (API 271 + 22, admin 23, validation 44, storefront 4). The database tests froze because Docker Desktop stopped responding (disk space); they and the admin browser tests are **not run** for the latest admin changes. Owner: test later.
+
+2026-12-13 to 2026-12-17, admin refinements (see the changelog): dashboard, catalog and extras screens, delivery fees (Dubai Next day and Scheduled for every product), settings screens, and the order screens made clearer for coordinators (next step on every order, plain statuses and times, numbered new-order form, size names instead of stock codes), with one-line explanations on the inventory, customers, marketing, content and search pages.
 
 | Step | Content | State |
 |---|---|---|
@@ -15,10 +19,10 @@ Branch `phase-8-storefront` (pushed, no pull request yet). This summary is taken
 | 8.5 | Cart, mini cart, coupons | Built |
 | 8.6 | Checkout with cash on delivery | Built, owner test order outstanding |
 | 8.7 | Confirmation and order tracking | Built |
-| 8.8 | CCAvenue card payment | **Not built**, needs test credentials and the registered domain |
+| 8.8 | CCAvenue card payment | **Moved to later** (owner, 2026-12-18); needs test credentials and the registered domain |
 | 8.9 | Customer account and saved addresses | Built |
 | 8.10 | Reviews | Built, awaiting owner review |
-| 8.11 | Real email service | SMTP adapter built; **needs a provider account** and a real sending test |
+| 8.11 | Real email service | SMTP adapter built; real sending **moved to later** (owner, 2026-12-18), needs a provider account |
 | 8.12 | SEO, sitemaps, redirects, cookie consent, analytics | Built; to confirm at deployment: product feed and picture addresses on the brand domain |
 | 8.13 | Arabic, phone, accessibility, speed, security pass | Two rounds done 2026-12-12 (see below); device and screen reader checks and owner approval outstanding |
 

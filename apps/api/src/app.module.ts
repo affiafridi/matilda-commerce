@@ -37,6 +37,8 @@ import { SeoModule } from './modules/seo/seo.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
 import { StaffCustomersModule } from './modules/customers/customers.module';
+import { FinanceModule } from './modules/finance/finance.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -76,6 +78,8 @@ import { StaffCustomersModule } from './modules/customers/customers.module';
     SeoModule,
     TrackingModule,
     MarketingModule,
+    FinanceModule,
+    ReportsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

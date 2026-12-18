@@ -300,7 +300,11 @@ async function assertNoPage(
       select: { id: true },
     });
     if (page) {
-      throw new ApiException(422, 'SLUG_RESERVED', 'A published page uses that address; choose another');
+      throw new ApiException(
+        422,
+        'SLUG_RESERVED',
+        'A published page uses that address; choose another',
+      );
     }
   }
 }

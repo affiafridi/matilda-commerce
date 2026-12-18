@@ -64,7 +64,7 @@ export const PERMISSION_DEFS = [
     'Override prices, discounts and delivery fees on manual orders',
     true,
   ),
-  def('orders', 'export', 'Export orders'),
+  def('orders', 'export', 'Export orders', true),
   def('refunds', 'create', 'Request refunds'),
   def('refunds', 'approve', 'Approve refunds', true),
   def('production', 'view', 'View production tasks'),
@@ -83,8 +83,15 @@ export const PERMISSION_DEFS = [
   def('delivery', 'assign', 'Assign deliveries to riders'),
   def('delivery', 'update', 'Update status of assigned deliveries'),
   // Finance
-  def('finance', 'view', 'View payments and financial reports'),
+  def('finance', 'view', 'View money reports, the money record (ledger) and day closes'),
   def('finance', 'export', 'Export financial data', true),
+  def('finance', 'cash', "Count riders' cash handovers and close a branch day"),
+  def(
+    'finance',
+    'reconcile',
+    'Approve cash differences, make corrections and reopen a closed day',
+    true,
+  ),
   def('payments', 'view', 'View payment attempts and masked gateway settings'),
   def('documents', 'view', 'View invoices, receipts and credit notes'),
   def('documents', 'issue', 'Issue invoices, receipts and credit notes'),
@@ -110,7 +117,7 @@ export const PERMISSION_DEFS = [
   def('features', 'manage', 'Switch storefront features on or off for a brand', true),
   def('email', 'view', 'View email settings and staff alerts'),
   def('email', 'manage', 'Change email sending (SMTP), sender, look and staff alerts', true),
-  def('reports', 'view', 'View reports'),
+  def('reports', 'view', 'View operations and sales reports (no money received or tax)'),
   def('integrations', 'manage', 'Manage integrations and API credentials', true),
 ] as const satisfies readonly PermissionDef[];
 

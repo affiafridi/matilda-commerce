@@ -335,6 +335,16 @@ Provider keys are stored encrypted and never returned; leaving one out keeps the
 
 `kind` is `BROADCAST` or `ABANDONED_CART`. Only active customers with a verified address and recorded marketing consent are reached; a broadcast is limited to 10,000. Public: `POST /api/v1/unsubscribe` `{ token }` (from the link in each message). Errors: `CAMPAIGN_INVALID`, `UNSUBSCRIBE_INVALID` (422), `CAMPAIGN_STATE`, `REMINDER_EXISTS` (409).
 
+## Money record API (Phase 9 step 9.3)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET ledger?from&to&branchId&method&kind&orderId&page&limit` | `finance.view` (rows limited to the actor's markets and branches) |
+| `GET ledger/mismatches` | `finance.view` over the whole brand |
+| `POST corrections` `{ branchId, day, method, amountMinor, orderId?, reason, idempotencyKey }` | `finance.reconcile` over the branch, with step-up |
+
+`from` and `to` are market-local business days (`YYYY-MM-DD`, inclusive). The list returns `data`, `totals` (sum and count per currency, method and kind for the whole filter), `page`, `limit` and `total`. Rows are written by the system when a payment succeeds (manual or online, including money that arrives after the hold expired) and when a refund completes, in the same transaction; they are never edited. A correction is a new signed row on a past day with a reason; the same idempotency key records once (`replayed: true`).
+
 ## Tenant resolution [Approved]
 
 Brand is derived from the trusted domain→brand mapping (and authenticated context). Headers/body/query IDs for brand are ignored or validated against the resolved context. See [MULTI-STORE](MULTI-STORE.md).

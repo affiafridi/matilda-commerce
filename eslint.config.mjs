@@ -17,6 +17,8 @@ export default tseslint.config(
       '**/test-results/**',
       '**/playwright-report/**',
       '**/coverage/**',
+      // Static design mockups: plain browser scripts, not part of any app.
+      'docs/design/**',
       '**/next-env.d.ts',
       'apps/api/src/generated/**',
     ],

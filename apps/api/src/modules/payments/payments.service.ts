@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { idempotencyKeySchema, z } from '@matilda/validation';
+import { idempotencyKeySchema, manualMoneyMethodSchema, z } from '@matilda/validation';
 import { ApiException } from '../../common/errors/api-exception';
 import { PrismaService } from '../../database/prisma.service';
 import { withScope } from '../../database/scope';
@@ -10,6 +10,7 @@ import type { Tx } from '../admin/brand-access';
 import { type CartIdentity, CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
 import { DocumentsService } from '../documents/documents.service';
+import { LedgerService } from '../finance/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProductionService } from '../production/production.service';
 import type { ResolvedTenant } from '../tenancy/tenant-resolver.service';
@@ -18,7 +19,7 @@ import { PaymentProviders } from './payment-provider';
 
 export const recordManualPaymentBody = z.object({
   amountMinor: z.number().int().min(1).max(1_000_000_000),
-  method: z.enum(['BANK_TRANSFER', 'CARD_MACHINE', 'CASH', 'OTHER']),
+  method: manualMoneyMethodSchema,
   /** The bank, receipt or machine reference staff can show later. */
   reference: z.string().trim().min(1).max(100),
   note: z.string().trim().max(300).optional(),
@@ -58,6 +59,7 @@ export class PaymentsService {
     private readonly production: ProductionService,
     private readonly notifications: NotificationsService,
     private readonly documents: DocumentsService,
+    private readonly ledger: LedgerService,
   ) {}
 
   private scoped<T>(brandId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -318,6 +320,7 @@ export class PaymentsService {
       if (target === 'PAID' || order.status !== 'PENDING_PAYMENT') {
         await this.documents.issueInvoice(tx, brandId, orderId, actor.staffId);
       }
+      await this.ledger.recordReceipt(tx, brandId, attempt.id, actor.staffId);
       await this.documents.issueReceipt(tx, brandId, orderId, attempt.id, actor.staffId);
       await this.notifications.publish(tx, {
         brandId,

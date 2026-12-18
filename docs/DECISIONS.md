@@ -174,3 +174,7 @@ Add-ons were groups copied onto every product. They are now a library of shared 
 - **Cart check:** the database trigger that tied a cart add-on to its product now also accepts shared sets (`product_id` null); which sets a product offers stays the pricing engine's job.
 - **Name:** "Extras" for customers and in admin; "add-on" remains the technical name in code.
 - The WooCommerce importer now writes balloons and cards once as brand-wide library sets instead of copying them to every product; `consolidate-extras` turned the existing copies into library sets and moved carts across.
+
+## 2026-12-18 — Phase 9 plan approved (owner: "Approve, start 9.1")
+
+[Approved] [PHASE-9-PLAN.md](PHASE-9-PLAN.md) with D9-01 to D9-12 as recommended: an append-only money ledger written with each payment and refund; the business day is midnight to midnight in the market time zone; "Orders taken" and "Money received" are separate views; currencies are never converted; riders confirm cash collected and a branch person counts the handover, which records the payment; branches close each day and later changes are corrections; CSV exports by background job, audited, 24-hour links, personal data only with `customers.view`; a daily summary table for speed; expenses, accounting software and CCAvenue settlements after launch; no new chart library; the tax report follows invoices and credit notes; an optional rider cash limit as a warning. Card payment (8.8) and email sending (8.11) are moved to later.

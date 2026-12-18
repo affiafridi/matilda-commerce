@@ -435,6 +435,14 @@ describe('refunds (database)', () => {
       expect(
         await code(refunds.process(approver(), ids.brand, second, { reference: 'TRF-C' })),
       ).toBe('ORDER_STATE_CONFLICT');
+      // Each completed refund is one row of the money record, money out (step 9.3).
+      const entries = await scoped((tx) =>
+        tx.financeEntry.findMany({ where: { orderId: id }, orderBy: { amountMinor: 'asc' } }),
+      );
+      expect(entries.map((e) => [e.kind, e.amountMinor, e.refundId])).toEqual([
+        ['REFUND', -600, second],
+        ['REFUND', -400, first],
+      ]);
     });
 
     it('processes a refund once when asked twice at the same time', async () => {
@@ -446,6 +454,7 @@ describe('refunds (database)', () => {
       ]);
       expect(results.sort()).toEqual(['OK', 'ORDER_STATE_CONFLICT']);
       expect((await paymentOf(id)).refundedMinor).toBe(250);
+      expect(await scoped((tx) => tx.financeEntry.count({ where: { refundId: refund } }))).toBe(1);
     });
 
     it('will not process a refund that is not approved', async () => {

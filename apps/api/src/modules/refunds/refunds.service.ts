@@ -14,6 +14,7 @@ import { canOnOrder, orderVisibility } from '../orders/order-scope';
 import { OrdersAccess } from '../orders/orders.service';
 import { PaymentConfigsService } from '../payments/payment-configs.service';
 import { DocumentsService } from '../documents/documents.service';
+import { LedgerService } from '../finance/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatMoney } from '../notifications/notification-content';
 import { PaymentProviders } from '../payments/payment-provider';
@@ -66,6 +67,7 @@ export class RefundsService {
     private readonly providers: PaymentProviders,
     private readonly notifications: NotificationsService,
     private readonly documents: DocumentsService,
+    private readonly ledger: LedgerService,
   ) {}
 
   // ------------------------------------------------------------------ reads
@@ -436,6 +438,7 @@ export class RefundsService {
     await this.activity(tx, brandId, order.id, actor, refund.id, 'PROCESSING', 'COMPLETED', {
       reference,
     });
+    await this.ledger.recordRefund(tx, brandId, refund.id, actor.staffId);
     await this.documents.issueCreditNote(tx, brandId, order.id, refund.id, actor.staffId);
     await this.notifications.publish(tx, {
       brandId,

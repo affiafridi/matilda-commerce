@@ -4,6 +4,7 @@ import { CartsModule } from '../carts/carts.module';
 import { CustomerSessionService } from '../customer-auth/customer-session.service';
 import { InventoryModule } from '../inventory/inventory.module';
 import { DocumentsModule } from '../documents/documents.module';
+import { FinanceModule } from '../finance/finance.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProductionModule } from '../production/production.module';
 import { CommerceSweepJob } from './commerce-sweep.job';
@@ -24,7 +25,14 @@ import { PaymentsService } from './payments.service';
  * step 5.10 by registering with `PaymentProviders`.
  */
 @Module({
-  imports: [CartsModule, InventoryModule, ProductionModule, NotificationsModule, DocumentsModule],
+  imports: [
+    CartsModule,
+    InventoryModule,
+    ProductionModule,
+    NotificationsModule,
+    DocumentsModule,
+    FinanceModule,
+  ],
   controllers: [
     AdminPaymentConfigsController,
     AdminOrderPaymentsController,

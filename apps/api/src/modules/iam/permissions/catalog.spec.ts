@@ -210,3 +210,39 @@ describe('content and marketing permissions (Phase 7)', () => {
     );
   });
 });
+
+describe('finance and reporting permissions (Phase 9)', () => {
+  const holders = (key: string) =>
+    ROLE_TEMPLATES.filter((t) => (t.permissions as readonly string[]).includes(key))
+      .map((t) => t.systemKey)
+      .sort();
+
+  it('defines the new keys, with reconciling and every export sensitive', () => {
+    for (const k of ['finance.cash', 'finance.reconcile', 'reports.view']) {
+      expect(isCatalogPermission(k)).toBe(true);
+    }
+    expect(isSensitivePermission('finance.reconcile')).toBe(true);
+    expect(isSensitivePermission('finance.export')).toBe(true);
+    expect(isSensitivePermission('orders.export')).toBe(true);
+    expect(isSensitivePermission('finance.cash')).toBe(false);
+  });
+
+  it('lets branch managers count cash, and only finance approve differences', () => {
+    expect(holders('finance.cash')).toEqual(
+      ['branch_manager', 'finance_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+    expect(holders('finance.reconcile')).toEqual(
+      ['finance_manager', SUPER_ADMIN_SYSTEM_KEY].sort(),
+    );
+  });
+
+  it('keeps money figures from riders, production staff and coordinators', () => {
+    for (const key of ['delivery_rider', 'production_staff', 'order_coordinator']) {
+      const perms = ROLE_TEMPLATES.find((t) => t.systemKey === key)!
+        .permissions as readonly string[];
+      for (const p of ['finance.view', 'finance.cash', 'finance.reconcile', 'finance.export']) {
+        expect(perms).not.toContain(p);
+      }
+    }
+  });
+});

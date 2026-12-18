@@ -17,5 +17,6 @@ export * from './marketing.ts';
 export * from './seo.ts';
 export * from './delivery.ts';
 export * from './inventory.ts';
+export * from './finance.ts';
 export { z };
 export type { ZodType } from 'zod';

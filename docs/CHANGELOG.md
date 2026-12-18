@@ -2,6 +2,28 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-18 — Step 9.3: the money record is written with every payment and refund
+
+- Recording a manual payment, an online card payment (also when the money arrives after the hold expired) and completing a refund now each add one row to the money record in the same step, so the record always agrees with the payments. Doing the same thing twice adds nothing.
+- Card payments are recorded as online card, cash on delivery as cash, and staff-recorded payments with the method chosen.
+- New finance API: the money record by business day with totals by method, a list of orders whose record differs from their payment, and corrections (with a reason, `finance.reconcile` and step-up). See `docs/API.md`.
+- Database tests extended (refunds, manual payments) but not yet run, because Docker is down.
+
+## 2026-12-18 — Step 9.2: finance schema and migration
+
+- Schema approved by the owner. New tables: the money record (`finance_entry`, never edited or deleted, one row per payment, refund, cash difference or correction, each on the market's local day), rider cash (`cash_collection`, `cash_handover`), branch cash limit (`branch_finance_setting`), branch day close (`branch_day_close`), daily sales totals (`daily_sales_summary`) and exports (`export_job`). Each brand sees only its own rows.
+- The database enforces: refunds negative and receipts positive; a reason for differences and corrections; a handover expects exactly the cash attached to it; a difference is approved by someone other than the counter; collected cash cannot be edited; a day is closed only after it ends and reopened only with a reason.
+- Past payments and refunds are copied into the money record when the migration runs; `finance_ledger_mismatches()` lists any order whose record differs from its payment.
+- Not yet applied or tested against the database (Docker is down).
+
+## 2026-12-18 — Phase 9 approved; step 9.1 (finance foundations)
+
+- Phase 9 plan (finance and operational reporting) approved with D9-01 to D9-12. Card payment (8.8) and email sending (8.11) moved to later.
+- Permissions: `finance.cash` (count riders' cash, close a branch day) and `finance.reconcile` (approve differences, corrections, reopen a day; needs step-up). Exporting orders now needs step-up like exporting finance data. Finance Manager and Branch Manager templates updated; existing roles keep their settings, so add the new permissions in Settings, Roles where wanted.
+- Shared contracts in `packages/validation` (`finance.ts`): money methods, ledger entry kinds and signs, the market-local business day, cash collection, handover and day close states, the list of reports with the permission each needs, report periods (at most 366 days) and exports. The manual payment form now uses the shared method list.
+- Empty `finance` and `reports` modules in the API, ready for the schema in step 9.2.
+- Lint no longer checks the static design mockups in `docs/design`; one catalog file reformatted.
+
 ## 2026-12-17 — Orders made clearer for coordinators; short page explanations
 
 - Order page: a "Next step" line under the title says what to do now (waiting for payment, choose a branch, prepare and assign a rider, out for delivery, delivery failed, ready for pickup), says when the order is late, and how much cash the rider collects for cash on delivery. "Assign a rider" is the main button when an order needs one.
