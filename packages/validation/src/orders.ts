@@ -6,6 +6,7 @@ import {
   idempotencyKeySchema,
   machine,
 } from './commerce.ts';
+import { cashCollectedSchema } from './finance.ts';
 
 /**
  * Shared contracts of order and production management (Phase 6, docs/PHASE-6-PLAN.md,
@@ -192,6 +193,8 @@ export const deliveryUpdateSchema = z
     status: z.enum(['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'CANCELLED']),
     failureReason: staffReasonSchema.optional(),
     proofNote: z.string().trim().min(1).max(500).optional(),
+    /** Cash taken at the door, when finishing a cash on delivery trip (step 9.4, D9-05). */
+    cash: cashCollectedSchema.optional(),
   })
   .refine((v) => v.status !== 'FAILED' || v.failureReason !== undefined, {
     message: 'A failed delivery needs a reason',

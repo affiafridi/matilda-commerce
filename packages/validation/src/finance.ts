@@ -171,6 +171,23 @@ export const cashHandoverDecisionSchema = z
   .strict();
 export type CashHandoverDecision = z.infer<typeof cashHandoverDecisionSchema>;
 
+/** Handover list filters. */
+export const cashHandoverQuerySchema = z
+  .object({
+    status: cashHandoverStatusSchema.optional(),
+    branchId: z.uuid().optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+export type CashHandoverQuery = z.infer<typeof cashHandoverQuerySchema>;
+
+/** A branch's rider cash limit; empty means no limit (a warning only, D9-12). */
+export const branchFinanceSettingSchema = z
+  .object({ riderCashLimitMinor: minorUnitsSchema.nullable() })
+  .strict();
+export type BranchFinanceSettingInput = z.infer<typeof branchFinanceSettingSchema>;
+
 // ---------------------------------------------------------------- day close (D9-06)
 
 export const DAY_CLOSE_STATUSES = ['CLOSED', 'REOPENED'] as const;

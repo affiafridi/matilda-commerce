@@ -38,6 +38,7 @@ import { TrackingModule } from './modules/tracking/tracking.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
 import { StaffCustomersModule } from './modules/customers/customers.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { CashModule } from './modules/finance/cash.module';
 import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
@@ -79,6 +80,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     TrackingModule,
     MarketingModule,
     FinanceModule,
+    CashModule,
     ReportsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],

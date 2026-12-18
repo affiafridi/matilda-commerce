@@ -345,6 +345,18 @@ Provider keys are stored encrypted and never returned; leaving one out keeps the
 
 `from` and `to` are market-local business days (`YYYY-MM-DD`, inclusive). The list returns `data`, `totals` (sum and count per currency, method and kind for the whole filter), `page`, `limit` and `total`. Rows are written by the system when a payment succeeds (manual or online, including money that arrives after the hold expired) and when a refund completes, in the same transaction; they are never edited. A correction is a new signed row on a past day with a reason; the same idempotency key records once (`replayed: true`).
 
+## Cash on delivery API (Phase 9 step 9.4)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET cash/with-riders?branchId` | `finance.cash` or `finance.view` (branches the actor reaches) |
+| `GET cash/handovers?status&branchId&page&limit`, `GET cash/handovers/:id` | `finance.cash`, `finance.view` or `finance.reconcile` |
+| `POST cash/handovers` `{ branchId, riderStaffId, collectionIds, countedMinor, note?, idempotencyKey }` | `finance.cash` over the branch |
+| `POST cash/handovers/:id/decision` `{ decision: APPROVE or CANCEL, note }` | `finance.reconcile` over the branch, with step-up; not the person who counted |
+| `GET branches/:branchId/settings`, `PUT branches/:branchId/settings` `{ riderCashLimitMinor or null }` | read: any finance permission; change: `finance.reconcile` with step-up |
+
+Finishing a cash on delivery trip (`PATCH /orders/:orderId/delivery/:assignmentId` with `status: DELIVERED`) now needs `cash: { amountMinor, reason? }` while the order still owes money: at most what is owed, with a reason when it differs. A matching count is final at once (`COUNTED`) and records each order's cash payment, receipt and money record entry; a difference is `NEEDS_APPROVAL` until approved (payments recorded plus one `CASH_DIFFERENCE` entry) or cancelled (the cash goes back to the rider). Recording cash by hand on an order whose rider collected cash fails with `CASH_THROUGH_HANDOVER` (409). Other errors: `CASH_STATE_CONFLICT` (409), `SAME_PERSON` (403).
+
 ## Tenant resolution [Approved]
 
 Brand is derived from the trusted domain→brand mapping (and authenticated context). Headers/body/query IDs for brand are ignored or validated against the resolved context. See [MULTI-STORE](MULTI-STORE.md).

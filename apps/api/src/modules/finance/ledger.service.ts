@@ -29,6 +29,7 @@ export class LedgerService {
     brandId: string,
     attemptId: string,
     staffId: string | null = null,
+    links: { cashHandoverId?: string | null } = {},
   ): Promise<void> {
     const attempt = await tx.paymentAttempt.findFirstOrThrow({
       where: { id: attemptId, brandId, status: 'SUCCEEDED' },
@@ -51,6 +52,7 @@ export class LedgerService {
           orderId: payment.orderId,
           paymentId: payment.id,
           paymentAttemptId: attempt.id,
+          cashHandoverId: links.cashHandoverId ?? null,
           sourceKey: sourceKeys.attempt(attempt.id),
           recordedByStaffId: staffId,
         },

@@ -2,6 +2,14 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-18 — Step 9.4: cash on delivery from rider to branch
+
+- Marking a cash on delivery trip as delivered now asks how much cash was collected, filled in with the amount due; a different amount needs a reason. The cash is then "with the rider".
+- A branch person (`finance.cash`) counts a rider's cash for the chosen deliveries. When the count matches, each order is marked paid, its receipt issued and the money record written at once. A difference waits for someone else with `finance.reconcile`, who approves it (the difference goes into the money record) or cancels it for a recount.
+- Each branch can have a rider cash limit; riders holding more are flagged (a warning, not a block).
+- Cash a rider collected can no longer also be recorded by hand on the order, so it is never counted twice.
+- Not yet tested against the database (Docker is down); the finance screens come in step 9.10.
+
 ## 2026-12-18 — Step 9.3: the money record is written with every payment and refund
 
 - Recording a manual payment, an online card payment (also when the money arrives after the hold expired) and completing a refund now each add one row to the money record in the same step, so the record always agrees with the payments. Doing the same thing twice adds nothing.

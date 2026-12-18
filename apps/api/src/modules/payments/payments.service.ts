@@ -247,6 +247,20 @@ export class PaymentsService {
       });
       if (!order) throw notFound('Order');
       this.assertPayable(order, input.amountMinor);
+      // Cash a rider took at the door is recorded when their handover is counted, never twice.
+      if (input.method === 'CASH') {
+        const atDoor = await tx.cashCollection.findFirst({
+          where: { orderId, brandId, collectedMinor: { gt: 0 } },
+          select: { id: true },
+        });
+        if (atDoor) {
+          throw new ApiException(
+            409,
+            'CASH_THROUGH_HANDOVER',
+            "A rider collected cash for this order. It is recorded when the rider's handover is counted.",
+          );
+        }
+      }
       const paid = order.payment?.paidMinor ?? 0;
       return {
         becomesSale:
@@ -257,85 +271,14 @@ export class PaymentsService {
     if (plan.becomesSale) await this.confirmHold(brandId, orderId, now);
 
     await this.access.run(actor, brandId, 'orders.edit', async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${orderId}`}))`;
-      const order = await tx.customerOrder.findFirstOrThrow({
-        where: { id: orderId, brandId },
-        include: { payment: true },
-      });
-      this.assertPayable(order, input.amountMinor);
-
-      const payment = order.payment ?? (await this.openManualPayment(tx, brandId, order));
-      const paid = payment.paidMinor + input.amountMinor;
-      const target: PaymentStatus = paid === payment.amountMinor ? 'PAID' : 'PARTIALLY_PAID';
-
-      const attempt = await tx.paymentAttempt.create({
-        data: {
-          brandId,
-          paymentId: payment.id,
-          reference: `MAN-${order.number}-${randomUUID().slice(0, 8).toUpperCase()}`,
-          status: 'SUCCEEDED',
-          amountMinor: input.amountMinor,
-          currencyCode: order.currencyCode,
-          providerReference: input.reference,
-          requestSummary: {
-            method: input.method,
-            reference: input.reference,
-            note: input.note ?? null,
-            recordedBy: actor.staffId,
-          },
-          verifiedSummary: { source: 'staff', accepted: true },
-          idempotencyKey: input.idempotencyKey,
-          expiresAt: new Date(now.getTime() + 60 * 60_000),
-          verifiedAt: now,
-        },
-      });
-
-      let paymentState = payment.status;
-      let orderState = order.paymentStatus;
-      for (const next of path(payment.status, target)) {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: next, ...(next === target ? { paidMinor: paid } : {}) },
-        });
-        paymentState = next;
-      }
-      await tx.$executeRaw`SELECT set_config('app.actor_staff_id', ${actor.staffId}, true)`;
-      for (const next of path(orderState, target)) {
-        await tx.customerOrder.update({
-          where: { id: orderId },
-          data: {
-            paymentStatus: next,
-            ...(next === target && target === 'PAID' && order.status === 'PENDING_PAYMENT'
-              ? { status: 'CONFIRMED', confirmedAt: now }
-              : {}),
-            ...(order.paymentProvider
-              ? {}
-              : { paymentProvider: 'MANUAL', paymentMethod: input.method }),
-            ...(order.paymentConfigVersion ? {} : { paymentConfigVersion: payment.configVersion }),
-          },
-        });
-        orderState = next;
-      }
-      // A part payment on an order still waiting for payment gets a receipt but no invoice yet.
-      if (target === 'PAID' || order.status !== 'PENDING_PAYMENT') {
-        await this.documents.issueInvoice(tx, brandId, orderId, actor.staffId);
-      }
-      await this.ledger.recordReceipt(tx, brandId, attempt.id, actor.staffId);
-      await this.documents.issueReceipt(tx, brandId, orderId, attempt.id, actor.staffId);
-      await this.notifications.publish(tx, {
+      const { paymentStatus: paymentState } = await this.receiveInTx(
+        tx,
+        actor.staffId,
         brandId,
         orderId,
-        event: 'PAYMENT_RECEIVED',
-        key: `receipt:${input.idempotencyKey}`,
-      });
-      if (target === 'PAID' && order.status === 'PENDING_PAYMENT') {
-        await this.notifications.publish(tx, {
-          brandId,
-          orderId,
-          event: 'ORDER_CONFIRMED',
-          key: 'confirmed',
-        });
-      }
+        input,
+        now,
+      );
       await this.access.record(
         tx,
         actor,
@@ -356,6 +299,106 @@ export class PaymentsService {
     return { replayed: false, ...(await this.summary(brandId, orderId)) };
   }
 
+  /**
+   * Records money received for an order inside the caller's transaction: the attempt, the payment
+   * and order status, the invoice and receipt, the money record and the notifications. Staff
+   * receipts (`recordManual`) and counted cash handovers (step 9.4) both come through here.
+   * `completedOrder` lets cash collected at the door be recorded on a delivered, completed order.
+   */
+  async receiveInTx(
+    tx: Tx,
+    staffId: string,
+    brandId: string,
+    orderId: string,
+    input: RecordManualPaymentBody,
+    now: Date,
+    options: { cashHandoverId?: string; completedOrder?: boolean } = {},
+  ): Promise<{ paymentStatus: PaymentStatus }> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${orderId}`}))`;
+    const order = await tx.customerOrder.findFirstOrThrow({
+      where: { id: orderId, brandId },
+      include: { payment: true },
+    });
+    this.assertPayable(order, input.amountMinor, options.completedOrder ?? false);
+
+    const payment = order.payment ?? (await this.openManualPayment(tx, brandId, order));
+    const paid = payment.paidMinor + input.amountMinor;
+    const target: PaymentStatus = paid === payment.amountMinor ? 'PAID' : 'PARTIALLY_PAID';
+
+    const attempt = await tx.paymentAttempt.create({
+      data: {
+        brandId,
+        paymentId: payment.id,
+        reference: `${options.cashHandoverId ? 'CASH' : 'MAN'}-${order.number}-${randomUUID().slice(0, 8).toUpperCase()}`,
+        status: 'SUCCEEDED',
+        amountMinor: input.amountMinor,
+        currencyCode: order.currencyCode,
+        providerReference: input.reference,
+        requestSummary: {
+          method: input.method,
+          reference: input.reference,
+          note: input.note ?? null,
+          recordedBy: staffId,
+          ...(options.cashHandoverId ? { cashHandoverId: options.cashHandoverId } : {}),
+        },
+        verifiedSummary: { source: 'staff', accepted: true },
+        idempotencyKey: input.idempotencyKey,
+        expiresAt: new Date(now.getTime() + 60 * 60_000),
+        verifiedAt: now,
+      },
+    });
+
+    let paymentState = payment.status;
+    let orderState = order.paymentStatus;
+    for (const next of path(payment.status, target)) {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: next, ...(next === target ? { paidMinor: paid } : {}) },
+      });
+      paymentState = next;
+    }
+    await tx.$executeRaw`SELECT set_config('app.actor_staff_id', ${staffId}, true)`;
+    for (const next of path(orderState, target)) {
+      await tx.customerOrder.update({
+        where: { id: orderId },
+        data: {
+          paymentStatus: next,
+          ...(next === target && target === 'PAID' && order.status === 'PENDING_PAYMENT'
+            ? { status: 'CONFIRMED', confirmedAt: now }
+            : {}),
+          ...(order.paymentProvider
+            ? {}
+            : { paymentProvider: 'MANUAL', paymentMethod: input.method }),
+          ...(order.paymentConfigVersion ? {} : { paymentConfigVersion: payment.configVersion }),
+        },
+      });
+      orderState = next;
+    }
+    // A part payment on an order still waiting for payment gets a receipt but no invoice yet.
+    if (target === 'PAID' || order.status !== 'PENDING_PAYMENT') {
+      await this.documents.issueInvoice(tx, brandId, orderId, staffId);
+    }
+    await this.ledger.recordReceipt(tx, brandId, attempt.id, staffId, {
+      cashHandoverId: options.cashHandoverId ?? null,
+    });
+    await this.documents.issueReceipt(tx, brandId, orderId, attempt.id, staffId);
+    await this.notifications.publish(tx, {
+      brandId,
+      orderId,
+      event: 'PAYMENT_RECEIVED',
+      key: `receipt:${input.idempotencyKey}`,
+    });
+    if (target === 'PAID' && order.status === 'PENDING_PAYMENT') {
+      await this.notifications.publish(tx, {
+        brandId,
+        orderId,
+        event: 'ORDER_CONFIRMED',
+        key: 'confirmed',
+      });
+    }
+    return { paymentStatus: paymentState };
+  }
+
   private assertPayable(
     order: {
       status: string;
@@ -364,10 +407,12 @@ export class PaymentsService {
       payment: { paidMinor: number } | null;
     },
     amountMinor: number,
+    completedOrder = false,
   ): void {
+    const open = ['PENDING_PAYMENT', 'CONFIRMED', 'IN_PROGRESS', 'ON_HOLD'];
     if (
       !OPEN_PAYMENT.includes(order.paymentStatus) ||
-      !['PENDING_PAYMENT', 'CONFIRMED', 'IN_PROGRESS', 'ON_HOLD'].includes(order.status)
+      !(open.includes(order.status) || (completedOrder && order.status === 'COMPLETED'))
     ) {
       throw orderBlocked();
     }

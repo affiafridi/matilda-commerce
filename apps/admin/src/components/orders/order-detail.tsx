@@ -30,6 +30,7 @@ import {
   AmendDrawer,
   AssignBranchDrawer,
   AssignRiderDrawer,
+  DeliveredWithCashDrawer,
   FailDeliveryDrawer,
   OrderReasonAction,
   RecordPaymentDrawer,
@@ -71,6 +72,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
   };
   const [panel, setPanel] = useState<Panel>(null);
   const [failing, setFailing] = useState<string | null>(null);
+  const [cashTrip, setCashTrip] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const close = () => setPanel(null);
 
@@ -117,6 +119,12 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
       : o.totals.totalMinor
     : 0;
   const refundable = o?.payment ? o.payment.paidMinor - o.payment.refundedMinor : 0;
+  // The rider enters the cash taken at the door when finishing a cash on delivery trip.
+  const cashOnDelivery =
+    !!o?.payment &&
+    o.payment.provider === 'COD' &&
+    ['COD_PENDING', 'PARTIALLY_PAID'].includes(o.paymentStatus) &&
+    due > 0;
   const open = !!o && isOpenOrder(o.status);
   const canTakePayment =
     !!o &&
@@ -421,13 +429,15 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
                                     variant="primary"
                                     busy={step.isPending}
                                     onClick={() =>
-                                      step.mutate({
-                                        assignmentId: a.id,
-                                        body: {
-                                          status: 'DELIVERED',
-                                          proofNote: 'Handed to the recipient',
-                                        },
-                                      })
+                                      cashOnDelivery
+                                        ? setCashTrip(a.id)
+                                        : step.mutate({
+                                            assignmentId: a.id,
+                                            body: {
+                                              status: 'DELIVERED',
+                                              proofNote: 'Handed to the recipient',
+                                            },
+                                          })
                                     }
                                   >
                                     Delivered
@@ -720,6 +730,16 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
             availableMinor={refundable}
             onClose={close}
           />
+          {cashTrip && (
+            <DeliveredWithCashDrawer
+              open
+              orderId={orderId}
+              assignmentId={cashTrip}
+              dueMinor={due}
+              currency={o.totals.currency}
+              onClose={() => setCashTrip(null)}
+            />
+          )}
           {failing && (
             <FailDeliveryDrawer
               open
