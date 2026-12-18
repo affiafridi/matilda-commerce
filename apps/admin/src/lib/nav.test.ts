@@ -65,8 +65,11 @@ test('every page has one entry, behind a permission key that exists', () => {
   assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   for (const i of items) {
     // Creating pages and refunds are gated by their "create" key.
-    if (i.permission) {
-      assert.match(i.permission, /^([a-z]+\.(view|manage)|(refunds|orders)\.create)$/);
+    for (const p of typeof i.permission === 'string' ? [i.permission] : (i.permission ?? [])) {
+      assert.match(
+        p,
+        /^([a-z]+\.(view|manage)|(refunds|orders)\.create|finance\.cash|(finance|orders)\.export)$/,
+      );
     }
   }
 });

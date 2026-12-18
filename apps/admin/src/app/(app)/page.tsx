@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { HomeOverview } from '@/components/home/home-overview';
+import { HomePeriod } from '@/components/home/home-period';
 import { PageHeader } from '@/components/ui/kit';
 import { useCan } from '@/lib/auth';
 
@@ -24,6 +25,7 @@ export default function HomePage() {
         }
       />
       <HomeOverview />
+      <HomePeriod />
     </div>
   );
 }

@@ -30,7 +30,7 @@ Secure uploads: type allow-list by content sniffing, size limits, randomized sto
 
 ## Data protection
 
-Sensitive data minimization; PII access logging for support roles; data export controls and audit; retention and deletion policies ([DATABASE](DATABASE.md)); consent records. Privacy/legal basis per market (UAE PDPL and others) **[Open — legal review]**.
+Sensitive data minimization; PII access logging for support roles; data export controls and audit (Phase 9: CSV exports need `finance.export` or `orders.export` with a fresh two-factor code, include customer details only when asked for and allowed by `customers.view`, are built with the requester's permissions at that moment, downloadable only by the requester for 24 hours, and audited when asked for and downloaded; spreadsheet formulas in exported text are neutralised); retention and deletion policies ([DATABASE](DATABASE.md)); consent records. Privacy/legal basis per market (UAE PDPL and others) **[Open — legal review]**.
 
 ## Audit [Approved]
 

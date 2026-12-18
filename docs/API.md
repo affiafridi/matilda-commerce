@@ -357,6 +357,86 @@ Provider keys are stored encrypted and never returned; leaving one out keeps the
 
 Finishing a cash on delivery trip (`PATCH /orders/:orderId/delivery/:assignmentId` with `status: DELIVERED`) now needs `cash: { amountMinor, reason? }` while the order still owes money: at most what is owed, with a reason when it differs. A matching count is final at once (`COUNTED`) and records each order's cash payment, receipt and money record entry; a difference is `NEEDS_APPROVAL` until approved (payments recorded plus one `CASH_DIFFERENCE` entry) or cancelled (the cash goes back to the rider). Recording cash by hand on an order whose rider collected cash fails with `CASH_THROUGH_HANDOVER` (409). Other errors: `CASH_STATE_CONFLICT` (409), `SAME_PERSON` (403).
 
+## Branch day close API (Phase 9 step 9.5)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET day-close/preview?branchId&day` | `finance.cash`, `finance.view` or `finance.reconcile` over the branch |
+| `GET day-close?from&to&branchId&status&page&limit` | the same (branches the actor reaches) |
+| `POST day-close` `{ branchId, day, countedCashMinor, note? }` | `finance.cash` over the branch |
+| `POST day-close/:id/reopen` `{ reason }` | `finance.reconcile` over the branch, with step-up |
+
+The preview returns the day's totals per method from the money record (`inMinor`, `outMinor`, `netMinor`), the expected cash (net cash, never below zero), how many cash counts still wait for approval, the cash still with riders (for information) and any existing close. A day can be closed once it has ended in the market's time zone and no cash count of the branch waits for approval (`DAY_CLOSE_CONFLICT`, 409); a difference needs a note and is written as a `CASH_DIFFERENCE` entry on that day. Reopening adds an entry cancelling it; closing again (version + 1) writes a new one.
+
+## Money reports API (Phase 9 step 9.6)
+
+All routes are `GET /api/v1/admin/brands/:brandId/reports/<report>?from&to&marketId&branchId&groupBy&compare` and need `finance.view`. `from` and `to` are market-local days, both included, at most 366 days apart; `groupBy` is `day` (default), `week` (weeks start Monday) or `month`; `compare` is `none` (default), `previous` (the same number of days just before) or `last-year`. Every figure is per currency, never added across currencies. A person whose grant is limited to a market or a branch sees only that part of the brand (orders without a branch only with a grant not limited to a branch); a `marketId` or `branchId` outside their reach finds nothing.
+
+| Report | Reads | Returns |
+|---|---|---|
+| `sales-summary` | Confirmed orders on the day they were confirmed (frozen totals); refunds from the money record | `rows` per period and currency: orders, gross, discounts, delivery fees, tax, total, net sales (total less tax), refunds, cancelled orders and their total, average order; `totals`; `comparison` |
+| `money-received` | The money record by business day | `byMethod`, `byBranch`, `rows` per period: received, refunded, adjustments (cash differences and corrections), net, entries; `totals`; `comparison` |
+| `outstanding` | Orders placed in the period that still owe money; cash riders hold now | `summary` per currency and kind (`WAITING_FOR_PAYMENT`, `CASH_TO_COLLECT`, `PART_PAID`), `orders` (oldest first, up to 500, `ordersTotal`), `cashWithRiders` per branch and rider. An order whose cash a rider holds or whose count waits for approval is not counted again as cash to collect |
+| `refunds` | Refunds asked for in the period | `byStatus`, `topReasons` (10), `refunds` (newest first, up to 500, with who asked, approved and second-approved; `refundsTotal`) |
+| `tax` | Invoices and credit notes on the day they were issued | `rows` and `totals`: invoices, sales without tax, tax on invoices, credit notes, credited without tax, tax on credit notes, net tax; `markets` with their tax rate. A credit note's tax is its invoice's tax in proportion to its amount |
+| `cash-days` | Branch day closes, the money record and rider handovers | `branches` summary, `closedDays`, `daysNotClosed` (days with cash and no close), `handoverDifferences` |
+
+Staff are returned as ids, as in the other finance routes.
+
+## Operations reports API (Phase 9 step 9.7)
+
+Same route shape, filter and scope rules as the money reports, but they need `reports.view` (`finance.view` alone is not enough). The only money figure is the cash riders hold now.
+
+| Report | Reads | Returns |
+|---|---|---|
+| `deliveries` | Finished trips (delivered or failed) of orders due in the period | `totals`, `byBranch`, `byArea` (area id and code), `byRider`: trips, delivered, on time (finished by the end of the slot, or by the end of the day without a slot, market time), late, failed, average minutes out; `failureReasons` (10) |
+| `riders` | The same trips, and cash with riders now | `riders`: trips, delivered, on time, late, failed, average minutes out, `cashHeld` per currency |
+| `orders` | Orders placed in the period (not drafts) | `totals`, `byStatus`, `byBranch` (with counts per status), `rows` per period, `cancelReasons` (10), `busyTimes` (weekday 0 = Sunday and hour, market time), `slots` (each active slot's capacity over the period against places booked) |
+| `production` | Production tasks created in the period | `totals`, `byBranch`, `rows` per period: tasks, ready, cancelled, open, overdue (open past due), ready late, average minutes waiting before work started, average minutes preparing |
+
+## Sales analytics API and daily summary (Phase 9 step 9.8)
+
+Same route shape, filter and scope rules; these need `reports.view`. Orders count on the day they were confirmed and never when cancelled.
+
+| Report | Returns |
+|---|---|
+| `products` | `products`, `sizes` (per variation), `extras` (add-on lines), `gifts`, `categories`, `collections` (current catalog links): quantity, orders, sales per currency, up to 200 each, best selling first |
+| `customers` | `totals` (orders, new-customer orders, returning orders, customers, repeat customers with two or more orders), `rows` per period, `topCustomers` (20 per currency). `name` is filled only when the person also holds `customers.view` (`namesShown`); guests are never identified |
+| `channels` | `bySource` (website, WhatsApp, phone, walk-in...), `websiteOrigins` (where website shoppers came from), `promotions` (promotion or coupon, uses, discount given) |
+| `order-value` | `totals`, `bySource`, `byBranch`, `rows`: orders, items, total, net sales, average order, items per order |
+
+A customer's first order is one with no earlier confirmed order from the same account, or, for a guest, the same email without an account.
+
+**Daily summary (D9-08).** Days that have ended are read from `daily_sales_summary`; today is always read live. A job rebuilds the last 3 ended days of every market every 15 minutes, plus any day with an order changed in the last hour; closing a branch day rebuilds that day. `POST reports/summary/rebuild` `{ from, to }` (at most 366 days; needs `finance.view` over the whole brand; audited) rebuilds a brand's days on request. Run it once over past days after the finance migration is applied.
+
+## All-brands reports (Phase 9, D9-04)
+
+`GET /api/v1/admin/reports/:report?from&to` runs one report over every brand. Only for people whose grants give the report's permission (`finance.view` or `reports.view`) over the whole of every brand; a brand, market or branch grant gets `403`. Each brand's report runs on its own, under its own row-level security, then:
+
+- `byBrand`: each brand's headline figures (`totals`, `summary`, `byStatus`, `branches` or `bySource`, by report);
+- `combined`: those figures added up, grouped by their text fields (currency, method, status), so currencies are never added together; averages, percentages and rates (`average…`, `…Percent`, `…Rate`, `…PerOrder`) are not added;
+- `brands`: id and name of every brand.
+
+Riders and Products have no figures that can be added (`combined` and `byBrand` are `null`). Market and branch filters do not apply; exports stay per brand.
+
+## Exports API (Phase 9 step 9.9)
+
+Under `admin/brands/:brandId/exports` (D9-07). Files are CSV in UTF-8 with a byte order mark (Excel shows Arabic correctly), CRLF line ends, money in the currency's normal units ("123.45"), and text a spreadsheet would run as a formula prefixed with `'`.
+
+| Method and path | Permission | What it does |
+|---|---|---|
+| `POST /` `{ kind, filter, includePersonalData }` | `finance.export` (sensitive, step-up) plus the report's own permission (`finance.view` for the money record) | Asks for a report or money record (`ledger`) export. Up to 3 waiting per person |
+| `POST /orders` `{ filter, includePersonalData }` | `orders.export` (sensitive, step-up) plus `orders.view` | The order list of the period |
+| `GET /` | the export permissions | Your own exports of the brand, newest first |
+| `GET /:exportId/file` | yours only | The file, within 24 hours; recorded as downloaded |
+
+- `filter` is the report filter (`from`, `to`, optional `marketId`, `branchId`); the file covers only the branches the person reaches.
+- `includePersonalData` needs `customers.view` and adds names, phones and addresses (order list) or top customer names (customers report).
+- The file is built by the `exports` job; without a job queue it is built during the request. It is built with the requester's permissions at that moment, so a permission taken away in between stops it (`FAILED`).
+- More than 100,000 rows fails with "choose a shorter period". A build cut off by a restart is marked failed after 30 minutes.
+- Files are removed after 24 hours by a sweep every 5 minutes (`EXPIRED`); the row stays as the record.
+- Asking (`export.request`) and downloading (`export.download`) are written to the audit log.
+
 ## Tenant resolution [Approved]
 
 Brand is derived from the trusted domain→brand mapping (and authenticated context). Headers/body/query IDs for brand are ignored or validated against the resolved context. See [MULTI-STORE](MULTI-STORE.md).

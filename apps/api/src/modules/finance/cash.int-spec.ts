@@ -16,6 +16,7 @@ import type { Grant, Scope } from '../iam/authorization/scope';
 import { OrderManagementService } from '../orders/order-management.service';
 import { PaymentsService } from '../payments/payments.service';
 import { CashService } from './cash.service';
+import { DayCloseService } from './day-close.service';
 
 /**
  * Cash on delivery from the door to the branch (Phase 9 step 9.4) against a real database: the
@@ -34,6 +35,7 @@ describe('cash on delivery (database)', () => {
   let cash: CashService;
   let management: OrderManagementService;
   let payments: PaymentsService;
+  let days: DayCloseService;
   const ids = { brand: uuidv7(), market: uuidv7(), branchA: uuidv7(), branchB: uuidv7() };
   const rider = uuidv7();
   let seq = 0;
@@ -223,6 +225,7 @@ describe('cash on delivery (database)', () => {
     cash = app.get(CashService);
     management = app.get(OrderManagementService);
     payments = app.get(PaymentsService);
+    days = app.get(DayCloseService);
   });
 
   afterAll(async () => {
@@ -312,6 +315,17 @@ describe('cash on delivery (database)', () => {
       expect(await entriesOf(trip.orderId)).toHaveLength(1);
     });
 
+    it('counts the same cash once when two people count it at the same moment', async () => {
+      const trip = await delivered();
+      const results = await Promise.all([
+        code(countCash(counter(), [trip.collectionId], 1000)),
+        code(countCash(counter(), [trip.collectionId], 1000)),
+      ]);
+      expect(results.sort()).toEqual(['CASH_STATE_CONFLICT', 'OK']);
+      expect(await entriesOf(trip.orderId)).toHaveLength(1);
+      expect((await orderOf(trip.orderId)).payment).toMatchObject({ paidMinor: 1000 });
+    });
+
     it('holds a difference for someone else, then records it on approval', async () => {
       const trip = await delivered();
       const actor = counter();
@@ -379,6 +393,184 @@ describe('cash on delivery (database)', () => {
           ),
         ),
       ).toBe('CASH_THROUGH_HANDOVER');
+    });
+  });
+
+  describe('day close (step 9.5)', () => {
+    const dubai = (offsetDays: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+        new Date(Date.now() + offsetDays * 86_400_000),
+      );
+    /** Cash moved at the branch at noon (Dubai) of a past day, straight into the money record. */
+    const cashOn = async (dayText: string, amountMinor: number) => {
+      const c = await owner.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query(`SELECT set_config('app.platform', 'on', true)`);
+        await c.query(
+          `INSERT INTO finance_entry (id, brand_id, market_id, branch_id, currency_code, kind, method, amount_minor, occurred_at, source_key)
+           VALUES ($1,$2,$3,$4,'AED',$5,'CASH',$6,($7::date + time '12:00') AT TIME ZONE 'Asia/Dubai',$8)`,
+          [
+            uuidv7(),
+            ids.brand,
+            ids.market,
+            ids.branchA,
+            amountMinor > 0 ? 'RECEIPT' : 'REFUND',
+            amountMinor,
+            dayText,
+            `test:${uuidv7()}`,
+          ],
+        );
+        await c.query('COMMIT');
+      } finally {
+        c.release();
+      }
+    };
+
+    it('closes an ended day against the cash the record expects, and reopens with a reason', async () => {
+      const dayText = dubai(-2);
+      await cashOn(dayText, 1000);
+      await cashOn(dayText, 2000);
+      await cashOn(dayText, -500);
+      const preview = await days.preview(counter(), ids.brand, {
+        branchId: ids.branchA,
+        day: dayText,
+      });
+      expect(preview).toMatchObject({ dayEnded: true, expectedCashMinor: 2500, close: null });
+      expect(preview.totals.methods.CASH).toEqual({
+        inMinor: 3000,
+        outMinor: -500,
+        netMinor: 2500,
+      });
+
+      const today = dubai(0);
+      expect(
+        await code(
+          days.close(counter(), ids.brand, {
+            branchId: ids.branchA,
+            day: today,
+            countedCashMinor: 0,
+          }),
+        ),
+      ).toBe('DAY_CLOSE_CONFLICT');
+      expect(
+        await code(
+          days.close(counter(), ids.brand, {
+            branchId: ids.branchA,
+            day: dayText,
+            countedCashMinor: 2400,
+          }),
+        ),
+      ).toBe('VALIDATION_FAILED');
+
+      const closed = await days.close(counter(), ids.brand, {
+        branchId: ids.branchA,
+        day: dayText,
+        countedCashMinor: 2400,
+        note: 'One note missing from the drawer',
+      });
+      expect(closed).toMatchObject({ status: 'CLOSED', differenceMinor: -100, version: 1 });
+      expect(
+        await code(
+          days.close(counter(), ids.brand, {
+            branchId: ids.branchA,
+            day: dayText,
+            countedCashMinor: 2500,
+          }),
+        ),
+      ).toBe('DAY_CLOSE_CONFLICT');
+
+      expect(
+        await code(days.reopen(counter(), ids.brand, closed.id, { reason: 'Found the note' })),
+      ).toBe('FORBIDDEN');
+      const reopened = await days.reopen(reconciler(), ids.brand, closed.id, {
+        reason: 'Found the missing note',
+      });
+      expect(reopened.status).toBe('REOPENED');
+      const again = await days.close(counter(), ids.brand, {
+        branchId: ids.branchA,
+        day: dayText,
+        countedCashMinor: 2500,
+      });
+      expect(again).toMatchObject({ status: 'CLOSED', differenceMinor: 0, version: 2 });
+
+      // The difference and its cancellation are both on that day; they add up to nothing.
+      const differences = await scoped((tx) =>
+        tx.financeEntry.findMany({
+          where: { dayCloseId: closed.id },
+          orderBy: { createdAt: 'asc' },
+        }),
+      );
+      expect(
+        differences.map((d) => [d.amountMinor, d.businessDay.toISOString().slice(0, 10)]),
+      ).toEqual([
+        [-100, dayText],
+        [100, dayText],
+      ]);
+    });
+
+    it('closes a day once when two people close it at the same moment', async () => {
+      const dayText = dubai(-6);
+      await cashOn(dayText, 700);
+      const close = () =>
+        code(
+          days.close(counter(), ids.brand, {
+            branchId: ids.branchA,
+            day: dayText,
+            countedCashMinor: 700,
+          }),
+        );
+      expect((await Promise.all([close(), close()])).sort()).toEqual(['DAY_CLOSE_CONFLICT', 'OK']);
+      const rows = await scoped((tx) =>
+        tx.branchDayClose.findMany({
+          where: { branchId: ids.branchA, businessDay: new Date(`${dayText}T00:00:00Z`) },
+        }),
+      );
+      expect(rows).toHaveLength(1);
+    });
+
+    it('puts cash on the market day it was taken, either side of midnight in Dubai', async () => {
+      const dayText = dubai(-8);
+      const next = dubai(-7);
+      const at = async (local: string, amountMinor: number) => {
+        const c = await owner.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query(`SELECT set_config('app.platform', 'on', true)`);
+          await c.query(
+            `INSERT INTO finance_entry (id, brand_id, market_id, branch_id, currency_code, kind, method, amount_minor, occurred_at, source_key)
+             VALUES ($1,$2,$3,$4,'AED','RECEIPT','CASH',$5,($6::timestamp) AT TIME ZONE 'Asia/Dubai',$7)`,
+            [uuidv7(), ids.brand, ids.market, ids.branchB, amountMinor, local, `test:${uuidv7()}`],
+          );
+          await c.query('COMMIT');
+        } finally {
+          c.release();
+        }
+      };
+      // 23:59:30 in Dubai is 19:59:30 UTC the same day; 00:00:30 is 20:00:30 UTC the day before.
+      await at(`${dayText} 23:59:30`, 111);
+      await at(`${next} 00:00:30`, 222);
+      const branchB = staff(['finance.cash'], { brandId: ids.brand, branchId: ids.branchB });
+      const before = await days.preview(branchB, ids.brand, {
+        branchId: ids.branchB,
+        day: dayText,
+      });
+      const after = await days.preview(branchB, ids.brand, { branchId: ids.branchB, day: next });
+      expect(before.totals.methods.CASH?.inMinor).toBe(111);
+      expect(after.totals.methods.CASH?.inMinor).toBe(222);
+    });
+
+    it('closes only branches the person reaches', async () => {
+      const elsewhere = staff(['finance.cash'], { brandId: ids.brand, branchId: ids.branchB });
+      expect(
+        await code(
+          days.close(elsewhere, ids.brand, {
+            branchId: ids.branchA,
+            day: dubai(-5),
+            countedCashMinor: 0,
+          }),
+        ),
+      ).toBe('FORBIDDEN');
     });
   });
 });

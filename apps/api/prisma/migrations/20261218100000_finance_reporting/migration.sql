@@ -398,6 +398,15 @@ ALTER TABLE "export_job"
   ADD CONSTRAINT "export_job_ready" CHECK (
     "status" <> 'READY' OR ("file_key" IS NOT NULL AND "expires_at" IS NOT NULL));
 
+-- "Is this the customer's first order?" (new against returning customers, D9-08): one lookup per
+-- order, by account or, for guests, by email. Without these each lookup scans the brand's orders.
+CREATE INDEX "customer_order_first_by_customer_idx"
+  ON "customer_order" ("brand_id", "customer_id", "confirmed_at")
+  WHERE "customer_id" IS NOT NULL;
+CREATE INDEX "customer_order_first_by_guest_idx"
+  ON "customer_order" ("brand_id", lower("contact_email"), "confirmed_at")
+  WHERE "customer_id" IS NULL;
+
 -- The money record: business day, consistency, append-only (D9-01, D9-02, D9-06) ---------------------
 CREATE FUNCTION finance_assert_entry() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE tz text; today date; o record;
@@ -411,8 +420,9 @@ BEGIN
     RAISE EXCEPTION 'The currency is not used in this market' USING ERRCODE = '23514';
   END IF;
   today := (now() AT TIME ZONE tz)::date;
-  IF NEW."kind" = 'CORRECTION' THEN
-    -- A correction names the day it corrects, which cannot be in the future.
+  IF NEW."kind" = 'CORRECTION' OR NEW."day_close_id" IS NOT NULL THEN
+    -- A correction, and a day close's counted difference, name the day they belong to, which
+    -- cannot be in the future.
     IF NEW."business_day" > today THEN
       RAISE EXCEPTION 'A correction cannot be for a future day' USING ERRCODE = '23514';
     END IF;

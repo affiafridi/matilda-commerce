@@ -2,6 +2,78 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-18 — Phase 9 check: all-brands reports, Refunds and Documents in Finance
+
+- **All brands:** with "All brands" chosen in the top bar, every report shows each brand's figures side by side and added up, only within the same currency. It is open to people with access to the whole of every brand.
+- **Finance menu:** Refunds and Documents moved from Orders to Finance, at the same addresses.
+- **Fixes from the check:**
+  - Working out new against returning customers no longer reads all of a brand's orders for every order; two indexes were added to the finance migration before it is applied.
+  - Phone numbers in CSV files no longer get a leading apostrophe.
+  - Exports shows in the menu only for people who may export.
+  - A correction uses the currency of its branch's market.
+  - Day close lists all of the last 60 days.
+
+## 2026-12-18 — Steps 9.9 to 9.12: exports, Finance and Reports screens, hardening
+
+- **Exports (9.9):** every report, the money record and the order list can be exported as a CSV file that opens correctly in Excel, including Arabic.
+  - Files are prepared in the background and kept for 24 hours for the person who asked.
+  - Exporting asks for a fresh two-factor code and is recorded in the audit log.
+  - Customer names, phones and addresses are included only when asked for, and only for people who may view customers.
+- **Finance screens (9.10):** a new Finance section.
+  - **Transactions:** the money record with totals by method, orders where the record and the payment differ, and corrections.
+  - **Cash from riders:** what each rider holds, counting it at the branch, and approving differences.
+  - **Day close** and **Exports**.
+- **Reports screens (9.11):** a new Reports section with all 14 reports.
+  - Filters for period, market and branch, grouping by day, week or month, and a comparison with an earlier period.
+  - Small trend bars drawn in our own code (no chart library), and an Export button on every report.
+  - Home now shows sales for today, this week or this month.
+- **Hardening (9.12):** tests for:
+  - two people counting the same cash, or closing the same day, at the same moment;
+  - money either side of midnight in Dubai;
+  - one brand's reports and exports staying away from another brand;
+  - a permission taken away before a file is built.
+  - There is also an opt-in speed check with 50,000 orders.
+- Database and browser tests are written but not yet run (Docker is down).
+
+## 2026-12-18 — Step 9.8: sales analytics and the daily summary
+
+- Four sales reports for people with `reports.view`:
+  - **Products:** best sellers by quantity and money, with sizes, extras, categories and collections.
+  - **Customers:** new against returning customers, repeat customers, and top customers. Names show only to people who may view customers.
+  - **Channels:** orders by channel, where website shoppers came from, and the promotions and coupons used, with the discount they cost.
+  - **Order value:** average order value and items per order, by channel and branch.
+- A daily sales summary now keeps finished days ready for reports; today is always read live. It is rebuilt every 15 minutes for recent days and for days with recently changed orders, when a branch day is closed, and on request.
+- The sales summary report (step 9.6) now reads finished days from the daily summary.
+- After the finance migration is applied, run the rebuild once over past days.
+- Not yet tested against the database (Docker is down).
+
+## 2026-12-18 — Step 9.7: operations reports API
+
+- Four operations reports for people with `reports.view`:
+  - **Deliveries:** trips on time (finished before the end of their slot), late and failed, with the failure reasons, by branch, area and rider.
+  - **Riders:** each rider's trips, average time out and the cash they hold now.
+  - **Orders:** orders by status and branch, cancellation reasons, the busiest weekdays and hours, and delivery slots used against their capacity.
+  - **Production:** waiting and preparation times, and tasks that were ready late or are overdue.
+- Like the money reports, each is limited to the person's markets and branches.
+- Not yet tested against the database (Docker is down).
+
+## 2026-12-18 — Step 9.6: money reports API
+
+- Six money reports for people with `finance.view`: sales summary, money received, outstanding, refunds, tax, and cash days. Each one filters by period, market and branch, and can be grouped by day, week or month.
+- Sales and money received can be compared with the period just before or the same dates last year.
+- Sales count confirmed orders on the day they were confirmed, from their frozen totals; money comes from the money record; tax comes from the invoices and credit notes issued.
+- Totals are always per currency.
+- A person limited to a market or a branch sees only that part of the brand.
+- Not yet tested against the database (Docker is down); the report screens come in step 9.10.
+
+## 2026-12-18 — Step 9.5: branch day close
+
+- After a day has ended (in the market's time zone), a branch person with `finance.cash` sees the day's money in and out per method from the money record and the cash the branch should hold, enters the cash counted and closes the day. A difference needs a note and is written into the money record on that day.
+- A day cannot be closed while a cash count of the branch waits for approval. Cash still with riders is shown for information.
+- Someone with `finance.reconcile` can reopen a closed day with a reason; the difference is cancelled in the money record and closing again writes a new version. Nothing is edited; earlier totals stay in the audit log.
+- The finance migration (not yet applied) now lets a day close's difference land on the closed day.
+- Not yet tested against the database (Docker is down).
+
 ## 2026-12-18 — Step 9.4: cash on delivery from rider to branch
 
 - Marking a cash on delivery trip as delivered now asks how much cash was collected, filled in with the amount due; a different amount needs a reason. The cash is then "with the rider".

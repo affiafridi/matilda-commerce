@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { IamModule } from '../iam/iam.module';
 import { FinanceController } from './finance.controller';
 import { FinanceAccess } from './finance-common';
+import { DayCloseService } from './day-close.service';
 import { LedgerService } from './ledger.service';
 
 /**
@@ -12,7 +13,7 @@ import { LedgerService } from './ledger.service';
 @Module({
   imports: [IamModule],
   controllers: [FinanceController],
-  providers: [FinanceAccess, LedgerService],
+  providers: [FinanceAccess, LedgerService, DayCloseService],
   exports: [FinanceAccess, LedgerService],
 })
 export class FinanceModule {}

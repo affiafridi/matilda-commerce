@@ -34,3 +34,7 @@ Shared infrastructure first → scale API/storefront containers horizontally →
 ## Open
 
 Peak traffic assumptions (orders/hour on peak days) — needed from the business to size infrastructure.
+
+## Reports speed check (Phase 9 step 9.12)
+
+Reports read finished days from the daily sales summary and only today live (D9-08). An opt-in test, `REPORTS_SPEED=1 pnpm --filter @matilda/api test:int -- reports-speed`, puts 50,000 confirmed orders over 90 days in two branches and expects each 90-day report to answer within 3 seconds (`REPORTS_SPEED_ORDERS` and `REPORTS_SPEED_LIMIT_MS` change both). It prints the time of each report. **Not yet run** (Docker is down); record the numbers here when it is.

@@ -5,14 +5,23 @@
  * server.
  */
 export type NavIcon =
-  'home' | 'orders' | 'products' | 'inventory' | 'customers' | 'marketing' | 'content' | 'seo';
+  | 'home'
+  | 'orders'
+  | 'products'
+  | 'inventory'
+  | 'customers'
+  | 'finance'
+  | 'reports'
+  | 'marketing'
+  | 'content'
+  | 'seo';
 
 export interface NavItem {
   id: string;
   label: string;
   href: string;
-  /** Permission needed to see the item; omitted = every signed-in staff member. */
-  permission?: string;
+  /** Permission needed to see the item (any one of a list); omitted = every signed-in staff member. */
+  permission?: string | readonly string[];
 }
 
 export interface NavSection {
@@ -33,7 +42,12 @@ export interface Nav {
   settings: SettingsGroup[];
 }
 
-const item = (id: string, label: string, href: string, permission?: string): NavItem => ({
+const item = (
+  id: string,
+  label: string,
+  href: string,
+  permission?: string | readonly string[],
+): NavItem => ({
   id,
   label,
   href,
@@ -52,8 +66,8 @@ export const NAV: Nav = {
         item('new-order', 'New order', '/orders/new', 'orders.create'),
         item('production', 'Production', '/production', 'production.view'),
         item('deliveries', 'Deliveries', '/deliveries', 'delivery.view'),
-        item('refunds', 'Refunds', '/refunds', 'refunds.create'),
-        item('documents', 'Documents', '/documents', 'documents.view'),
+        // Refunds and Documents moved to Finance (docs/PHASE-9-PLAN.md section 8); an order's
+        // page still shows its own refunds and documents.
         item('messages', 'Messages', '/messages', 'notifications.view'),
       ],
     },
@@ -87,6 +101,43 @@ export const NAV: Nav = {
       label: 'Customers',
       icon: 'customers',
       items: [item('customers', 'Customers', '/customers', 'customers.view')],
+    },
+    {
+      id: 'finance',
+      label: 'Finance',
+      icon: 'finance',
+      items: [
+        item('finance-transactions', 'Transactions', '/finance/transactions', 'finance.view'),
+        item('finance-cash', 'Cash from riders', '/finance/cash', ['finance.cash', 'finance.view']),
+        item('finance-day-close', 'Day close', '/finance/day-close', [
+          'finance.cash',
+          'finance.view',
+        ]),
+        item('refunds', 'Refunds', '/refunds', 'refunds.create'),
+        item('documents', 'Documents', '/documents', 'documents.view'),
+        item('finance-exports', 'Exports', '/finance/exports', ['finance.export', 'orders.export']),
+      ],
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: 'reports',
+      items: [
+        item('report-sales', 'Sales', '/reports/sales-summary', 'finance.view'),
+        item('report-money', 'Money received', '/reports/money-received', 'finance.view'),
+        item('report-outstanding', 'Outstanding', '/reports/outstanding', 'finance.view'),
+        item('report-refunds', 'Refunds', '/reports/refunds', 'finance.view'),
+        item('report-tax', 'Tax', '/reports/tax', 'finance.view'),
+        item('report-cash-days', 'Cash and day close', '/reports/cash-days', 'finance.view'),
+        item('report-deliveries', 'Deliveries', '/reports/deliveries', 'reports.view'),
+        item('report-riders', 'Riders', '/reports/riders', 'reports.view'),
+        item('report-orders', 'Orders and slots', '/reports/orders', 'reports.view'),
+        item('report-production', 'Production', '/reports/production', 'reports.view'),
+        item('report-products', 'Products', '/reports/products', 'reports.view'),
+        item('report-customers', 'Customers', '/reports/customers', 'reports.view'),
+        item('report-channels', 'Channels', '/reports/channels', 'reports.view'),
+        item('report-order-value', 'Order value', '/reports/order-value', 'reports.view'),
+      ],
     },
     {
       id: 'marketing',
@@ -172,7 +223,13 @@ export function visibleNav(held: ReadonlySet<string>, nav: Nav = NAV): Nav {
     groups
       .map((g) => ({
         ...g,
-        items: g.items.filter((i) => !i.permission || held.has(i.permission)),
+        items: g.items.filter((i) =>
+          !i.permission
+            ? true
+            : typeof i.permission === 'string'
+              ? held.has(i.permission)
+              : i.permission.some((p) => held.has(p)),
+        ),
       }))
       .filter((g) => g.items.length > 0);
   return { sections: allowed(nav.sections), settings: allowed(nav.settings) };

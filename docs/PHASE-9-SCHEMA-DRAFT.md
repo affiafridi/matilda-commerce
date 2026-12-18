@@ -108,7 +108,7 @@ model BranchDayClose {
 }
 ```
 
-- Closing writes the totals from the ledger and, if counted cash differs, a `CASH_DIFFERENCE` entry. Reopening (`finance.reconcile`, step-up) adds an entry that cancels that difference; closing again writes a new one. The previous totals stay in the audit log.
+- Closing writes the totals from the ledger and, if counted cash differs, a `CASH_DIFFERENCE` entry. (Implementation note, 2026-12-18: that entry, like a correction, carries the closed day as its business day rather than the day it was written.) Reopening (`finance.reconcile`, step-up) adds an entry that cancels that difference; closing again writes a new one. The previous totals stay in the audit log.
 - A day cannot be closed while it is still running in the market's time zone, or while a handover of that day waits for approval.
 
 ## 6. Report speed (D9-08)
@@ -147,6 +147,7 @@ model ExportJob {
 ## 8. Changes to existing tables
 
 - `customer_order`: index `(brand_id, confirmed_at)`.
+- `customer_order`: two partial indexes added during the Phase 9 check (2026-12-18, before the migration was applied), so "is this the customer's first order?" does not scan the brand's orders once per order: `(brand_id, customer_id, confirmed_at)` for orders with an account, and `(brand_id, lower(contact_email), confirmed_at)` for guest orders.
 - No columns change. The manual payment form already stores the method; the ledger copies it.
 
 ## 9. Permissions checked by the API

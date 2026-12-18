@@ -29,7 +29,10 @@ export function useBrandApi(
     | 'campaigns'
     | 'email'
     | 'reviews'
-    | 'features',
+    | 'features'
+    | 'finance'
+    | 'reports'
+    | 'exports',
 ) {
   const { scope, ready } = useScope();
   const brandId = scope.brandId;

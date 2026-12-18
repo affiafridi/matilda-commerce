@@ -212,6 +212,33 @@ export type DayCloseInput = z.infer<typeof dayCloseSchema>;
 export const dayReopenSchema = z
   .object({ reason: z.string().trim().min(5, 'Say why, in a few words.').max(300) })
   .strict();
+export type DayReopenInput = z.infer<typeof dayReopenSchema>;
+
+/** One branch day before closing: its totals, expected cash and anything that blocks closing. */
+export const dayClosePreviewQuerySchema = z
+  .object({ branchId: z.uuid(), day: localDateSchema })
+  .strict();
+export type DayClosePreviewQuery = z.infer<typeof dayClosePreviewQuerySchema>;
+
+/** Closed and reopened days, newest first. */
+export const dayCloseListQuerySchema = z
+  .object({
+    from: localDateSchema,
+    to: localDateSchema,
+    branchId: z.uuid().optional(),
+    status: dayCloseStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(31),
+  })
+  .strict()
+  .refine((v) => v.from <= v.to, { message: 'The start is after the end.', path: ['to'] });
+export type DayCloseListQuery = z.infer<typeof dayCloseListQuerySchema>;
+
+/** Money in and out per method on a day, as written on a day close (from the money record). */
+export interface DayTotals {
+  methods: Record<string, { inMinor: number; outMinor: number; netMinor: number }>;
+  entries: number;
+}
 
 // ---------------------------------------------------------------- reports (D9-03, D9-04)
 
@@ -265,6 +292,17 @@ export const reportFilterSchema = z
   });
 export type ReportFilter = z.infer<typeof reportFilterSchema>;
 
+/** Rebuild the daily sales summary for these days (D9-08); days not yet ended are skipped. */
+export const summaryRebuildSchema = z
+  .object({ from: localDateSchema, to: localDateSchema })
+  .strict()
+  .refine((v) => v.from <= v.to, { message: 'The start is after the end.', path: ['to'] })
+  .refine((v) => dayNumber(v.to) - dayNumber(v.from) + 1 <= REPORT_MAX_DAYS, {
+    message: `Choose at most ${REPORT_MAX_DAYS} days.`,
+    path: ['to'],
+  });
+export type SummaryRebuildInput = z.infer<typeof summaryRebuildSchema>;
+
 // ---------------------------------------------------------------- exports (D9-07)
 
 /** What can be exported: any report, the ledger, and the order list. */
@@ -299,3 +337,12 @@ export const exportRequestSchema = z
   })
   .strict();
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
+
+/** The order list export (its own route, `orders.export`). */
+export const orderListExportSchema = z
+  .object({
+    filter: reportFilterSchema,
+    includePersonalData: z.boolean().default(false),
+  })
+  .strict();
+export type OrderListExportRequest = z.infer<typeof orderListExportSchema>;

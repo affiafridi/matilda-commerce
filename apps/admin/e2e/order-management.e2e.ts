@@ -21,7 +21,9 @@ test.describe('Super Admin', () => {
   test('shows the order management screens in the menu', async ({ page }) => {
     await page.goto('/orders');
     const nav = page.getByRole('navigation').first();
-    for (const [, label] of SCREENS) {
+    // Refunds sits under Finance since Phase 9 (checked in finance-reports.e2e.ts).
+    for (const [path, label] of SCREENS) {
+      if (path === '/refunds') continue;
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
   });

@@ -8,7 +8,9 @@ import {
   cashCollectedError,
   cashHandoverCreateSchema,
   cashHandoverMachine,
+  dayCloseListQuerySchema,
   dayCloseMachine,
+  dayCloseSchema,
   entryAmountFits,
   exportMachine,
   exportPermission,
@@ -17,6 +19,7 @@ import {
   handoverStartStatus,
   ledgerQuerySchema,
   reportFilterSchema,
+  summaryRebuildSchema,
 } from './finance.ts';
 
 const UUID = '01a211a0-d43b-704f-a99f-aaa7df1472db';
@@ -89,6 +92,15 @@ test('report periods run forwards and are at most a year', () => {
   assert.equal(REPORT_MAX_DAYS, 366);
 });
 
+test('a summary rebuild covers at most a year, forwards', () => {
+  assert.ok(summaryRebuildSchema.safeParse({ from: '2026-01-01', to: '2026-12-31' }).success);
+  assert.ok(!summaryRebuildSchema.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success);
+  assert.ok(!summaryRebuildSchema.safeParse({ from: '2024-01-01', to: '2026-12-31' }).success);
+  assert.ok(
+    !summaryRebuildSchema.safeParse({ from: '2026-01-01', to: '2026-01-02', x: 1 }).success,
+  );
+});
+
 test('money reports need finance.view, the rest reports.view', () => {
   for (const key of ['sales-summary', 'money-received', 'outstanding', 'refunds', 'tax'] as const) {
     assert.equal(REPORTS[key], 'finance.view');
@@ -120,4 +132,15 @@ test('the money record list pages through business days in order', () => {
   assert.ok(
     !ledgerQuerySchema.safeParse({ from: '2026-12-01', to: '2026-12-31', method: 'GOLD' }).success,
   );
+});
+
+test('a day close counts cash in minor units and lists days in order', () => {
+  assert.ok(
+    dayCloseSchema.safeParse({ branchId: UUID, day: '2026-12-17', countedCashMinor: 0 }).success,
+  );
+  assert.ok(
+    !dayCloseSchema.safeParse({ branchId: UUID, day: '2026-12-17', countedCashMinor: -1 }).success,
+  );
+  assert.ok(dayCloseMachine.can('CLOSED', 'REOPENED') && dayCloseMachine.can('REOPENED', 'CLOSED'));
+  assert.ok(!dayCloseListQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success);
 });
