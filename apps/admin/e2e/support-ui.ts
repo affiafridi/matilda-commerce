@@ -8,9 +8,8 @@ export { readState };
  * If the confirmation dialog appears, answer it with the next valid code for the Super Admin.
  */
 export async function stepUpIfAsked(page: Page): Promise<void> {
-  const dialog = page
-    .getByRole('dialog')
-    .filter({ hasText: /two-factor|authentication code|confirm it/i });
+  // By its heading: other dialogs (Export) also mention the two-factor code.
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Confirm it is you' });
   const shown = await dialog
     .first()
     .waitFor({ state: 'visible', timeout: 4000 })

@@ -26,7 +26,15 @@ async function stubCatalogAndDelivery(page: Page): Promise<void> {
   await page.route('**/catalog/products?*', (r) =>
     r.fulfill(
       json({
-        items: [{ id: PRODUCT, type: 'SIMPLE', translations: [{ language: 'en', name: 'Rose' }] }],
+        items: [
+          {
+            id: PRODUCT,
+            type: 'SIMPLE',
+            status: 'DRAFT',
+            visibility: 'DRAFT',
+            translations: [{ language: 'en', name: 'Rose' }],
+          },
+        ],
         total: 1,
       }),
     ),

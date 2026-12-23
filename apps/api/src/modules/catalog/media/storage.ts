@@ -34,7 +34,7 @@ export class LocalMediaStorage implements MediaStorage {
     try {
       return await readFile(this.resolve(key));
     } catch (err) {
-      if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return null;
+      if (typeof err === 'object' && err && 'code' in err && err.code === 'ENOENT') return null;
       throw err;
     }
   }

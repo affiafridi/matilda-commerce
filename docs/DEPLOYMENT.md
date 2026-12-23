@@ -26,6 +26,10 @@ PR: lint, type-check, tests, build, dependency audit. Merge to main → staging 
 
 Per-brand domains map to the trusted domain→brand configuration ([MULTI-STORE](MULTI-STORE.md)); DNS and TLS for `matildaflower.com`, `matildacake.com`, `cookiesbymatilda.com` (and `www` variants) managed via Cloudflare. Cutover for existing live sites follows the SEO migration plan ([SEO](SEO.md)); existing sites are **not modified** in Phase 0.
 
+## After the first deployment
+
+Run `pnpm --filter @matilda/api media:avif` once, so pictures uploaded before AVIF existed get their AVIF copies (it skips the ones that have them, so it is safe after a restore too).
+
 ## Backups and DR
 
 Daily full + frequent WAL/PITR if supported; off-site encrypted copies; retention policy **[Open]**; RPO/RTO targets **[Open]**; restore drills ([TESTING](TESTING.md)); R2 object versioning.

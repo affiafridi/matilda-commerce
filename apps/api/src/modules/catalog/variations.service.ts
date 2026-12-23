@@ -7,7 +7,7 @@ import {
   z,
 } from '@matilda/validation';
 import { ApiException } from '../../common/errors/api-exception';
-import { type AdminActor, notFound } from '../admin/admin-common';
+import { type AdminActor, databaseErrorText, notFound } from '../admin/admin-common';
 import { CatalogAccess, type Tx, mapCatalogError } from './catalog-common';
 
 export const productAttributesBody = z.object({
@@ -555,7 +555,7 @@ export class VariationsService {
   }
 
   private mapError(err: unknown): Error {
-    const message = err instanceof Error ? `${err.message} ${String(err.cause ?? '')}` : '';
+    const message = databaseErrorText(err);
     if (
       /already used by a product|variation_brand_id_sku|product_brand_id_sku|\bsku\b/i.test(
         message,

@@ -19,6 +19,7 @@ import {
 import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
 import { errorMessage } from '@/lib/auth';
 import { type MediaAsset, NeedsBrand, mediaUrl, useCatalog } from '@/lib/catalog';
+import { type UploadStage, UploadProgress, useSendPicture } from './picture-upload';
 
 const PAGE_SIZE = 40;
 
@@ -39,7 +40,9 @@ export const altOf = (a: MediaAsset, lang = 'en') =>
 
 /** Uploads one picture with its English alt text. Shared by the library and the product gallery. */
 export function UploadForm({ onUploaded }: { onUploaded?: (asset: MediaAsset) => void }) {
-  const { brandId, api } = useCatalog();
+  const { brandId } = useCatalog();
+  const send = useSendPicture();
+  const [stage, setStage] = useState<UploadStage | null>(null);
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -49,11 +52,9 @@ export function UploadForm({ onUploaded }: { onUploaded?: (asset: MediaAsset) =>
   const upload = useMutation({
     mutationFn: () => {
       if (!file) throw new Error('Choose a picture first.');
-      const form = new FormData();
-      form.append('file', file);
-      if (alt.trim()) form.append('altText', alt.trim());
-      return api.post<MediaAsset>('media', form);
+      return send(file, alt.trim() ? { altText: alt.trim() } : {}, setStage);
     },
+    onSettled: () => setStage(null),
     onSuccess: async (asset) => {
       setFile(null);
       setAlt('');
@@ -76,8 +77,8 @@ export function UploadForm({ onUploaded }: { onUploaded?: (asset: MediaAsset) =>
     >
       <h2 className="text-[13px] font-semibold">Upload a picture</h2>
       <p className="mt-1 text-xs text-muted">
-        JPEG, PNG or WebP, up to 10 MB. Location and other hidden data are removed, and smaller
-        sizes are made automatically.
+        JPEG, PNG or WebP. Large photos are made smaller before they are sent, location and other
+        hidden data are removed, and every size the shop needs is made automatically.
       </p>
       {error && (
         <Alert tone="danger" className="mt-3">
@@ -108,6 +109,7 @@ export function UploadForm({ onUploaded }: { onUploaded?: (asset: MediaAsset) =>
           Upload
         </Button>
       </div>
+      <UploadProgress stage={stage} />
     </form>
   );
 }
@@ -383,19 +385,22 @@ export function MediaScreen() {
 
 /** Several pictures at once, each with its own alt text. */
 function UploadDrawer({ chosen, onClose }: { chosen: File[]; onClose: () => void }) {
-  const { brandId, api } = useCatalog();
+  const { brandId } = useCatalog();
   const queryClient = useQueryClient();
+  const send = useSendPicture();
   const [rows, setRows] = useState(() => chosen.map((file) => ({ file, alt: '', error: '' })));
+  const [stages, setStages] = useState<Record<number, UploadStage | null>>({});
 
   const upload = useMutation({
     mutationFn: async () => {
       const failed: typeof rows = [];
+      setStages({});
       // One at a time, so one refused file does not stop the others.
-      for (const row of rows) {
-        const form = new FormData();
-        form.append('file', row.file);
-        if (row.alt.trim()) form.append('altText', row.alt.trim());
-        await api.post('media', form).catch((e) => failed.push({ ...row, error: errorMessage(e) }));
+      for (const [i, row] of rows.entries()) {
+        const show = (stage: UploadStage | null) => setStages((all) => ({ ...all, [i]: stage }));
+        await send(row.file, row.alt.trim() ? { altText: row.alt.trim() } : {}, show)
+          .catch((e) => failed.push({ ...row, error: errorMessage(e) }))
+          .finally(() => show(null));
       }
       return failed;
     },
@@ -431,6 +436,7 @@ function UploadDrawer({ chosen, onClose }: { chosen: File[]; onClose: () => void
               setRows((all) => all.map((r, n) => (n === i ? { ...r, alt: e.target.value } : r)))
             }
           />
+          <UploadProgress stage={stages[i] ?? null} name={row.file.name} />
         </div>
       ))}
     </Drawer>

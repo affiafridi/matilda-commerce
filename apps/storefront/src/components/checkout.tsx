@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import { NOTE_KEY } from '@/lib/card';
 import { savedWhen } from '@/lib/when';
 import { useRouter } from 'next/navigation';
@@ -788,8 +789,7 @@ export function Checkout({
             <div className="oitem" key={line.id}>
               <div className="oline">
                 <figure>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
-                  {line.image && <img src={line.image} alt="" />}
+                  {line.image && <Photo src={line.image} alt="" />}
                   {line.quantity > 1 && <b>{line.quantity}</b>}
                 </figure>
                 <div>
@@ -801,8 +801,7 @@ export function Checkout({
               {line.extraPrices.map((extra) => (
                 <div className="oline oadd" key={extra.label}>
                   <figure>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
-                    {extra.image && <img src={extra.image} alt="" />}
+                    {extra.image && <Photo src={extra.image} alt="" />}
                     {extra.quantity > 1 && <b>{extra.quantity}</b>}
                   </figure>
                   <div>

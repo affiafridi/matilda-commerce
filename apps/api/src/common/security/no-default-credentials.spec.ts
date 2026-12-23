@@ -16,6 +16,8 @@ const SKIP_DIRS = new Set([
   'coverage',
   'docs',
   '.claude',
+  // Local backups and uploads; ignored by Git.
+  'data',
 ]);
 const SKIP_FILES = /(\.spec\.ts|\.e2e-spec\.ts|\.int-spec\.ts|pnpm-lock\.yaml|\.md)$/;
 

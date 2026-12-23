@@ -103,19 +103,26 @@ run('reports with many orders (step 9.12)', () => {
           [branch, ids.market, ae],
         );
       }
-      // Orders spread over the last 90 days, a few customers buying again.
+      // Orders spread over the last 90 days, a few customers buying again. They are written as already
+      // confirmed, with the per-order rules switched off for the load only: moving 50,000 orders
+      // through their statuses took minutes and is not what is measured here.
+      await c.query('ALTER TABLE customer_order DISABLE TRIGGER USER');
+      await c.query('ALTER TABLE order_line DISABLE TRIGGER USER');
       await c.query(
-        `INSERT INTO customer_order (id, brand_id, market_id, number, currency_code, subtotal_minor, discount_minor,
-           delivery_fee_minor, tax_minor, total_minor, tax_inclusive, guest_email, guest_phone, contact_name,
-           contact_email, contact_phone, recipient_name, recipient_phone, delivery_address, idempotency_key,
-           payment_provider, placed_at, updated_at)
-         SELECT gen_random_uuid(), $1, $2, 'SP-' || lpad(g::text, 7, '0'), 'AED', 10000 + (g % 50) * 100, 0, 0,
+        `INSERT INTO customer_order (id, brand_id, market_id, branch_id, number, currency_code, subtotal_minor,
+           discount_minor, delivery_fee_minor, tax_minor, total_minor, tax_inclusive, guest_email, guest_phone,
+           contact_name, contact_email, contact_phone, recipient_name, recipient_phone, delivery_address,
+           idempotency_key, payment_provider, status, payment_status, placed_at, confirmed_at, updated_at)
+         SELECT gen_random_uuid(), $1, $2, CASE WHEN g % 2 = 0 THEN $4::uuid ELSE $5::uuid END,
+           'SP-' || lpad(g::text, 7, '0'), 'AED', 10000 + (g % 50) * 100, 0, 0,
            476, 10000 + (g % 50) * 100, true, 'buyer' || (g % 5000) || '@example.test', '+971500000000',
            'Test Buyer', 'buyer' || (g % 5000) || '@example.test', '+971500000000', 'Test Recipient',
-           '+971500000001', '{"line1":"1 Test Street"}', 'speed-' || g, 'MANUAL',
-           now() - ((g % 90) + 1) * interval '1 day' - (g % 600) * interval '1 minute', now()
-           FROM generate_series(1, $3::int) g`,
-        [ids.brand, ids.market, ORDERS],
+           '+971500000001', '{"line1":"1 Test Street"}', 'speed-check-key-' || g, 'MANUAL',
+           'CONFIRMED', 'UNPAID', t.at, t.at, now()
+           FROM generate_series(1, $3::int) g
+           CROSS JOIN LATERAL (
+             SELECT now() - ((g % 90) + 1) * interval '1 day' - (g % 600) * interval '1 minute' AS at) t`,
+        [ids.brand, ids.market, ORDERS, ids.branchA, ids.branchB],
       );
       await c.query(
         `INSERT INTO order_line (id, brand_id, order_id, position, kind, name, quantity, unit_minor, discount_minor, tax_minor, total_minor)
@@ -123,17 +130,8 @@ run('reports with many orders (step 9.12)', () => {
            FROM customer_order WHERE brand_id = $1`,
         [ids.brand],
       );
-      await c.query(
-        `UPDATE customer_order SET status = 'PENDING_PAYMENT',
-           branch_id = CASE WHEN right(number, 1) IN ('0','2','4','6','8') THEN $2::uuid ELSE $3::uuid END
-         WHERE brand_id = $1`,
-        [ids.brand, ids.branchA, ids.branchB],
-      );
-      await c.query(
-        `UPDATE customer_order SET status = 'CONFIRMED', confirmed_at = placed_at, payment_status = 'UNPAID'
-         WHERE brand_id = $1`,
-        [ids.brand],
-      );
+      await c.query('ALTER TABLE customer_order ENABLE TRIGGER USER');
+      await c.query('ALTER TABLE order_line ENABLE TRIGGER USER');
     });
     await owner.query('ANALYZE customer_order, order_line');
 
@@ -152,9 +150,13 @@ run('reports with many orders (step 9.12)', () => {
     app = moduleRef.createNestApplication();
     configureApp(app, loadEnv());
     await app.init();
+    const started = performance.now();
     await app
       .get(DailySummaryService)
       .rebuild(actor, ids.brand, { from: filter.from, to: filter.to });
+    console.warn(
+      `summary rebuild: ${Math.round(performance.now() - started)} ms for ${ORDERS} orders`,
+    );
   }, 600_000);
 
   afterAll(async () => {

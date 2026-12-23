@@ -117,7 +117,11 @@ describe('catalog hardening (route coverage and cross-brand matrix)', () => {
 
   /** A query the route insists on, so a probe is judged on permission and scope, not on validation. */
   const probeQuery = (r: Route) =>
-    r.path.endsWith('price-preview') ? '?marketId=00000000-0000-4000-8000-000000000002' : '';
+    r.path.endsWith('price-preview')
+      ? '?marketId=00000000-0000-4000-8000-000000000002'
+      : r.path.endsWith('product-cards')
+        ? '?ids=00000000-0000-4000-8000-000000000002'
+        : '';
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';

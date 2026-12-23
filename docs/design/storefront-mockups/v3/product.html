@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pastel Rose Box — preview version 3 (design mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400&display=swap">
+<link rel="stylesheet" href="v3.css">
+<style>
+.crumbs { padding: 18px var(--pad) 0; font-size: 13.5px; color: var(--muted); }
+.crumbs a:hover { color: var(--ink); }
+.pdp { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(28px, 4.5vw, 72px); padding: 18px var(--pad) 0; align-items: start; }
+
+/* gallery: big image, thumbnails underneath */
+.main { position: relative; aspect-ratio: 1 / 1; background: #3a3d40; overflow: hidden; }
+.main img { object-position: 50% 55%; }
+.thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.thumbs button { aspect-ratio: 1; overflow: hidden; background: var(--sand); opacity: 0.75; transition: opacity 0.2s; }
+.thumbs button[aria-current] { opacity: 1; box-shadow: inset 0 -2px 0 var(--ink); }
+.thumbs img { transform: scale(1.4); }
+
+/* buy box */
+.buy { position: sticky; top: 104px; }
+.buy h1 { font-size: clamp(2.4rem, 3.4vw, 3.2rem); margin-bottom: 8px; }
+.rate { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.rate a { color: var(--ink); border-bottom: 1px solid var(--line); }
+.pline { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 26px; }
+.pline .price { font-size: 1.6rem; font-weight: 500; }
+.pline small { color: var(--muted); font-size: 13px; }
+.opt { padding: 20px 0; border-top: 1px solid var(--line); }
+.opt-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.opt-h b { font-weight: 500; }
+.opt-h span { color: var(--muted); font-size: 14px; }
+.opt-h a { font-size: 14px; border-bottom: 1px solid var(--ink); }
+
+/* choices: soft fill, the chosen one gets the outline */
+.choices { display: grid; gap: 8px; }
+.choices.two { grid-template-columns: 1fr 1fr; }
+.choices.three { grid-template-columns: 1fr 1fr 1.3fr; }
+.choice { background: var(--cream); padding: 13px 16px; text-align: start; line-height: 1.35; transition: box-shadow 0.15s, background 0.15s; }
+.choice small { display: block; color: var(--muted); font-size: 13px; }
+.choice:hover { background: var(--sand); }
+.choice[aria-pressed='true'] { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.choice .pop { color: var(--green); font-size: 12px; }
+.sw { display: flex; gap: 12px; }
+.sw button { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.sw button[aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
+
+/* extras: the upsell sits right above the Add button */
+.extras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.extra { position: relative; background: var(--cream); padding: 12px 10px 10px; text-align: center; font-size: 13.5px; line-height: 1.3; }
+.extra svg { display: block; margin: 2px auto 8px; color: var(--green); }
+.extra small { display: block; color: var(--muted); }
+.extra .plus { position: absolute; top: 6px; inset-inline-end: 6px; width: 20px; height: 20px; display: grid; place-items: center; font-size: 15px; line-height: 1; background: #fff; }
+.extra[aria-pressed='true'] { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.extra[aria-pressed='true'] .plus { background: var(--green); color: #fff; }
+.msg textarea { width: 100%; min-height: 84px; border: 0; background: var(--cream); padding: 12px 14px; resize: vertical; font-size: 15px; }
+.msg textarea:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--ink); background: #fff; }
+.msg .count { text-align: end; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+.addrow { display: grid; grid-template-columns: 112px 1fr; gap: 10px; margin-top: 8px; }
+.qty { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; background: var(--cream); text-align: center; }
+.qty button { height: 54px; font-size: 18px; }
+.addrow .btn { height: 54px; }
+.eta { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 12px; }
+.eta i { width: 7px; height: 7px; border-radius: 50%; background: #3f8a5f; }
+.facts { margin-top: 26px; display: grid; gap: 14px; }
+.facts li { display: flex; gap: 14px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.facts b { color: var(--ink); font-weight: 500; }
+.facts svg { flex: none; color: var(--green); }
+.paysmall { display: flex; gap: 8px; margin-top: 18px; opacity: 0.85; }
+.paysmall img { width: auto; height: 22px; padding: 3px 6px; background: var(--cream); }
+
+/* details below */
+.details { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(28px, 4.5vw, 72px); padding: 72px var(--pad) 0; }
+.details details { border-top: 1px solid var(--line); padding: 18px 0; }
+.details details:last-child { border-bottom: 1px solid var(--line); }
+.details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; font-weight: 500; font-size: 16px; }
+.details summary::after { content: '+'; font-weight: 400; }
+.details details[open] summary::after { content: '–'; }
+.details details p, .details details ul { margin-top: 10px; color: var(--muted); max-width: 62ch; }
+.revs h2 { margin-bottom: 14px; }
+.rev { border-top: 1px solid var(--line); padding: 16px 0; }
+.rev p { margin: 6px 0; }
+.rev cite { font-style: normal; color: var(--muted); font-size: 13.5px; }
+section.more { padding: 88px var(--pad) 0; }
+
+/* phone: sticky add bar */
+.stick { display: none; }
+@media (max-width: 1080px) {
+  .crumbs { display: none; }
+  .pdp { grid-template-columns: 1fr; padding: 0; gap: 0; }
+  .gallery .thumbs { display: none; }
+  .main { aspect-ratio: 1 / 1; }
+  .dots { position: absolute; bottom: 14px; inset-inline: 0; display: flex; justify-content: center; gap: 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); }
+  .dots i:first-child { background: #fff; }
+  .buy { position: static; padding: 22px var(--pad) 0; }
+  .buy h1 { font-size: 2.3rem; }
+  .choices.three { grid-template-columns: 1fr 1fr; }
+  .choices.three .choice:last-child { grid-column: 1 / -1; }
+  .extras { grid-template-columns: repeat(4, 38%); overflow-x: auto; }
+  .details { grid-template-columns: 1fr; padding-top: 48px; }
+  .stick { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; position: fixed; inset-inline: 0; bottom: 0; z-index: 40; background: #fff; padding: 10px var(--pad) 14px; box-shadow: 0 -10px 30px -20px rgba(0, 0, 0, 0.35); }
+  .stick b { display: block; font-weight: 500; font-size: 17px; }
+  .stick small { color: var(--muted); font-size: 12.5px; }
+  .stick .btn { height: 50px; }
+  .mocknote { bottom: 84px; }
+  body { padding-bottom: 80px; }
+}
+@media (min-width: 1081px) { .dots { display: none; } }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+
+<main>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="home.html">Home</a> / <a href="#">Flower boxes</a> / Pastel Rose Box</nav>
+
+  <div class="pdp">
+    <div class="gallery">
+      <div class="main"><img id="mainimg" src="../../../../apps/storefront/public/brands/matilda-flower/photos/IMG_9722.webp" alt="Pastel roses and white hydrangea in a pink round box with a ribbon"><div class="dots"><i></i><i></i><i></i><i></i></div></div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="buy">
+      <h1>Pastel Rose Box</h1>
+      <div class="rate"><span class="stars"><span>★★★★★</span></span> 4.8 <a href="#reviews">24 reviews</a></div>
+      <div class="pline"><span class="price" id="price">AED 289</span><small>VAT included</small></div>
+
+      <div class="opt">
+        <div class="opt-h"><b>Size</b><a href="#">Size guide</a></div>
+        <div class="choices two" data-group="size">
+          <button class="choice" aria-pressed="true" data-price="289">15 stems<small>AED 289 · <span class="pop">Most chosen</span></small></button>
+          <button class="choice" aria-pressed="false" data-price="384">20 stems<small>AED 384</small></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-h"><b>Colour</b><span id="colname">Pink</span></div>
+        <div class="sw" data-group="colour">
+          <button aria-pressed="true" aria-label="Pink" style="background:#e8a7b8"></button>
+          <button aria-pressed="false" aria-label="White" style="background:#fbfaf7"></button>
+          <button aria-pressed="false" aria-label="Peach" style="background:#f1b892"></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-h"><b>Delivery to Dubai Marina</b><a href="#">Change</a></div>
+        <div class="choices three" data-group="day">
+          <button class="choice" aria-pressed="true">Today<small>5 PM – 10 PM</small></button>
+          <button class="choice" aria-pressed="false">Tomorrow<small>From 9 AM</small></button>
+          <button class="choice" aria-pressed="false">Choose a date<small>Up to 2 months ahead</small></button>
+        </div>
+      </div>
+
+      <div class="opt">
+        <div class="opt-h"><b>Make it extra special</b><span>Optional</span></div>
+        <div class="extras" id="extras"></div>
+      </div>
+
+      <div class="opt msg">
+        <div class="opt-h"><b>Card message</b><span>Free, written by hand</span></div>
+        <textarea maxlength="200" placeholder="Happy birthday, with love…" aria-label="Card message"></textarea>
+        <div class="count"><span id="cc">0</span> / 200</div>
+      </div>
+
+      <div class="addrow">
+        <div class="qty"><button aria-label="One less">−</button><span id="q">1</span><button aria-label="One more">+</button></div>
+        <button class="btn" id="add">Add to bag · AED 289</button>
+      </div>
+      <p class="eta"><i></i><span>Arrives <b style="font-weight:500">today, 5 PM – 10 PM</b>, at Dubai Marina</span></p>
+
+      <ul class="facts" id="facts"></ul>
+      <div class="paysmall">
+        <img src="../../../../apps/storefront/public/brands/matilda-flower/pay/visa.svg" alt="Visa"><img src="../../../../apps/storefront/public/brands/matilda-flower/pay/mastercard.svg" alt="Mastercard"><img src="../../../../apps/storefront/public/brands/matilda-flower/pay/applepay.svg" alt="Apple Pay"><img src="../../../../apps/storefront/public/brands/matilda-flower/pay/googlepay.svg" alt="Google Pay">
+      </div>
+    </div>
+  </div>
+
+  <div class="details">
+    <div>
+      <details open><summary>What's inside</summary><p>Pastel roses, white hydrangea and seasonal greens, arranged in a round pink box with a satin ribbon. Flowers may vary slightly with the season; colours and style stay the same.</p></details>
+      <details><summary>Flower care</summary><p>Keep the box away from direct sun and air conditioning vents. Top up the foam with a little water every day.</p></details>
+      <details><summary>Delivery</summary><p>Same-day delivery across Dubai when you order before 10 PM. Our own drivers call the recipient before they arrive.</p></details>
+    </div>
+    <div class="revs" id="reviews">
+      <h2>Reviews</h2>
+      <div class="rate" style="margin-bottom:10px"><span class="stars"><span>★★★★★</span></span> 4.8 from 24 reviews</div>
+      <div class="rev"><span class="stars"><span>★★★★★</span></span><p>Looked exactly like the photo and arrived the same evening.</p><cite>Sara · Dubai Marina</cite></div>
+      <div class="rev"><span class="stars"><span>★★★★★</span></span><p>The box is lovely, still fresh after a week.</p><cite>Aisha · Al Barsha</cite></div>
+      <p class="sample muted" style="font-size:12px;margin-top:8px">Sample reviews for the preview.</p>
+    </div>
+  </div>
+
+  <section class="more">
+    <div class="shead"><div><h2>You may also like</h2></div></div>
+    <div class="cards" data-cards="0,4"></div>
+  </section>
+</main>
+
+<div class="stick"><span><b id="sprice">AED 289</b><small>Arrives today</small></span><button class="btn">Add to bag</button></div>
+<div id="ftr"></div>
+<p class="mocknote">Preview version 3, design only <a href="home.html">Home</a><a href="../product.html">Compare with version 2</a></p>
+
+<script src="v3.js"></script>
+<script>
+mount('Flower boxes');
+const thumbs = ['IMG_9722', 'DSC_1409_DONE', 'DSC_0996_MADE', 'DSC_0876_MADE'];
+document.getElementById('thumbs').innerHTML = thumbs.map((t, i) => `<button ${i ? '' : 'aria-current="true"'} data-src="${PHOTO}${t}.webp" aria-label="Photo ${i + 1}"><img src="${PHOTO}${t}.webp" alt=""></button>`).join('');
+document.getElementById('thumbs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#thumbs button').forEach((x) => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'true'); document.getElementById('mainimg').src = b.dataset.src;
+});
+
+// Extras: names from the extras library; icons stand in for photos in this preview; prices are sample figures.
+const EX = [
+  ['Balloons', 45, '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16v6M11 16h2"/></svg>'],
+  ['Chocolates', 60, '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="7" width="18" height="12"/><path d="M3 11h18M9 7v12M15 7v12"/></svg>'],
+  ['Matilda cake', 120, '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 20h16v-8H4zM4 15c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0M12 12V8M12 5.5c.8.8.8 1.7 0 2.5-.8-.8-.8-1.7 0-2.5Z"/></svg>'],
+  ['Glass vase', 55, '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M9 3h6M9.5 3v5c-2 1.5-3.5 4-3.5 7a6 6 0 0 0 12 0c0-3-1.5-5.5-3.5-7V3"/></svg>'],
+];
+document.getElementById('extras').innerHTML = EX.map(([n, p, i]) => `<button class="extra" aria-pressed="false" data-price="${p}"><span class="plus">+</span>${i}${n}<small>AED ${p}</small></button>`).join('');
+document.getElementById('facts').innerHTML = [
+  [I.hand, 'Arranged by hand', 'the morning it leaves our studio'],
+  [I.van, 'Our own drivers', 'call the recipient before they arrive'],
+  [I.lock, 'Secure payment', 'by card, Apple Pay, Google Pay or cash'],
+].map(([i, b, t]) => `<li>${i}<span><b>${b}</b>, ${t}</span></li>`).join('');
+
+let qty = 1;
+function total() {
+  const size = +document.querySelector('[data-group=size] [aria-pressed=true]').dataset.price;
+  const extras = [...document.querySelectorAll('.extra[aria-pressed=true]')].reduce((s, b) => s + +b.dataset.price, 0);
+  const t = (size + extras) * qty;
+  document.getElementById('price').textContent = 'AED ' + size;
+  document.getElementById('add').textContent = 'Add to bag · AED ' + t;
+  document.getElementById('sprice').textContent = 'AED ' + t;
+}
+document.querySelectorAll('[data-group]').forEach((g) => g.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (g.dataset.group === 'colour') document.getElementById('colname').textContent = b.getAttribute('aria-label');
+  total();
+}));
+document.getElementById('extras').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  b.querySelector('.plus').textContent = b.getAttribute('aria-pressed') === 'true' ? '✓' : '+';
+  total();
+});
+const qb = document.querySelectorAll('.qty button');
+qb[0].onclick = () => { qty = Math.max(1, qty - 1); document.getElementById('q').textContent = qty; total(); };
+qb[1].onclick = () => { qty = Math.min(10, qty + 1); document.getElementById('q').textContent = qty; total(); };
+const ta = document.querySelector('.msg textarea');
+ta.oninput = () => (document.getElementById('cc').textContent = ta.value.length);
+</script>
+</body>
+</html>

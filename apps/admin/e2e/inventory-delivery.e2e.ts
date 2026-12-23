@@ -76,7 +76,7 @@ test.describe('Super Admin', () => {
     await page.getByRole('button', { name: 'Add fee' }).click();
     drawer = page.getByRole('dialog');
     await drawer.getByLabel('Zone').selectOption({ label: zone });
-    await drawer.getByLabel('Method').selectOption({ label: method });
+    await drawer.getByLabel('Method').selectOption({ label: `${method} · Same day` });
     await drawer.getByLabel(/^Fee/).fill('25');
     await drawer.getByRole('button', { name: 'Save fee' }).click();
     await stepUpIfAsked(page);

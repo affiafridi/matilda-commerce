@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import { useEffect, useRef, useState } from 'react';
 import { quickProduct } from '@/lib/actions';
 import { addToCart, type CartAdd, flyToCart, openCartSoon, toast } from '@/lib/cart';
@@ -107,8 +108,7 @@ export function CardAdd({
       {step === 'size' && product && price && (
         <SizeDialog onClose={() => setStep(null)} label={product.name}>
           <figure>
-            {/* eslint-disable-next-line @next/next/no-img-element -- already sized by the API */}
-            <img alt="" src={product.image?.urls.medium} />
+            <Photo alt="" src={product.image?.urls.medium} />
           </figure>
           <div className="qbody">
             <button

@@ -20,7 +20,10 @@ test.describe('Super Admin', () => {
     await chooseBrand(page, 'Matilda Flower');
     await page.getByRole('button', { name: 'New tag' }).click();
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Name (English)').fill(tag);
+    await drawer
+      .getByRole('group', { name: /^English/ })
+      .getByLabel('Name', { exact: true })
+      .fill(tag);
     await drawer.getByRole('button', { name: 'Create tag' }).click();
     await stepUpIfAsked(page);
     await expect(page.getByRole('button', { name: tag })).toBeVisible();

@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Picture } from '@/lib/types';
@@ -84,8 +85,7 @@ export function Gallery({
             onClick={() => setAt(i)}
             onMouseEnter={() => setAt(i)}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- sized by the API */}
-            <img alt="" src={image.urls.thumbnail} />
+            <Photo alt="" src={image.urls.thumbnail} />
           </button>
         ))}
       </div>
@@ -103,8 +103,7 @@ export function Gallery({
         >
           {images.map((image, i) => (
             <figure key={image.urls.large}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- sized by the API */}
-              <img
+              <Photo
                 alt={i ? '' : image.alt || name}
                 src={image.urls.large ?? image.urls.medium}
                 loading={i ? 'lazy' : undefined}
@@ -125,8 +124,7 @@ export function Gallery({
         createPortal(
           // On the page itself, so nothing beside the photo can show through it.
           <div className="zoompane" ref={pane} aria-hidden>
-            {/* eslint-disable-next-line @next/next/no-img-element -- the zoomed photo */}
-            <img alt="" src={images[at]?.urls.large} />
+            <Photo alt="" src={images[at]?.urls.large} />
           </div>,
           document.body,
         )}

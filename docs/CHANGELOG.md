@@ -2,6 +2,24 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-23 — Smaller pictures: AVIF, shrinking before upload, upload progress
+
+- **AVIF:** every picture size is now also made in AVIF, about a third smaller than WebP and the same to the eye; the shop offers AVIF first and WebP to browsers without it. `media:avif` added the copies to the 191 development pictures. Numbers in [PERFORMANCE.md](PERFORMANCE.md#pictures).
+- **Shrinking before upload:** the admin makes photos over 3,200 pixels or 2.5 MB smaller in the browser before sending them, so uploads are quicker and very large phone photos are no longer refused.
+- **Upload progress:** the picture library, the several-pictures upload and the extras photo show a progress bar, then "Optimising for the shop" while the server makes the sizes.
+- The product card's photo slideshow now works with the AVIF pictures (its styles no longer depend on photos sitting side by side).
+
+## 2026-12-21 — Phase 9 tested: finance migration applied, problems found and fixed
+
+All database tests, the 56 admin browser tests and the reports speed check pass. The finance migration is applied to the development database. (Notes below saying "not yet tested" or "not yet applied" describe the day they were written.)
+
+- **Reports speed:** rebuilding the daily sales summary for 50,000 orders took 49 seconds and now takes under 2. The guest's first-order lookup could not use its index under row-level security (new migration `first_order_index`), and the rebuild read all orders again for each day.
+- **SKU already used:** a SKU clash between a product and a variation now says so. It used to say "That combination already exists", because Prisma hides the database's own message.
+- **"Can't reach the server":** the API closed idle connections after 5 seconds, sometimes just as the admin reused one. It now keeps them for 65 seconds.
+- **Loading permissions and roles** (seed and deployment) may take up to a minute instead of failing after 5 seconds on a busy machine.
+- **Accessibility:** the link in a product's extras panel is underlined, and the attribute values list no longer claims to be a table row.
+- **Tests:** several relied on data left by other tests, on old labels, or edited an order that is frozen once placed; two newer routes are now covered by the access tests. `E2E_ADMIN_PORT` runs the browser tests on another port.
+
 ## 2026-12-18 — Phase 9 check: all-brands reports, Refunds and Documents in Finance
 
 - **All brands:** with "All brands" chosen in the top bar, every report shows each brand's figures side by side and added up, only within the same currency. It is open to people with access to the whole of every brand.

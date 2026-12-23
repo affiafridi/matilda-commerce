@@ -1,8 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
+const adminPort = process.env.E2E_ADMIN_PORT ?? '3101';
+
 /**
  * End-to-end tests of the admin app against a real API and the TEST database (never the
- * development one). The API runs on 4100 and the admin on 3101 so `pnpm dev` can stay up.
+ * development one). The API runs on 4100 and the admin on 3101 so `pnpm dev` can stay up
+ * (E2E_ADMIN_PORT picks another port when 3101 is taken).
  * Browser: the Microsoft Edge that ships with Windows, so nothing has to be downloaded; set
  * PLAYWRIGHT_CHANNEL=chrome (or chromium after `playwright install`) elsewhere.
  */
@@ -17,7 +20,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:3101',
+    baseURL: `http://localhost:${adminPort}`,
     channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -31,8 +34,8 @@ export default defineConfig({
       stdout: 'pipe',
     },
     {
-      command: 'pnpm exec next dev -p 3101',
-      url: 'http://localhost:3101/sign-in',
+      command: `pnpm exec next dev -p ${adminPort}`,
+      url: `http://localhost:${adminPort}/sign-in`,
       reuseExistingServer: false,
       timeout: 180_000,
       env: { NEXT_DIST_DIR: '.next-e2e', API_INTERNAL_URL: 'http://localhost:4100' },

@@ -8,7 +8,7 @@ import { generateSync } from 'otplib';
 const here = __dirname;
 export const newPassword = (): string => `Aa1-${randomBytes(12).toString('hex')}`;
 export const API = 'http://localhost:4100/api/v1';
-export const ORIGIN = 'http://localhost:3101';
+export const ORIGIN = `http://localhost:${process.env.E2E_ADMIN_PORT ?? '3101'}`;
 export const STATE_FILE = join(here, '.tmp', 'state.json');
 const OUTBOX = join(here, '.tmp', 'outbox.jsonl');
 const API_DIR = resolve(here, '../../api');

@@ -7,6 +7,47 @@ export interface RequestOptions {
   /** Pass false for credential screens, where a 401 is an answer, not an expired session. */
   redirectOn401?: boolean;
   headers?: Record<string, string>;
+  /**
+   * Told how much of the request body has been sent, from 0 to 1 (uploads). 1 means the server
+   * has everything and is working on it. Only in browsers, where XMLHttpRequest reports it.
+   */
+  onUploadProgress?: (sent: number) => void;
+}
+
+/** `fetch` for one request, but through XMLHttpRequest so the upload's progress can be reported. */
+export function fetchWithUploadProgress(
+  url: string,
+  init: RequestInit,
+  onProgress: (sent: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(init.method ?? 'GET', url);
+    xhr.withCredentials = init.credentials === 'include';
+    xhr.responseType = 'blob';
+    for (const [name, value] of Object.entries((init.headers ?? {}) as Record<string, string>)) {
+      xhr.setRequestHeader(name, value);
+    }
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(Math.min(1, e.loaded / e.total));
+    };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onload = () => {
+      const headers = new Headers();
+      for (const line of xhr
+        .getAllResponseHeaders()
+        .trim()
+        .split(/[\r\n]+/)) {
+        const at = line.indexOf(':');
+        if (at > 0) headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
+      }
+      const empty = xhr.status === 204 || xhr.status === 304;
+      resolve(new Response(empty ? null : (xhr.response as Blob), { status: xhr.status, headers }));
+    };
+    xhr.onerror = () => reject(new TypeError('Failed to fetch'));
+    xhr.onabort = () => reject(new DOMException('The upload was stopped', 'AbortError'));
+    xhr.send((init.body ?? null) as XMLHttpRequestBodyInit | null);
+  });
 }
 
 export interface HttpDeps {
@@ -45,18 +86,23 @@ export function createHttp(deps: HttpDeps = {}) {
     path: string,
     body: unknown,
     extra?: Record<string, string>,
+    onUploadProgress?: (sent: number) => void,
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json', ...extra };
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (method !== 'GET' && csrf && !PRE_SESSION.has(path)) headers['X-CSRF-Token'] = csrf;
-    return doFetch(`${base}${path}`, {
+    const init: RequestInit = {
       method,
       headers,
       credentials: 'same-origin',
       cache: 'no-store',
       ...(body !== undefined ? { body: isForm ? (body as FormData) : JSON.stringify(body) } : {}),
-    });
+    };
+    if (onUploadProgress && !deps.fetchImpl && typeof XMLHttpRequest !== 'undefined') {
+      return fetchWithUploadProgress(`${base}${path}`, init, onUploadProgress);
+    }
+    return doFetch(`${base}${path}`, init);
   }
 
   async function parseError(res: Response): Promise<ApiError> {
@@ -92,7 +138,7 @@ export function createHttp(deps: HttpDeps = {}) {
     for (;;) {
       let res: Response;
       try {
-        res = await send(method, path, body, options.headers);
+        res = await send(method, path, body, options.headers, options.onUploadProgress);
       } catch (error) {
         deps.onProblem?.(error, method);
         throw error;

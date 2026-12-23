@@ -94,13 +94,16 @@ describe('reports (database)', () => {
     }
   }
 
-  /** An order placed and confirmed at noon (Dubai) of `day`, at `branchId`. */
+  /**
+   * An order placed and confirmed at noon (Dubai) of `day`, at `branchId`. A placed order is frozen,
+   * so one with a trip is given its delivery day (slot 10:00 to 14:00) here.
+   */
   async function order(
     branchId: string,
     day: string,
     totalMinor: number,
     taxMinor: number,
-    options: { cancelled?: boolean; cod?: boolean } = {},
+    options: { cancelled?: boolean; cod?: boolean; deliveryDay?: string } = {},
   ) {
     const id = uuidv7();
     seq += 1;
@@ -109,10 +112,10 @@ describe('reports (database)', () => {
         `INSERT INTO customer_order (id, brand_id, market_id, number, currency_code, subtotal_minor, discount_minor,
            delivery_fee_minor, tax_minor, total_minor, tax_inclusive, guest_email, guest_phone, contact_name,
            contact_email, contact_phone, recipient_name, recipient_phone, delivery_address, idempotency_key,
-           payment_provider, placed_at, updated_at)
+           payment_provider, placed_at, delivery_date, slot_start, slot_end, updated_at)
          VALUES ($1,$2,$3,$4,'AED',$5,0,0,$6,$5,true,'g@example.test','+971500000000','Test Buyer',
            'g@example.test','+971500000000','Test Recipient','+971500000001',$7,$8,$9,
-           ($10::date + time '12:00') AT TIME ZONE 'Asia/Dubai', now())`,
+           ($10::date + time '12:00') AT TIME ZONE 'Asia/Dubai', $11::date, $12::time, $13::time, now())`,
         [
           id,
           ids.brand,
@@ -124,6 +127,9 @@ describe('reports (database)', () => {
           `idem-${id}`,
           options.cod ? 'COD' : 'MANUAL',
           day,
+          options.deliveryDay ?? null,
+          options.deliveryDay ? '10:00' : null,
+          options.deliveryDay ? '14:00' : null,
         ],
       );
       await c.query(
@@ -176,10 +182,6 @@ describe('reports (database)', () => {
     failureReason?: string,
   ) {
     await asPlatform(async (c) => {
-      await c.query(
-        `UPDATE customer_order SET delivery_date = $2::date, slot_start = time '10:00', slot_end = time '14:00' WHERE id = $1`,
-        [orderId, day],
-      );
       const assignment = uuidv7();
       await c.query(
         `INSERT INTO delivery_assignment (id, brand_id, order_id, branch_id, attempt, rider_staff_id, assigned_by_staff_id)
@@ -271,15 +273,21 @@ describe('reports (database)', () => {
     });
 
     // Day D: two sales and one cancelled order; the day before: one sale.
-    invoicedOrder = await order(ids.branchA, D, 1000, 48);
+    invoicedOrder = await order(ids.branchA, D, 1000, 48, { deliveryDay: D });
     await order(ids.branchB, D, 2000, 95);
     await order(ids.branchA, D, 500, 24, { cancelled: true });
     await order(ids.branchA, P, 700, 33);
     codOrder = await order(ids.branchA, D, 1200, 57, { cod: true });
     // Trips due on day D (slot until 14:00): on time at A, late at B, and one failed at A.
     await trip(invoicedOrder, ids.branchA, D, '13:30');
-    await trip(await order(ids.branchB, P, 300, 14), ids.branchB, D, '15:10');
-    await trip(await order(ids.branchA, P, 400, 19), ids.branchA, D, '12:00', 'No answer at door');
+    await trip(await order(ids.branchB, P, 300, 14, { deliveryDay: D }), ids.branchB, D, '15:10');
+    await trip(
+      await order(ids.branchA, P, 400, 19, { deliveryDay: D }),
+      ids.branchA,
+      D,
+      '12:00',
+      'No answer at door',
+    );
     // Money on day D: cash and a refund at A, a card machine payment at B.
     await entry(ids.branchA, D, 'CASH', 1000);
     await entry(ids.branchA, D, 'CASH', -300);
@@ -585,7 +593,9 @@ describe('reports (database)', () => {
       expect(csv).toContain('\r\n');
       expect(csv).toContain('42.00'); // 4200 minor units of AED, in dirhams
       const other = staff(['finance.view', 'finance.export']);
-      expect(await code(exportsService.download(other, ids.brand, job.id))).toBe('NOT_FOUND');
+      expect(await code(exportsService.download(other, ids.brand, job.id))).toBe(
+        'EXPORT_NOT_FOUND',
+      );
       const listed = await exportsService.list(exporter, ids.brand);
       expect(listed.data[0]).toMatchObject({ id: job.id, downloadedAt: expect.any(String) });
     });
@@ -674,7 +684,9 @@ describe('reports (database)', () => {
         brandId: ids.other,
       });
       expect(await code(exportsService.download(outsider, ids.brand, job.id))).toBe('FORBIDDEN');
-      expect(await code(exportsService.download(outsider, ids.other, job.id))).toBe('NOT_FOUND');
+      expect(await code(exportsService.download(outsider, ids.other, job.id))).toBe(
+        'EXPORT_NOT_FOUND',
+      );
       expect(await code(exportsService.list(outsider, ids.brand))).toBe('FORBIDDEN');
       expect(await code(sales.products(outsider, ids.brand, period(D)))).toBe('FORBIDDEN');
       const own = await sales.products(outsider, ids.other, period(D));
@@ -708,11 +720,13 @@ describe('reports (database)', () => {
     it('stops a file when the permission was taken away before it was built', async () => {
       const exporter = staff(['finance.view', 'finance.export']);
       const id = uuidv7();
-      await owner.query(
-        `INSERT INTO export_job (id, brand_id, kind, filter, requested_by_staff_id)
-         VALUES ($1, $2, 'tax', $3, $4)`,
-        [id, ids.brand, JSON.stringify(period(D)), exporter.staffId],
-      );
+      await asPlatform(async (c) => {
+        await c.query(
+          `INSERT INTO export_job (id, brand_id, kind, filter, requested_by_staff_id)
+           VALUES ($1, $2, 'tax', $3, $4)`,
+          [id, ids.brand, JSON.stringify(period(D)), exporter.staffId],
+        );
+      });
       jest.spyOn(app.get(AuthorizationService), 'loadGrants').mockResolvedValue([]);
       const done = await exportsService.build(id);
       expect(done).toMatchObject({ status: 'FAILED', fileKey: null });

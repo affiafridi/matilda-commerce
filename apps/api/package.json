@@ -16,6 +16,7 @@
     "db:status": "prisma migrate status",
     "test:int": "jest --config jest.integration.config.cjs --runInBand",
     "db:seed": "node --env-file=.env dist/cli/seed.js",
+    "media:avif": "node --env-file=.env dist/cli/media-avif.js",
     "db:create-super-admin": "node --env-file=.env dist/cli/create-super-admin.js",
     "db:deploy": "prisma migrate deploy"
   },

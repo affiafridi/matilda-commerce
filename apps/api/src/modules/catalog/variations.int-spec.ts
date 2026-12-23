@@ -342,6 +342,18 @@ describe('catalog variations (attributes, generation, SKUs, rules)', () => {
       expect(res.body.code).toBe('SKU_TAKEN');
       expect((await manager.call('get', P(p.id, '/variations'))).body).toHaveLength(0);
     });
+
+    it('names the SKU as the problem when a new product takes one of a variation', async () => {
+      const { p } = await cake();
+      expect((await generate(p.id)).status).toBeLessThan(300);
+      const res = await manager.call('post', base(brandA, 'products'), {
+        type: 'SIMPLE',
+        sku: 'CK-CLASSIC-VANILLA-2KG',
+        translations: [{ language: 'en', name: 'Same code' }],
+      });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('SKU_TAKEN');
+    });
   });
 
   describe('editing variations', () => {

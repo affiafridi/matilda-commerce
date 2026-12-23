@@ -13,8 +13,8 @@ All application development phases are **pending**. Do not proceed from one phas
 | 6 | Order and Production Management | **Complete**, approved by the owner 2026-12-04 ([PHASE-6-PLAN.md](PHASE-6-PLAN.md), steps 6.1 to 6.13) |
 | 7 | CMS, SEO and Marketing | **Complete, approved by the owner on 2026-12-07** (plan approved 2026-12-04, [PHASE-7-PLAN.md](PHASE-7-PLAN.md), steps 7.1 to 7.13 done) |
 | 8 | Matilda Flower Storefront | **In progress** (plan approved 2026-12-08, [PHASE-8-PLAN.md](PHASE-8-PLAN.md)); steps 8.1 to 8.7, 8.9, 8.10 and 8.12 built and awaiting review; 8.8 (card payment) and 8.11 (email sending) moved to later by the owner on 2026-12-18; 8.13 needs devices, a native Arabic check and the owner's approval (see [PROGRESS.md](PROGRESS.md)) |
-| 9 | Finance and Operational Reporting | **In progress** (plan approved 2026-12-18, [PHASE-9-PLAN.md](PHASE-9-PLAN.md)); step 9.1 done |
-| 10 | Testing and Matilda Flower Launch | Pending |
+| 9 | Finance and Operational Reporting | **In progress** (plan approved 2026-12-18, [PHASE-9-PLAN.md](PHASE-9-PLAN.md)); steps 9.1 to 9.12 built and tested (all database and browser tests passed 2026-12-21); owner's screen review and Phase 9 approval outstanding |
+| 10 | Testing and Matilda Flower Launch | Pending; plan drafted 2026-12-18 ([PHASE-10-PLAN.md](PHASE-10-PLAN.md), steps 10.1 to 10.14, D10-01 to D10-11), awaiting the owner's review |
 | 11 | Matilda Cake and Cookies Expansion | Pending |
 | 12 | Future Expansion | Pending |
 

@@ -314,7 +314,6 @@ function Values({ attribute, canManage }: { attribute: Attribute; canManage: boo
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface">
       <div
-        role="row"
         className={cx(
           'grid items-center gap-3 border-b border-line px-3 py-2 text-xs text-muted',
           cols,

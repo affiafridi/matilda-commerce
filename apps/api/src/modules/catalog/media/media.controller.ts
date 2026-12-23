@@ -148,7 +148,7 @@ export class AdminMediaController {
 
 /**
  * Public delivery of processed pictures. Identifiers are unguessable and only the resized WebP
- * variants are served (never the original upload). Browsers and the CDN may cache them for a year
+ * and AVIF sizes are served (never the original upload): `medium` is WebP, `medium.avif` AVIF. Browsers and the CDN may cache them for a year
  * because a changed picture is a new asset.
  */
 @ApiTags('media')
@@ -158,20 +158,33 @@ export class PublicMediaController {
   constructor(private readonly media: MediaService) {}
 
   @Get(':brandId/:assetId/:kind')
-  @ApiOperation({ summary: 'Download a picture variant (thumbnail, medium or large)' })
+  @ApiOperation({
+    summary: 'Download a picture size (thumbnail, medium or large; add .avif for AVIF)',
+  })
   async serve(
     @Param('brandId', uuidPipe) brandId: string,
     @Param('assetId', uuidPipe) assetId: string,
     @Param('kind') kind: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const upper = kind.toUpperCase();
-    if (!(upper in VARIANT_WIDTHS)) throw new ApiException(404, 'NOT_FOUND', 'Not found');
-    const found = await this.media.readVariant(brandId, assetId, upper as VariantKind);
+    const [size = '', format, extra] = kind.toLowerCase().split('.');
+    const upper = size.toUpperCase();
+    if (!(upper in VARIANT_WIDTHS) || extra !== undefined || (format && format !== 'avif')) {
+      throw new ApiException(404, 'NOT_FOUND', 'Not found');
+    }
+    const found = await this.media.readVariant(
+      brandId,
+      assetId,
+      upper as VariantKind,
+      format === 'avif' ? 'avif' : 'webp',
+    );
     if (!found) throw notFound('Media');
     res.set({
       'Content-Type': found.contentType,
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      // A stand-in WebP is cached briefly, so the AVIF copy is picked up once it is made.
+      'Cache-Control': found.fallback
+        ? 'public, max-age=3600'
+        : 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'cross-origin',
     });

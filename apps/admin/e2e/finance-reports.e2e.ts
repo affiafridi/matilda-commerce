@@ -58,7 +58,7 @@ test.describe('Super Admin', () => {
       .getByRole('region', { name: 'Open one brand' })
       .getByRole('button', { name: 'Matilda Flower' })
       .click();
-    await expect(page.getByRole('region', { name: 'Totals' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Totals' }).first()).toBeVisible();
   });
 
   test('lists Refunds and Documents under Finance', async ({ page }) => {
@@ -77,20 +77,21 @@ test.describe('Super Admin', () => {
       await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toHaveCount(0, {
         timeout: 15_000,
       });
-      await expect(page.getByRole('alert')).toHaveCount(0);
-      await expect(page.getByLabel('Period')).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: 'Period' })).toBeVisible();
     }
   });
 
   test('changes the period and compares with the period before', async ({ page }) => {
     await page.goto('/reports/sales-summary');
     await chooseBrand(page, 'Matilda Flower');
-    await page.getByLabel('Period').selectOption('custom');
+    await page.getByRole('combobox', { name: 'Period' }).selectOption('custom');
     await expect(page.getByLabel('From')).toBeVisible();
-    await page.getByLabel('Period').selectOption('month');
+    await page.getByRole('combobox', { name: 'Period' }).selectOption('month');
     await page.getByLabel('Compare with').selectOption('previous');
-    await expect(page.getByRole('region', { name: 'Totals' })).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Totals' }).first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Compared with' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   });
 
   test('shows the money record with its totals and filters', async ({ page }) => {
@@ -135,7 +136,7 @@ test.describe('Super Admin', () => {
     await page.goto('/');
     await chooseBrand(page, 'Matilda Flower');
     const sales = page.getByRole('region', { name: 'Sales' });
-    await expect(sales.getByText('Orders')).toBeVisible();
+    await expect(sales.getByText('Orders', { exact: true })).toBeVisible();
     await sales.getByRole('button', { name: 'This month' }).click();
     await expect(sales.getByRole('button', { name: 'This month' })).toHaveAttribute(
       'aria-pressed',
@@ -157,7 +158,7 @@ test.describe('Catalog Manager', () => {
     await expect(nav.getByRole('link', { name: 'Finance' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Reports' })).toHaveCount(0);
     await page.goto('/reports/sales-summary');
-    await chooseBrand(page, 'Matilda Flower');
+    // This person works in one brand, so it is already chosen and cannot be changed.
     await expect(page.getByText(/do not have permission to see this report/)).toBeVisible();
   });
 });

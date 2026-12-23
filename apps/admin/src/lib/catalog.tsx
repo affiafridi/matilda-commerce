@@ -166,6 +166,9 @@ export function useCatalog() {
     return {
       get: <T,>(path: string) => http.get<T>(`${base}/${path}`),
       post: <T,>(path: string, body: unknown = {}) => http.post<T>(`${base}/${path}`, body),
+      /** A file upload that reports how much has been sent (see `RequestOptions`). */
+      upload: <T,>(path: string, form: FormData, onUploadProgress: (sent: number) => void) =>
+        http.post<T>(`${base}/${path}`, form, { onUploadProgress }),
       put: <T,>(path: string, body: unknown = {}) => http.put<T>(`${base}/${path}`, body),
       patch: <T,>(path: string, body: unknown) => http.patch<T>(`${base}/${path}`, body),
       del: <T,>(path: string) => http.delete<T>(`${base}/${path}`),

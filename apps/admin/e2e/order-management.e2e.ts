@@ -46,10 +46,11 @@ test.describe('Super Admin', () => {
     await expect(page.getByLabel('Status')).toBeVisible();
 
     await page.goto('/messages');
-    await expect(page.getByRole('table', { name: 'Message wording' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Order updates' })).toBeVisible();
     await page
-      .getByRole('row', { name: /Order confirmed.*Email/i })
+      .getByRole('row', { name: /^Order confirmed/ })
       .getByRole('button', { name: 'Edit' })
+      .first()
       .click();
     const drawer = page.getByRole('dialog');
     await expect(drawer.getByLabel('Message')).not.toHaveValue('');
@@ -65,8 +66,8 @@ test.describe('Super Admin', () => {
       'Filter by status',
       'Filter by payment',
       'Filter by delivery status',
-      'Filter by channel',
-      'Filter by origin',
+      'Filter by taken via',
+      'Filter by came from',
     ]) {
       await expect(page.getByLabel(label).first()).toBeVisible();
     }

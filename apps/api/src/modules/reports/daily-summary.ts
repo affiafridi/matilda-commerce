@@ -14,7 +14,8 @@ import type { Tx } from '../admin/brand-access';
  * same account, or, for a guest, of the same email without an account.
  */
 // Two separate lookups (not one CASE inside the condition) so each can use its index:
-// `customer_order_first_by_customer_idx` and `customer_order_first_by_guest_idx`.
+// `customer_order_first_by_customer_idx` and `customer_order_first_by_guest_email_idx`. Emails are saved
+// in lower case, and are compared as they are: under row-level security an index over lower() is not used.
 export const firstOrderSql = Prisma.sql`(CASE WHEN o.customer_id IS NOT NULL THEN NOT EXISTS (
   SELECT 1 FROM customer_order p
    WHERE p.brand_id = o.brand_id AND p.customer_id = o.customer_id
@@ -23,7 +24,7 @@ export const firstOrderSql = Prisma.sql`(CASE WHEN o.customer_id IS NOT NULL THE
   ELSE NOT EXISTS (
   SELECT 1 FROM customer_order p
    WHERE p.brand_id = o.brand_id AND p.customer_id IS NULL
-     AND lower(p.contact_email) = lower(o.contact_email)
+     AND p.contact_email = o.contact_email
      AND p.confirmed_at < o.confirmed_at AND p.id <> o.id
      AND p.status NOT IN ('DRAFT', 'CANCELLED')) END)`;
 
@@ -148,10 +149,22 @@ export async function salesDayRows(
 async function replace(tx: Tx, target: Prisma.Sql): Promise<number> {
   // One rebuild at a time, so two runs never insert the same key.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('daily-sales-summary'))`;
+  // The days are worked out once and handed over as values. Orders are picked by a plain list of
+  // days and the exact (market, day) pairs are checked on the grouped rows: joining the pairs to the
+  // orders made the planner read every order again for each day.
+  const keys = await tx.$queryRaw<{ market_id: string; day: string }[]>(
+    Prisma.sql`SELECT t.market_id, t.day::text AS day FROM (${target}) t`,
+  );
+  if (keys.length === 0) return 0;
+  const days = [...new Set(keys.map((k) => k.day))].sort();
+  const [first, last] = [days[0], days[days.length - 1]];
+  const wanted = Prisma.sql`
+    SELECT k.market_id, k.day FROM unnest(
+      ${keys.map((k) => k.market_id)}::uuid[], ${keys.map((k) => k.day)}::date[]) AS k(market_id, day)`;
   await tx.$executeRaw(Prisma.sql`
     DELETE FROM daily_sales_summary s
-     USING (${target}) t
-     WHERE s.brand_id = t.brand_id AND s.market_id = t.market_id AND s.business_day = t.day`);
+     USING (${wanted}) t
+     WHERE s.market_id = t.market_id AND s.business_day = t.day`);
   return tx.$executeRaw(Prisma.sql`
     INSERT INTO daily_sales_summary (id, brand_id, market_id, branch_id, business_day, currency_code,
       source, orders_count, items_count, subtotal_minor, discount_minor, delivery_fee_minor, tax_minor,
@@ -160,11 +173,9 @@ async function replace(tx: Tx, target: Prisma.Sql): Promise<number> {
       r.source, r.orders_count, r.items_count, r.subtotal_minor, r.discount_minor, r.delivery_fee_minor,
       r.tax_minor, r.total_minor, r.cancelled_count, r.cancelled_total_minor, r.new_customer_orders, now()
       FROM (${orderDaySelect(Prisma.sql`
-        o.confirmed_at >= (SELECT MIN(t.day) - 1 FROM (${target}) t)
-        AND o.confirmed_at < (SELECT MAX(t.day) + 2 FROM (${target}) t)
-        AND EXISTS (SELECT 1 FROM (${target}) t
-                 WHERE t.brand_id = o.brand_id AND t.market_id = o.market_id
-                   AND t.day = ${confirmedDaySql})`)}) r`);
+        o.confirmed_at >= ${first}::date - 1 AND o.confirmed_at < ${last}::date + 2
+        AND ${confirmedDaySql} = ANY(${days}::date[])`)}) r
+     WHERE (r.market_id, r.business_day) IN (${wanted})`);
 }
 
 /** Days before the market's today: the summary never holds a day still running. */

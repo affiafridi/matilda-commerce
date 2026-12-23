@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -227,10 +228,7 @@ export function SearchPanel({
                   href={`${base}/product/${encodeURIComponent(p.slug)}`}
                   onClick={close}
                 >
-                  <figure>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- sized by the API */}
-                    {p.image && <img alt="" src={p.image} />}
-                  </figure>
+                  <figure>{p.image && <Photo alt="" src={p.image} />}</figure>
                   <span>{marked(p.name, term)}</span>
                   <b>
                     {p.from && `${words.from} `}
