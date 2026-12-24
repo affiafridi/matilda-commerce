@@ -2,6 +2,47 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-24 — Phase 9 review: access, cash and export fixes
+
+A second check of Phase 9 found these, now fixed:
+
+- **Access:**
+  - Asking Cash with riders, Handovers or Closed days for a branch the person does not work in returned that branch's cash and days. Such a request now returns nothing.
+  - An export covers only the markets and branches where the person may both read the data and export it. Before, being able to export one branch was enough to export them all.
+- **Cash at the door:**
+  - While a rider holds an order's cash, no other payment can be recorded by hand.
+  - If the order was paid another way before the cash was counted, the extra cash goes into the money record as a difference naming the order, instead of going missing.
+  - The rider can no longer count, approve or cancel a count of their own cash.
+- **Exports:**
+  - Files list every row; they stopped at 500 rows, or the top 200 products or 20 customers.
+  - Report files follow "Show by", and the Transactions file follows its Method and Type filters.
+  - Building may take up to 2 minutes instead of 5 seconds.
+- **Daily sales summary:**
+  - Reports read yesterday live as well as today, so a day that has just ended is never empty.
+  - The first run after the API starts goes back 35 days, and later runs pick up every order changed since the last run.
+  - Without Redis, the API runs the summary itself.
+  - One brand's rebuild no longer holds up day closes in other brands.
+- **Speed:** three new order indexes (migration `report_order_indexes`) for orders by the time they were placed, and for the summary's look across brands.
+- **Screens:**
+  - Small negative amounts read "AED -0.50", not "AED -.50".
+  - "Cash counted" follows the deliveries ticked until you type your own figure.
+  - Accept and Recount are hidden from the person who counted and from the rider.
+  - A new Rider cash limit form on Cash from riders.
+  - Today, This week and the day close use the market's calendar, not the computer's.
+  - The report branch list follows the chosen market.
+  - Day close shows a loading line, says when you may only look, and takes you to a day picked from the list.
+  - Totals show their currency when there are several.
+  - The correction form no longer starts empty if branches load late.
+- **Money checks:**
+  - Finance amounts stop at 1,000,000,000 minor units, so a mistyped figure gets a clear error instead of a server error.
+  - Repeating a correction or a count with the same key but a different amount is refused.
+  - A correction for an order with no branch must use a branch of that order's market.
+- **Not changed, for the owner to decide:**
+  - Refunds on cash-on-delivery orders are always recorded as cash.
+  - "The period before" is the same number of days just before.
+  - Outstanding lists only orders placed in the period.
+  - Net sales is the total less tax.
+
 ## 2026-12-23 — Smaller pictures: AVIF, shrinking before upload, upload progress
 
 - **AVIF:** every picture size is now also made in AVIF, about a third smaller than WebP and the same to the eye; the shop offers AVIF first and WebP to browsers without it. `media:avif` added the copies to the 191 development pictures. Numbers in [PERFORMANCE.md](PERFORMANCE.md#pictures).

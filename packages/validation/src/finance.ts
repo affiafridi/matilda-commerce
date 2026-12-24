@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { minorUnitsSchema, signedMinorUnitsSchema } from './catalog.ts';
 import { idempotencyKeySchema, machine } from './commerce.ts';
 import { localDateSchema } from './delivery.ts';
 
@@ -9,6 +8,19 @@ import { localDateSchema } from './delivery.ts';
  */
 
 // ---------------------------------------------------------------- how money was taken
+
+/**
+ * Amounts staff type in finance: whole minor units up to 10 million in a 2-decimal currency, the
+ * same ceiling as a manual payment, so a slip of the keyboard is a clear error and never a number
+ * the database column cannot hold.
+ */
+export const MAX_FINANCE_AMOUNT_MINOR = 1_000_000_000;
+const minorUnitsSchema = z.number().int().min(0).max(MAX_FINANCE_AMOUNT_MINOR);
+const signedMinorUnitsSchema = z
+  .number()
+  .int()
+  .min(-MAX_FINANCE_AMOUNT_MINOR)
+  .max(MAX_FINANCE_AMOUNT_MINOR);
 
 /** Ways money reaches the business. `ONLINE_CARD` is the website card payment (step 8.8, later). */
 export const MONEY_METHODS = [
@@ -283,6 +295,9 @@ export const reportFilterSchema = z
     branchId: z.uuid().optional(),
     groupBy: z.enum(REPORT_GROUPINGS).default('day'),
     compare: z.enum(REPORT_COMPARISONS).default('none'),
+    /** Money record export only: the method and kind the Transactions page is filtered on. */
+    method: moneyMethodSchema.optional(),
+    kind: financeEntryKindSchema.optional(),
   })
   .strict()
   .refine((v) => v.from <= v.to, { message: 'The start is after the end.', path: ['to'] })

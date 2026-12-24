@@ -115,34 +115,7 @@ export const mediaUrl = (
   kind: 'thumbnail' | 'medium' | 'large',
 ) => `/api/v1/media/${brandId}/${assetId}/${kind}`;
 
-const MINOR_DIGITS: Record<string, number> = {
-  KWD: 3,
-  BHD: 3,
-  OMR: 3,
-  JOD: 3,
-  TND: 3,
-  JPY: 0,
-  KRW: 0,
-};
-export const minorDigits = (currency: string) => MINOR_DIGITS[currency] ?? 2;
-
-/** "12.50" in major units to integer minor units (1250); null when it is not a valid amount. */
-export function toMinor(text: string, currency: string): number | null {
-  const digits = minorDigits(currency);
-  const clean = text.trim();
-  const re = new RegExp(`^\\d{1,9}(\\.\\d{1,${Math.max(digits, 1)}})?$`);
-  if (!re.test(clean)) return null;
-  if (digits === 0 && clean.includes('.')) return null;
-  const [whole = '0', fraction = ''] = clean.split('.');
-  return Number(whole) * 10 ** digits + Number(fraction.padEnd(digits, '0').slice(0, digits) || 0);
-}
-
-export function fromMinor(amount: number, currency: string): string {
-  const digits = minorDigits(currency);
-  if (digits === 0) return String(amount);
-  const text = String(amount).padStart(digits + 1, '0');
-  return `${text.slice(0, -digits)}.${text.slice(-digits)}`;
-}
+export { fromMinor, minorDigits, toMinor } from './money-text';
 
 /** ISO instant to the value a datetime-local input understands (local time), and back. */
 export const toLocalInput = (iso: string | null | undefined): string => {

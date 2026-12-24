@@ -132,6 +132,29 @@ test.describe('Super Admin', () => {
     await expect(page.getByRole('table', { name: 'Handovers' })).toBeVisible();
   });
 
+  test("sets a branch's rider cash limit, and clears it", async ({ page }) => {
+    await page.goto('/finance/cash');
+    await chooseBrand(page, 'Matilda Flower');
+    await open(page, '/finance/cash', 'Cash from riders');
+    const openDrawer = async () => {
+      await page.getByRole('button', { name: 'Rider cash limit' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Rider cash limit' });
+      await expect(drawer.getByLabel(/Limit per rider/)).toBeEnabled();
+      return drawer;
+    };
+    const save = async (drawer: ReturnType<Page['getByRole']>, text: string) => {
+      await drawer.getByLabel(/Limit per rider/).fill(text);
+      await drawer.getByRole('button', { name: 'Save limit' }).click();
+      await stepUpIfAsked(page);
+      await expect(drawer).toBeHidden();
+    };
+    await save(await openDrawer(), '2500');
+    const again = await openDrawer();
+    await expect(again.getByLabel(/Limit per rider/)).toHaveValue('2500.00');
+    await save(again, '');
+    await expect((await openDrawer()).getByLabel(/Limit per rider/)).toHaveValue('');
+  });
+
   test('Home shows sales for this week and this month', async ({ page }) => {
     await page.goto('/');
     await chooseBrand(page, 'Matilda Flower');

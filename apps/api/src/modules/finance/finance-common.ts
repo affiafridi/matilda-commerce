@@ -75,3 +75,14 @@ export class FinanceAccess extends BrandScopedAccess {
     return { marketId: allowed.market.id, currencyCode };
   }
 }
+
+/**
+ * The branch filter of a list: every branch, or only those the actor reaches. A branch asked for
+ * only narrows it: one outside the actor's branches gives an empty list, never that branch's rows.
+ */
+export const inBranches = (branches: string[] | null, wanted?: string) => {
+  if (!wanted) return branches === null ? {} : { branchId: { in: branches } };
+  return branches === null || branches.includes(wanted)
+    ? { branchId: wanted }
+    : { branchId: { in: [] as string[] } };
+};

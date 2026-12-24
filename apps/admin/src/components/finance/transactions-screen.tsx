@@ -23,12 +23,11 @@ import {
   type Mismatch,
   kindWords,
   methodWords,
-  todayText,
 } from '@/lib/finance';
 import { formatDateTime } from '@/lib/forms';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { TextAreaField, useStaffNames } from '../orders/shared';
-import { ExportButton, PeriodPicker, usePeriod } from './shared';
+import { ExportButton, PeriodPicker, useBrandToday, usePeriod } from './shared';
 
 /**
  * The money record: every payment taken, refund given and cash difference, by business day (the
@@ -86,6 +85,7 @@ export function TransactionsScreen() {
     }
     return [...rows.values()];
   }, [list.data]);
+  const manyCurrencies = new Set(summary.map((s) => s.currency)).size > 1;
 
   const reset = (fn: () => void) => {
     fn();
@@ -105,7 +105,13 @@ export function TransactionsScreen() {
               )}
               <ExportButton
                 kind="ledger"
-                filter={{ from: period.from, to: period.to, branchId: branchId || undefined }}
+                filter={{
+                  from: period.from,
+                  to: period.to,
+                  branchId: branchId || undefined,
+                  method: method || undefined,
+                  kind: kind || undefined,
+                }}
               />
             </>
           )
@@ -193,7 +199,10 @@ export function TransactionsScreen() {
                       key={`${s.currency}:${s.method}`}
                       className="border-b border-line last:border-0"
                     >
-                      <td className="px-3 py-2">{methodWords(s.method)}</td>
+                      <td className="px-3 py-2">
+                        {methodWords(s.method)}
+                        {manyCurrencies && <span className="text-muted"> ({s.currency})</span>}
+                      </td>
                       <td className="px-3 py-2 text-end">{money(s.inMinor, s.currency)}</td>
                       <td className="px-3 py-2 text-end">{money(s.outMinor, s.currency)}</td>
                       <td className="px-3 py-2 text-end font-semibold">
@@ -312,8 +321,12 @@ function CorrectionDrawer({ onClose }: { onClose: () => void }) {
   const { branches, markets } = useBrandPlaces();
   const queryClient = useQueryClient();
   const [key] = useState(() => `correction-${crypto.randomUUID()}`);
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
-  const [day, setDay] = useState(todayText());
+  // The first branch until one is picked, also when the branches load after the drawer opened.
+  const [pickedBranch, setBranchId] = useState('');
+  const branchId = pickedBranch || branches[0]?.id || '';
+  const today = useBrandToday();
+  const [pickedDay, setDay] = useState<string | null>(null);
+  const day = pickedDay ?? today;
   const [method, setMethod] = useState<string>('CASH');
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [amount, setAmount] = useState('');
@@ -385,8 +398,8 @@ function CorrectionDrawer({ onClose }: { onClose: () => void }) {
           label="Day"
           type="date"
           value={day}
-          max={todayText()}
-          onChange={(e) => setDay(e.target.value)}
+          max={today}
+          onChange={(e) => e.target.value && setDay(e.target.value)}
         />
         <SelectField label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
           {MONEY_METHODS.map((m) => (

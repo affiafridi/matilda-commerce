@@ -9,6 +9,7 @@ import { errorMessage, useCan } from '@/lib/auth';
 import { money } from '@/lib/commerce';
 import { type PeriodKey, periodRange } from '@/lib/finance';
 import { http } from '@/lib/http';
+import { useBrandToday } from '../finance/shared';
 
 const CHOICES: Array<[PeriodKey, string]> = [
   ['today', 'Today'],
@@ -33,12 +34,12 @@ export function HomePeriod() {
   const canView = useCan('reports.view');
   const canMoney = useCan('finance.view');
   const [choice, setChoice] = useState<PeriodKey>('week');
-  const range = periodRange(choice);
+  const range = periodRange(choice, useBrandToday());
   const params = new URLSearchParams({ ...range, groupBy: 'day' });
   if (scope.marketId) params.set('marketId', scope.marketId);
   if (scope.branchId) params.set('branchId', scope.branchId);
   const report = useQuery({
-    queryKey: ['home-period', key, choice],
+    queryKey: ['home-period', key, choice, range.from, range.to],
     enabled: ready && canView && !!scope.brandId,
     queryFn: () =>
       http.get<{ totals: ValueTotals[] }>(

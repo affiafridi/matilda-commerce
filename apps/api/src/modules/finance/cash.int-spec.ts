@@ -272,6 +272,41 @@ describe('cash on delivery (database)', () => {
         ),
       ).toBe(true);
     });
+
+    it('never widens the branches a person reaches when another branch is asked for', async () => {
+      await delivered(1000, undefined, ids.branchB);
+      const handover = await countCash(counter(), [(await delivered()).collectionId], 1000);
+      expect(handover.status).toBe('COUNTED');
+      const otherBranch = staff(['finance.cash', 'finance.view'], {
+        brandId: ids.brand,
+        branchId: ids.branchA,
+      });
+      // Asking for branch B by its id returns nothing, not branch B's cash, counts or days.
+      expect(
+        (await cash.withRiders(otherBranch, ids.brand, { branchId: ids.branchB })).data,
+      ).toEqual([]);
+      const handovers = await cash.listHandovers(otherBranch, ids.brand, {
+        branchId: ids.branchB,
+        page: 1,
+        limit: 50,
+      });
+      expect(handovers.total).toBe(0);
+      const closes = await days.list(otherBranch, ids.brand, {
+        from: '2026-01-01',
+        to: '2026-12-31',
+        branchId: ids.branchB,
+        page: 1,
+        limit: 31,
+      });
+      expect(closes.total).toBe(0);
+      // Their own branch is still listed when asked for.
+      const own = await cash.listHandovers(otherBranch, ids.brand, {
+        branchId: ids.branchA,
+        page: 1,
+        limit: 50,
+      });
+      expect(own.data.some((h) => h.id === handover.id)).toBe(true);
+    });
   });
 
   describe('at the branch', () => {
@@ -371,6 +406,76 @@ describe('cash on delivery (database)', () => {
       expect(await entriesOf(trip.orderId)).toHaveLength(0);
       const recount = await countCash(counter(), [trip.collectionId], 1000);
       expect(recount.status).toBe('COUNTED');
+    });
+
+    it('never lets the rider count, or decide on, their own cash', async () => {
+      const trip = await delivered();
+      const riderCounting = { ...counter(), staffId: rider };
+      expect(await code(countCash(riderCounting, [trip.collectionId], 1000))).toBe('SAME_PERSON');
+      const short = await countCash(counter(), [trip.collectionId], 900);
+      const riderDeciding = { ...reconciler(), staffId: rider };
+      expect(
+        await code(
+          cash.decide(riderDeciding, ids.brand, short.id, { decision: 'APPROVE', note: 'Fine' }),
+        ),
+      ).toBe('SAME_PERSON');
+    });
+
+    it('takes no other payment while a rider holds the cash', async () => {
+      const trip = await delivered();
+      const clerk = staff(['orders.edit', 'orders.view']);
+      expect(
+        await code(
+          payments.recordManual(
+            clerk,
+            ids.brand,
+            trip.orderId,
+            {
+              amountMinor: 1000,
+              method: 'CARD_MACHINE',
+              reference: 'Card at the desk',
+              idempotencyKey: key(),
+            },
+            new Date(),
+          ),
+        ),
+      ).toBe('CASH_THROUGH_HANDOVER');
+      expect((await orderOf(trip.orderId)).payment).toMatchObject({ paidMinor: 0 });
+    });
+
+    it('keeps cash in the record when the order was paid another way meanwhile', async () => {
+      const trip = await delivered();
+      // A payment that reached the order on another path (an online payment, say).
+      await scoped((tx) =>
+        payments.receiveInTx(
+          tx,
+          uuidv7(),
+          ids.brand,
+          trip.orderId,
+          {
+            amountMinor: 1000,
+            method: 'BANK_TRANSFER',
+            reference: 'Transfer',
+            idempotencyKey: key(),
+          },
+          new Date(),
+          { completedOrder: true },
+        ),
+      );
+      const done = await countCash(counter(), [trip.collectionId], 1000);
+      expect(done.status).toBe('COUNTED');
+      const entries = await entriesOf(trip.orderId);
+      expect(
+        entries
+          .map((e) => [e.kind, e.method, e.amountMinor])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      ).toEqual([
+        ['CASH_DIFFERENCE', 'CASH', 1000],
+        ['RECEIPT', 'BANK_TRANSFER', 1000],
+      ]);
+      const extra = entries.find((e) => e.kind === 'CASH_DIFFERENCE');
+      expect(extra?.cashHandoverId).toBe(done.id);
+      expect(extra?.reason).toContain('may be owed a refund');
     });
 
     it('counts only for branches the person reaches', async () => {

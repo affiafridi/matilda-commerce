@@ -19,6 +19,8 @@ export async function withScope<T>(
   client: PrismaClient,
   scope: DbScope,
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  /** Longer than the 5-second default only for known slow work (exports, rebuilds). */
+  options?: { timeout?: number },
 ): Promise<T> {
   for (const id of scope.brandIds) {
     if (!UUID.test(id)) throw new Error('Invalid brand id in database scope');
@@ -28,5 +30,5 @@ export async function withScope<T>(
   return client.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.brand_ids', ${brandIds}, true), set_config('app.platform', ${platform}, true)`;
     return fn(tx);
-  });
+  }, options);
 }

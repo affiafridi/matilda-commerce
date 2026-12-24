@@ -118,10 +118,10 @@ export class SalesAnalyticsService {
            WHERE line.kind = 'PRODUCT'
            GROUP BY g.${key}, line.currency
            ORDER BY sales DESC NULLS LAST
-           LIMIT ${TOP}`);
+           LIMIT ${this.access.listLimit(TOP)}`);
       };
       const shape = (rows: typeof lines) =>
-        rows.slice(0, TOP).map((r) => ({
+        rows.slice(0, this.access.listLimit(TOP)).map((r) => ({
           productId: r.product_id,
           variationId: r.variation_id,
           name: r.name,
@@ -222,7 +222,7 @@ export class SalesAnalyticsService {
           buyers,
           (b) => b.currency,
           (b) => num(b.total),
-          TOP_CUSTOMERS,
+          this.access.listLimit(TOP_CUSTOMERS),
         ).map((b) => ({
           customerId: b.customer_id,
           guest: b.customer_id === null,

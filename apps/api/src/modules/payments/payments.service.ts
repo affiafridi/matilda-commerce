@@ -247,20 +247,7 @@ export class PaymentsService {
       });
       if (!order) throw notFound('Order');
       this.assertPayable(order, input.amountMinor);
-      // Cash a rider took at the door is recorded when their handover is counted, never twice.
-      if (input.method === 'CASH') {
-        const atDoor = await tx.cashCollection.findFirst({
-          where: { orderId, brandId, collectedMinor: { gt: 0 } },
-          select: { id: true },
-        });
-        if (atDoor) {
-          throw new ApiException(
-            409,
-            'CASH_THROUGH_HANDOVER',
-            "A rider collected cash for this order. It is recorded when the rider's handover is counted.",
-          );
-        }
-      }
+      await this.assertNoDoorCash(tx, brandId, orderId, input.method);
       const paid = order.payment?.paidMinor ?? 0;
       return {
         becomesSale:
@@ -271,6 +258,11 @@ export class PaymentsService {
     if (plan.becomesSale) await this.confirmHold(brandId, orderId, now);
 
     await this.access.run(actor, brandId, 'orders.edit', async (tx) => {
+      // Again under the order's locks (the payment lock first, then the row a rider's delivery
+      // locks): the rider may have finished the trip in between.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${orderId}`}))`;
+      await tx.$queryRaw`SELECT id FROM customer_order WHERE id = ${orderId}::uuid FOR UPDATE`;
+      await this.assertNoDoorCash(tx, brandId, orderId, input.method);
       const { paymentStatus: paymentState } = await this.receiveInTx(
         tx,
         actor.staffId,
@@ -397,6 +389,31 @@ export class PaymentsService {
       });
     }
     return { paymentStatus: paymentState };
+  }
+
+  /**
+   * Cash a rider took at the door is recorded when their handover is counted, never twice. While
+   * that cash is still with the rider no other payment is taken either: the order would be paid
+   * twice and the cash would reach the branch with nothing left to record it against.
+   */
+  private async assertNoDoorCash(tx: Tx, brandId: string, orderId: string, method: string) {
+    const atDoor = await tx.cashCollection.findFirst({
+      where: {
+        orderId,
+        brandId,
+        collectedMinor: { gt: 0 },
+        ...(method === 'CASH' ? {} : { status: 'WITH_RIDER' as const }),
+      },
+      select: { id: true },
+    });
+    if (!atDoor) return;
+    throw new ApiException(
+      409,
+      'CASH_THROUGH_HANDOVER',
+      method === 'CASH'
+        ? "A rider collected cash for this order. It is recorded when the rider's handover is counted."
+        : "A rider is holding cash for this order. Count the rider's handover first.",
+    );
   }
 
   private assertPayable(

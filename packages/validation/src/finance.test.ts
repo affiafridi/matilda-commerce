@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   EXPORT_KINDS,
+  MAX_FINANCE_AMOUNT_MINOR,
   REPORTS,
   REPORT_MAX_DAYS,
   businessDay,
@@ -80,6 +81,49 @@ test('a correction needs a reason and cannot be zero', () => {
   assert.ok(financeCorrectionSchema.safeParse({ ...base, amountMinor: -500 }).success);
   assert.ok(!financeCorrectionSchema.safeParse({ ...base, amountMinor: 0 }).success);
   assert.ok(!financeCorrectionSchema.safeParse({ ...base, amountMinor: 500, reason: 'x' }).success);
+});
+
+test('finance amounts stop at a ceiling the database column holds', () => {
+  const count = { branchId: UUID, riderStaffId: UUID, collectionIds: [UUID], idempotencyKey: KEY };
+  assert.ok(
+    cashHandoverCreateSchema.safeParse({ ...count, countedMinor: MAX_FINANCE_AMOUNT_MINOR })
+      .success,
+  );
+  assert.ok(
+    !cashHandoverCreateSchema.safeParse({ ...count, countedMinor: MAX_FINANCE_AMOUNT_MINOR + 1 })
+      .success,
+  );
+  assert.ok(!cashHandoverCreateSchema.safeParse({ ...count, countedMinor: 2 ** 31 }).success);
+  const correction = {
+    branchId: UUID,
+    day: '2026-12-14',
+    method: 'CASH',
+    reason: 'Counted twice',
+    idempotencyKey: KEY,
+  };
+  assert.ok(
+    !financeCorrectionSchema.safeParse({
+      ...correction,
+      amountMinor: -MAX_FINANCE_AMOUNT_MINOR - 1,
+    }).success,
+  );
+  assert.ok(MAX_FINANCE_AMOUNT_MINOR < 2 ** 31);
+});
+
+test('a money record export keeps the method and kind the page is filtered on', () => {
+  const ok = reportFilterSchema.safeParse({
+    from: '2026-12-01',
+    to: '2026-12-07',
+    method: 'CASH',
+    kind: 'REFUND',
+  });
+  assert.ok(ok.success);
+  assert.equal(ok.data?.method, 'CASH');
+  assert.equal(ok.data?.kind, 'REFUND');
+  assert.ok(
+    !reportFilterSchema.safeParse({ from: '2026-12-01', to: '2026-12-07', method: 'CHEQUE' })
+      .success,
+  );
 });
 
 test('report periods run forwards and are at most a year', () => {

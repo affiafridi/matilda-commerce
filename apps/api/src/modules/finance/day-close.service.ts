@@ -11,7 +11,7 @@ import { ApiException } from '../../common/errors/api-exception';
 import { type AdminActor, notFound } from '../admin/admin-common';
 import type { Tx } from '../admin/brand-access';
 import { rebuildBrandDays } from '../reports/daily-summary';
-import { FinanceAccess } from './finance-common';
+import { FinanceAccess, inBranches } from './finance-common';
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
 const conflict = (message: string) => new ApiException(409, 'DAY_CLOSE_CONFLICT', message);
@@ -44,8 +44,7 @@ export class DayCloseService {
       const where = {
         brandId,
         businessDay: { gte: day(query.from), lte: day(query.to) },
-        ...(branches === null ? {} : { branchId: { in: branches } }),
-        ...(query.branchId ? { branchId: query.branchId } : {}),
+        ...inBranches(branches, query.branchId),
         ...(query.status ? { status: query.status } : {}),
       };
       const [rows, total] = await Promise.all([

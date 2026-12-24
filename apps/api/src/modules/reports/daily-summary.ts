@@ -4,8 +4,9 @@ import type { Tx } from '../admin/brand-access';
 /**
  * The daily sales summary (D9-08): orders taken per brand, market, branch, market-local day,
  * currency and source, by the day the order was confirmed (D9-03). Only days before the market's
- * today are kept; reports read today live. Rebuilding a day replaces its rows, so it can run as
- * often as needed. Plain functions over a transaction, so the job, the rebuild route and the day
+ * today are kept; reports read today and yesterday live, so a day that has just ended is right
+ * before the next run has built it. Rebuilding a day replaces its rows, so it can run as often as
+ * needed. Plain functions over a transaction, so the job, the rebuild route and the day
  * close share them without module wiring.
  */
 
@@ -112,9 +113,12 @@ const toDayRow = (r: RawDayRow): SalesDayRow => ({
   newCustomerOrders: Number(r.new_customer_orders),
 });
 
+/** The first market-local day reports read live, not from the summary: yesterday (needs `m`). */
+const liveFromSql = Prisma.sql`((now() AT TIME ZONE m.timezone)::date - 1)`;
+
 /**
- * Orders taken in a period (market-local days, both included): days already ended from the
- * summary table, today read live (D9-08). `scope` gives the person's reach over `o` (orders) and
+ * Orders taken in a period (market-local days, both included): older days from the summary table,
+ * yesterday and today read live (D9-08). `scope` gives the person's reach over `o` (orders) and
  * `ds` (summary rows); `window` holds instants surely covering the period.
  */
 export async function salesDayRows(
@@ -132,7 +136,7 @@ export async function salesDayRows(
       JOIN market m ON m.id = ds.market_id
      WHERE ${scope.ds}
        AND ds.business_day BETWEEN ${period.from}::date AND ${period.to}::date
-       AND ds.business_day < (now() AT TIME ZONE m.timezone)::date`);
+       AND ds.business_day < ${liveFromSql}`);
   const live = await tx.$queryRaw<RawDayRow[]>(Prisma.sql`
     SELECT r.business_day::text AS business_day, r.market_id, r.branch_id, r.currency_code,
            r.source::text AS source, r.orders_count, r.items_count, r.subtotal_minor,
@@ -141,21 +145,24 @@ export async function salesDayRows(
       FROM (${orderDaySelect(Prisma.sql`${scope.o}
         AND o.confirmed_at >= ${window.start} AND o.confirmed_at < ${window.end}
         AND ${confirmedDaySql} BETWEEN ${period.from}::date AND ${period.to}::date
-        AND ${confirmedDaySql} >= (now() AT TIME ZONE m.timezone)::date`)}) r`);
+        AND ${confirmedDaySql} >= ${liveFromSql}`)}) r`);
   return [...past, ...live].map(toDayRow);
 }
 
 /** Replaces the summary rows of the (brand, market, day) keys `target` yields. */
 async function replace(tx: Tx, target: Prisma.Sql): Promise<number> {
-  // One rebuild at a time, so two runs never insert the same key.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('daily-sales-summary'))`;
   // The days are worked out once and handed over as values. Orders are picked by a plain list of
   // days and the exact (market, day) pairs are checked on the grouped rows: joining the pairs to the
   // orders made the planner read every order again for each day.
-  const keys = await tx.$queryRaw<{ market_id: string; day: string }[]>(
-    Prisma.sql`SELECT t.market_id, t.day::text AS day FROM (${target}) t`,
+  const keys = await tx.$queryRaw<{ brand_id: string; market_id: string; day: string }[]>(
+    Prisma.sql`SELECT t.brand_id, t.market_id, t.day::text AS day FROM (${target}) t`,
   );
   if (keys.length === 0) return 0;
+  // One rebuild of a brand at a time, so two runs never insert the same key; a day close in one
+  // brand never waits for another brand's rebuild. Locks are taken in one order, never crosswise.
+  for (const brandId of [...new Set(keys.map((k) => k.brand_id))].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`daily-sales-summary:${brandId}`}))`;
+  }
   const days = [...new Set(keys.map((k) => k.day))].sort();
   const [first, last] = [days[0], days[days.length - 1]];
   const wanted = Prisma.sql`
@@ -199,9 +206,9 @@ export function rebuildBrandDays(tx: Tx, brandId: string, from: string, to: stri
 
 /**
  * The regular run, over every brand (platform scope): the last `days` ended days of each market,
- * and any earlier day holding an order changed within `changedWithin` (a late cancellation).
+ * and any earlier day holding an order changed since `changedSince` (a late cancellation).
  */
-export function rebuildRecent(tx: Tx, days = 3, changedWithin = '1 hour') {
+export function rebuildRecent(tx: Tx, days = 3, changedSince = new Date(Date.now() - 3_600_000)) {
   return replace(
     tx,
     Prisma.sql`
@@ -212,7 +219,7 @@ export function rebuildRecent(tx: Tx, days = 3, changedWithin = '1 hour') {
         SELECT o.brand_id, o.market_id, ${confirmedDaySql} AS day
           FROM customer_order o JOIN market m ON m.id = o.market_id
          WHERE o.confirmed_at IS NOT NULL
-           AND o.updated_at >= now() - ${changedWithin}::interval) d
+           AND o.updated_at >= ${changedSince}) d
         JOIN market m ON m.id = d.market_id
        WHERE ${pastDay}`,
   );

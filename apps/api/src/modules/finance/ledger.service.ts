@@ -191,11 +191,6 @@ export class LedgerService {
   async correct(actor: AdminActor, brandId: string, input: FinanceCorrection) {
     const sourceKey = sourceKeys.correction(input.idempotencyKey);
     return this.access.runReaching(actor, brandId, ['finance.reconcile'], async (tx) => {
-      const earlier = await tx.financeEntry.findUnique({
-        where: { brandId_sourceKey: { brandId, sourceKey } },
-      });
-      if (earlier) return { replayed: true, id: earlier.id };
-
       const place = await this.placeOf(tx, brandId, input);
       if (!can(actor.grants, 'finance.reconcile', { brandId, ...place.scope })) {
         throw new ApiException(
@@ -203,6 +198,20 @@ export class LedgerService {
           'FORBIDDEN',
           'You do not have permission to perform this action',
         );
+      }
+      // Two clicks with the same key wait for each other; the second replays the first.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`finance:${brandId}:${sourceKey}`}))`;
+      const earlier = await tx.financeEntry.findUnique({
+        where: { brandId_sourceKey: { brandId, sourceKey } },
+      });
+      if (earlier) {
+        const same =
+          earlier.amountMinor === input.amountMinor &&
+          earlier.branchId === input.branchId &&
+          earlier.method === input.method &&
+          (earlier.orderId ?? null) === (input.orderId ?? null);
+        if (!same) throw new ApiException(409, 'IDEMPOTENCY_CONFLICT', 'This key was already used');
+        return { replayed: true, id: earlier.id };
       }
       const row = await tx.financeEntry.create({
         data: {
@@ -252,6 +261,21 @@ export class LedgerService {
         throw new ApiException(422, 'VALIDATION_FAILED', 'The order belongs to another branch', [
           { path: 'branchId', message: 'Choose the branch of the order' },
         ]);
+      }
+      if (!order.branchId) {
+        // No branch on the order yet: the correction still goes to a branch of its market.
+        const serves = await tx.branchMarket.findFirst({
+          where: { branchId: input.branchId, marketId: order.marketId },
+          select: { branchId: true },
+        });
+        if (!serves) {
+          throw new ApiException(
+            422,
+            'VALIDATION_FAILED',
+            "This branch does not serve the order's market",
+            [{ path: 'branchId', message: "Choose a branch of the order's market" }],
+          );
+        }
       }
       return {
         marketId: order.marketId,

@@ -211,7 +211,7 @@ export class MoneyReportsService {
             a.currencyCode.localeCompare(b.currencyCode) ||
             OWING_KINDS.indexOf(a.kind) - OWING_KINDS.indexOf(b.kind),
         ),
-        orders: orders.slice(0, LIST_LIMIT).map((o) => ({
+        orders: orders.slice(0, this.access.listLimit(LIST_LIMIT)).map((o) => ({
           orderId: o.id,
           number: o.number,
           status: o.status,
@@ -308,7 +308,7 @@ export class MoneyReportsService {
         topReasons: [...reasons.values()]
           .sort((a, b) => b.refunds - a.refunds || a.reason.localeCompare(b.reason))
           .slice(0, 10),
-        refunds: rows.slice(0, LIST_LIMIT).map((r) => ({
+        refunds: rows.slice(0, this.access.listLimit(LIST_LIMIT)).map((r) => ({
           refundId: r.id,
           orderId: r.order_id,
           orderNumber: r.number,
@@ -580,7 +580,7 @@ export class MoneyReportsService {
           (a, b) =>
             a.branchId.localeCompare(b.branchId) || a.currencyCode.localeCompare(b.currencyCode),
         ),
-        closedDays: closes.slice(0, LIST_LIMIT).map((c) => ({
+        closedDays: closes.slice(0, this.access.listLimit(LIST_LIMIT)).map((c) => ({
           id: c.id,
           branchId: c.branch_id,
           day: c.day,
@@ -597,14 +597,14 @@ export class MoneyReportsService {
           reopenReason: c.reopen_reason,
           version: c.version,
         })),
-        daysNotClosed: open.slice(0, LIST_LIMIT).map((o) => ({
+        daysNotClosed: open.slice(0, this.access.listLimit(LIST_LIMIT)).map((o) => ({
           branchId: o.branch_id,
           day: o.day,
           currencyCode: o.currency,
           cashNetMinor: num(o.net),
           entries: num(o.entries),
         })),
-        handoverDifferences: handovers.slice(0, LIST_LIMIT).map((h) => ({
+        handoverDifferences: handovers.slice(0, this.access.listLimit(LIST_LIMIT)).map((h) => ({
           id: h.id,
           branchId: h.branch_id,
           riderStaffId: h.rider,

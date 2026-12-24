@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useState } from 'react';
 import {
   Checkbox,
@@ -15,7 +14,7 @@ import {
   ViewTabs,
 } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
-import { errorMessage, useCan } from '@/lib/auth';
+import { errorMessage, useAuthSession, useCan } from '@/lib/auth';
 import { fromMinor, toMinor } from '@/lib/catalog';
 import { money, words } from '@/lib/commerce';
 import type { Handover, RiderCash } from '@/lib/finance';
@@ -35,7 +34,9 @@ export function CashScreen() {
   const { nameOf } = useStaffNames();
   const canCount = useCan('finance.cash');
   const canDecide = useCan('finance.reconcile');
+  const me = useAuthSession().data?.id ?? null;
   const queryClient = useQueryClient();
+  const [limits, setLimits] = useState(false);
   const [view, setView] = useState<View>('riders');
   const [branchId, setBranchId] = useState('');
   const [page, setPage] = useState(1);
@@ -131,17 +132,22 @@ export function CashScreen() {
       className: 'text-end',
       cell: (h: Handover) =>
         canDecide && h.status === 'NEEDS_APPROVAL' ? (
-          <span className="inline-flex gap-2">
-            <Button
-              variant="primary"
-              onClick={() => setDeciding({ handover: h, decision: 'APPROVE' })}
-            >
-              Accept difference
-            </Button>
-            <Button onClick={() => setDeciding({ handover: h, decision: 'CANCEL' })}>
-              Recount
-            </Button>
-          </span>
+          // The person who counted, and the rider, never decide on the same cash.
+          h.countedByStaffId === me || h.riderStaffId === me ? (
+            <span className="text-xs text-muted">Someone else decides</span>
+          ) : (
+            <span className="inline-flex gap-2">
+              <Button
+                variant="primary"
+                onClick={() => setDeciding({ handover: h, decision: 'APPROVE' })}
+              >
+                Accept difference
+              </Button>
+              <Button onClick={() => setDeciding({ handover: h, decision: 'CANCEL' })}>
+                Recount
+              </Button>
+            </span>
+          )
         ) : null,
     },
   ];
@@ -151,6 +157,11 @@ export function CashScreen() {
       <PageHeader
         title="Cash from riders"
         lede="Cash taken at the door stays with the rider until it is counted at the branch. Counting it records the payments. A count that does not match waits for a finance approver."
+        actions={
+          brandId && canDecide ? (
+            <Button onClick={() => setLimits(true)}>Rider cash limit</Button>
+          ) : undefined
+        }
       />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Cash on delivery" />
@@ -265,7 +276,7 @@ export function CashScreen() {
                     hideHeader: true,
                     className: 'text-end',
                     cell: (r) =>
-                      canCount ? (
+                      canCount && r.riderStaffId !== me ? (
                         <Button variant="primary" onClick={() => setCounting(r)}>
                           Count cash
                         </Button>
@@ -346,13 +357,11 @@ export function CashScreen() {
               }}
             />
           )}
+          {limits && <LimitDrawer onClose={() => setLimits(false)} onDone={refresh} />}
           <p className="mt-3 text-[13px] text-muted">
-            Riders enter the cash they took when they mark an order as delivered. A branch limit for
-            cash held per rider is set on the{' '}
-            <Link href="/branches" className="underline underline-offset-2">
-              branch
-            </Link>
-            .
+            Riders enter the cash they took when they mark an order as delivered. Someone other than
+            the rider counts it.
+            {canDecide ? ' A rider holding more than the branch limit is shown in red.' : ''}
           </p>
         </>
       )}
@@ -378,7 +387,9 @@ function CountDrawer({
   const expected = rider.collections
     .filter((c) => chosen.has(c.id))
     .reduce((s, c) => s + c.collectedMinor, 0);
-  const [counted, setCounted] = useState(() => fromMinor(rider.totalMinor, rider.currencyCode));
+  // The count follows the deliveries ticked until the person types their own figure.
+  const [typed, setTyped] = useState<string | null>(null);
+  const counted = typed ?? fromMinor(expected, rider.currencyCode);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const countedMinor = toMinor(counted, rider.currencyCode);
@@ -458,7 +469,7 @@ function CountDrawer({
         label={`Cash counted (${rider.currencyCode})`}
         inputMode="decimal"
         value={counted}
-        onChange={(e) => setCounted(e.target.value)}
+        onChange={(e) => setTyped(e.target.value)}
       />
       {differs && (
         <>
@@ -475,5 +486,119 @@ function CountDrawer({
         </>
       )}
     </Drawer>
+  );
+}
+
+/** The most cash a rider of a branch should hold before it is brought in (a warning, D9-12). */
+function LimitDrawer({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<unknown> }) {
+  const { brandId, api } = useBrandApi('finance');
+  const { branches } = useBrandPlaces();
+  const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
+  const currency = useBranchCurrency(branchId);
+  const current = useQuery({
+    queryKey: ['finance', brandId, 'branch-setting', branchId],
+    enabled: !!brandId && !!branchId,
+    queryFn: () =>
+      api.get<{ branchId: string; riderCashLimitMinor: number | null }>(
+        `branches/${branchId}/settings`,
+      ),
+  });
+  const [typed, setTyped] = useState<{ branchId: string; text: string } | null>(null);
+  const shown =
+    typed?.branchId === branchId
+      ? typed.text
+      : current.data?.riderCashLimitMinor != null
+        ? fromMinor(current.data.riderCashLimitMinor, currency)
+        : '';
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => {
+      if (!branchId) throw new Error('Choose a branch.');
+      const limit = shown.trim() === '' ? null : toMinor(shown, currency);
+      if (shown.trim() !== '' && limit === null)
+        throw new Error('Enter an amount, for example 2000 or 2000.50, or leave it empty.');
+      return api.put(`branches/${branchId}/settings`, { riderCashLimitMinor: limit });
+    },
+    onSuccess: async () => {
+      await onDone();
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error && !('status' in e) ? e.message : errorMessage(e)),
+  });
+  return (
+    <Drawer
+      open
+      title="Rider cash limit"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            busy={save.isPending}
+            disabled={!branchId || current.isPending}
+            onClick={() => save.mutate()}
+          >
+            Save limit
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-4 text-[13px] text-muted">
+        When a rider holds more cash than this, they are shown in red so the cash can be brought in.
+        Riders can still take cash. Leave it empty for no limit.
+      </p>
+      {error && (
+        <Alert tone="danger" className="mb-4">
+          {error}
+        </Alert>
+      )}
+      {branches.length === 0 ? (
+        <Alert tone="info">This brand has no branches yet.</Alert>
+      ) : (
+        <div className="grid gap-4">
+          <SelectField
+            label="Branch"
+            value={branchId}
+            onChange={(e) => {
+              setBranchId(e.target.value);
+              setError(null);
+            }}
+          >
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </SelectField>
+          {current.isError ? (
+            <Alert tone="danger">
+              {errorMessage(current.error, 'We could not load the limit.')}
+            </Alert>
+          ) : (
+            <TextField
+              label={`Limit per rider (${currency})`}
+              inputMode="decimal"
+              value={shown}
+              disabled={current.isPending}
+              onChange={(e) => setTyped({ branchId, text: e.target.value })}
+            />
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+/** The currency of the market a branch serves (the brand's first market as a fallback). */
+function useBranchCurrency(branchId: string): string {
+  const { markets, branches } = useBrandPlaces();
+  const branch = branches.find((b) => b.id === branchId);
+  const market =
+    markets.find((m) => branch?.markets.some((l) => l.marketId === m.id)) ?? markets[0];
+  return (
+    market?.currencies.find((c) => c.isDefault)?.currencyCode ??
+    market?.currencies[0]?.currencyCode ??
+    ''
   );
 }

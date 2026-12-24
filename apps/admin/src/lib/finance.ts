@@ -150,8 +150,12 @@ export interface ExportJob {
 
 // ------------------------------------------------------------------ periods
 
-/** Today as `YYYY-MM-DD` on this computer's calendar. */
-export const todayText = () => new Date().toLocaleDateString('en-CA');
+/**
+ * Today as `YYYY-MM-DD` in a time zone (the market's, as the reports count days), or on this
+ * computer's calendar when none is known yet.
+ */
+export const todayText = (timeZone?: string) =>
+  new Date().toLocaleDateString('en-CA', timeZone ? { timeZone } : undefined);
 
 export function shiftDay(day: string, days: number): string {
   const d = new Date(`${day}T00:00:00Z`);

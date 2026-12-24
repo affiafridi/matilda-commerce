@@ -2,12 +2,13 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Checkbox, Drawer, SelectField } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
-import { type ExportJob, PERIODS, type PeriodKey, periodRange } from '@/lib/finance';
-import { useBrandApi } from '@/lib/ops';
+import { type ExportJob, PERIODS, type PeriodKey, periodRange, todayText } from '@/lib/finance';
+import { useBrandApi, useBrandPlaces } from '@/lib/ops';
+import { useScope } from '../scope-context';
 
 export interface Period {
   key: PeriodKey;
@@ -15,8 +16,35 @@ export interface Period {
   to: string;
 }
 
+/**
+ * Today in the market the person works in (the one chosen in the top bar, else the brand's first),
+ * so "Today" means the same day as the reports and the day close, wherever the computer is. Checked
+ * every minute, so a screen left open past midnight moves on to the new day.
+ */
+export function useBrandToday(): string {
+  const { scope } = useScope();
+  const { markets } = useBrandPlaces();
+  const timeZone = (markets.find((m) => m.id === scope.marketId) ?? markets[0])?.timezone;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return todayText(timeZone);
+}
+
 export function usePeriod(initial: PeriodKey = '7d') {
-  const [period, setPeriod] = useState<Period>(() => ({ key: initial, ...periodRange(initial) }));
+  const today = useBrandToday();
+  const [period, setPeriod] = useState<Period>(() => ({
+    key: initial,
+    ...periodRange(initial, today),
+  }));
+  // A named period follows the market's day once it is known, and when the day changes.
+  const [seen, setSeen] = useState(today);
+  if (seen !== today) {
+    setSeen(today);
+    if (period.key !== 'custom') setPeriod({ key: period.key, ...periodRange(period.key, today) });
+  }
   return [period, setPeriod] as const;
 }
 
@@ -28,6 +56,7 @@ export function PeriodPicker({
   value: Period;
   onChange: (next: Period) => void;
 }) {
+  const today = useBrandToday();
   return (
     <>
       <SelectField
@@ -36,7 +65,7 @@ export function PeriodPicker({
         value={value.key}
         onChange={(e) => {
           const key = e.target.value as PeriodKey;
-          onChange(key === 'custom' ? { ...value, key } : { key, ...periodRange(key) });
+          onChange(key === 'custom' ? { ...value, key } : { key, ...periodRange(key, today) });
         }}
       >
         {PERIODS.map(([k, text]) => (

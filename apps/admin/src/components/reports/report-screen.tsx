@@ -44,7 +44,12 @@ function Report({ def }: { def: ReportDef }) {
   const [groupBy, setGroupBy] = useState('day');
   const [compare, setCompare] = useState('none');
   const [marketId, setMarketId] = useState('');
-  const [branchId, setBranchId] = useState('');
+  const [pickedBranch, setBranchId] = useState('');
+  // Branches of the chosen market only; a branch of another market is dropped when it changes.
+  const shownBranches = marketId
+    ? branches.filter((b) => b.markets.some((l) => l.marketId === marketId))
+    : branches;
+  const branchId = shownBranches.some((b) => b.id === pickedBranch) ? pickedBranch : '';
 
   const filter = useMemo(
     () => ({
@@ -74,7 +79,13 @@ function Report({ def }: { def: ReportDef }) {
           allowed && (
             <ExportButton
               kind={def.key}
-              filter={{ from: period.from, to: period.to, marketId, branchId }}
+              filter={{
+                from: period.from,
+                to: period.to,
+                marketId,
+                branchId,
+                ...(def.grouped ? { groupBy } : {}),
+              }}
               personalData={def.personalData}
             />
           )
@@ -132,7 +143,7 @@ function Report({ def }: { def: ReportDef }) {
                 ))}
               </SelectField>
             )}
-            {branches.length > 1 && (
+            {shownBranches.length > 1 && (
               <SelectField
                 compact
                 label="Branch"
@@ -140,7 +151,7 @@ function Report({ def }: { def: ReportDef }) {
                 onChange={(e) => setBranchId(e.target.value)}
               >
                 <option value="">All branches</option>
-                {branches.map((b) => (
+                {shownBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
@@ -351,8 +362,13 @@ function RowsTable({ rows, caption }: { rows: Row[]; caption: string }) {
 
 /** How one value is written: money with its currency, names for ids, links for orders. */
 function useCell() {
-  const { branchName } = useBrandPlaces();
+  const { branchName, markets } = useBrandPlaces();
   const { nameOf } = useStaffNames();
+  // A figure without its own currency is in the brand's currency (its first market's).
+  const brandCurrency =
+    markets[0]?.currencies.find((c) => c.isDefault)?.currencyCode ??
+    markets[0]?.currencies[0]?.currencyCode ??
+    null;
   return function cellOf(row: Row, key: string): ReactNode {
     const v = row[key];
     const currency =
@@ -365,7 +381,8 @@ function useCell() {
       return key === 'branchId' ? 'No branch yet' : '—';
     }
     if (key.endsWith('Minor') && typeof v === 'number') {
-      return currency ? money(v, currency) : fromMinor(v, 'AED');
+      if (currency) return money(v, currency);
+      return brandCurrency ? fromMinor(v, brandCurrency) : v.toLocaleString('en');
     }
     if (key === 'branchId' && typeof v === 'string') return branchName(v);
     if ((key === 'riderStaffId' || key === 'staffId') && typeof v === 'string') return nameOf(v);

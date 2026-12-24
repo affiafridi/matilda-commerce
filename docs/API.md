@@ -349,13 +349,13 @@ Provider keys are stored encrypted and never returned; leaving one out keeps the
 
 | Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
 |---|---|
-| `GET cash/with-riders?branchId` | `finance.cash` or `finance.view` (branches the actor reaches) |
+| `GET cash/with-riders?branchId` | `finance.cash` or `finance.view` (branches the actor reaches; a `branchId` outside them gives an empty list) |
 | `GET cash/handovers?status&branchId&page&limit`, `GET cash/handovers/:id` | `finance.cash`, `finance.view` or `finance.reconcile` |
 | `POST cash/handovers` `{ branchId, riderStaffId, collectionIds, countedMinor, note?, idempotencyKey }` | `finance.cash` over the branch |
 | `POST cash/handovers/:id/decision` `{ decision: APPROVE or CANCEL, note }` | `finance.reconcile` over the branch, with step-up; not the person who counted |
 | `GET branches/:branchId/settings`, `PUT branches/:branchId/settings` `{ riderCashLimitMinor or null }` | read: any finance permission; change: `finance.reconcile` with step-up |
 
-Finishing a cash on delivery trip (`PATCH /orders/:orderId/delivery/:assignmentId` with `status: DELIVERED`) now needs `cash: { amountMinor, reason? }` while the order still owes money: at most what is owed, with a reason when it differs. A matching count is final at once (`COUNTED`) and records each order's cash payment, receipt and money record entry; a difference is `NEEDS_APPROVAL` until approved (payments recorded plus one `CASH_DIFFERENCE` entry) or cancelled (the cash goes back to the rider). Recording cash by hand on an order whose rider collected cash fails with `CASH_THROUGH_HANDOVER` (409). Other errors: `CASH_STATE_CONFLICT` (409), `SAME_PERSON` (403).
+Finishing a cash on delivery trip (`PATCH /orders/:orderId/delivery/:assignmentId` with `status: DELIVERED`) now needs `cash: { amountMinor, reason? }` while the order still owes money: at most what is owed, with a reason when it differs. A matching count is final at once (`COUNTED`) and records each order's cash payment, receipt and money record entry; a difference is `NEEDS_APPROVAL` until approved (payments recorded plus one `CASH_DIFFERENCE` entry) or cancelled (the cash goes back to the rider). Recording cash by hand on an order whose rider collected cash fails with `CASH_THROUGH_HANDOVER` (409), and so does any other manual payment while that cash is still with the rider. If an order was paid another way before its cash was counted (an online payment, say), the count records only what the order still owed; the rest becomes a `CASH_DIFFERENCE` entry naming the order, so the branch's cash and the record agree and the customer can be refunded. The rider never counts, approves or cancels a count of their own cash, and the person who counted never decides on it (`SAME_PERSON`, 403). The same idempotency key with a different amount fails with `IDEMPOTENCY_CONFLICT` (409). Amounts are at most 1,000,000,000 minor units. Other errors: `CASH_STATE_CONFLICT` (409).
 
 ## Branch day close API (Phase 9 step 9.5)
 
@@ -407,7 +407,7 @@ Same route shape, filter and scope rules; these need `reports.view`. Orders coun
 
 A customer's first order is one with no earlier confirmed order from the same account, or, for a guest, the same email without an account.
 
-**Daily summary (D9-08).** Days that have ended are read from `daily_sales_summary`; today is always read live. A job rebuilds the last 3 ended days of every market every 15 minutes, plus any day with an order changed in the last hour; closing a branch day rebuilds that day. `POST reports/summary/rebuild` `{ from, to }` (at most 366 days; needs `finance.view` over the whole brand; audited) rebuilds a brand's days on request. Run it once over past days after the finance migration is applied.
+**Daily summary (D9-08).** Older days are read from `daily_sales_summary`; yesterday and today are always read live, so a day that has just ended is right before the job has built it. A job rebuilds the last 3 ended days of every market every 15 minutes, plus any day with an order changed since its last run; the first run after the API starts goes back 35 days, so days missed while nothing ran are built again. Without `REDIS_URL` the API runs the job itself on a timer. Closing a branch day rebuilds that day. `POST reports/summary/rebuild` `{ from, to }` (at most 366 days; needs `finance.view` over the whole brand; audited) rebuilds a brand's days on request. Run it once over past days after the finance migration is applied.
 
 ## All-brands reports (Phase 9, D9-04)
 
@@ -430,7 +430,8 @@ Under `admin/brands/:brandId/exports` (D9-07). Files are CSV in UTF-8 with a byt
 | `GET /` | the export permissions | Your own exports of the brand, newest first |
 | `GET /:exportId/file` | yours only | The file, within 24 hours; recorded as downloaded |
 
-- `filter` is the report filter (`from`, `to`, optional `marketId`, `branchId`); the file covers only the branches the person reaches.
+- `filter` is the report filter (`from`, `to`, optional `marketId`, `branchId`, `groupBy`, and for the money record `method` and `kind`). The file covers only the markets and branches where the person may both read the data and export it: someone who views the whole brand but exports one branch gets that branch.
+- A file lists every row (up to the limit below), not only the first 500 a screen shows. Building may take up to 2 minutes.
 - `includePersonalData` needs `customers.view` and adds names, phones and addresses (order list) or top customer names (customers report).
 - The file is built by the `exports` job; without a job queue it is built during the request. It is built with the requester's permissions at that moment, so a permission taken away in between stops it (`FAILED`).
 - More than 100,000 rows fails with "choose a shorter period". A build cut off by a restart is marked failed after 30 minutes.

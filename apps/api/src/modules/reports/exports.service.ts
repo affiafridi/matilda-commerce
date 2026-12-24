@@ -14,15 +14,15 @@ import { PrismaService } from '../../database/prisma.service';
 import { withScope } from '../../database/scope';
 import { Prisma } from '../../generated/prisma/client';
 import { type AdminActor, notFound } from '../admin/admin-common';
-import type { Tx } from '../admin/brand-access';
 import { MEDIA_STORAGE, type MediaStorage } from '../catalog/media/storage';
 import { AuthorizationService } from '../iam/authorization/authorization.service';
 import { can } from '../iam/authorization/scope';
 import { JobsService } from '../jobs/jobs.service';
 import { type Cell, type Table, tableOf, toCsv } from './csv';
 import { instantWindow } from './report-period';
+import { grantsForExport } from './export-scope';
 import { ReportRunner } from './report-runner';
-import { type ReportScope, ReportsAccess } from './reports-common';
+import { ReportsAccess } from './reports-common';
 
 const platform = { brandIds: [], platform: true } as const;
 export const EXPORTS_QUEUE = 'exports';
@@ -307,24 +307,28 @@ export class ExportsService {
     // The requester's permissions now, not when they asked: a revoked permission stops the file.
     this.assertMayExport(actor, job.brandId, kind, job.includePersonalData);
     const filter = reportFilterSchema.parse(job.filter);
-    if (kind === 'ledger')
-      return this.withBranchNames(job.brandId, await this.ledger(actor, job.brandId, filter));
-    if (kind === 'order-list') {
-      return this.withBranchNames(
-        job.brandId,
-        await this.orderList(actor, job.brandId, filter, job.includePersonalData),
-      );
-    }
-    const report = await this.reports.run(kind, actor, job.brandId, filter);
-    let rows = (report[REPORT_TABLE[kind]] ?? []) as Record<string, unknown>[];
-    if (kind === 'customers' && !job.includePersonalData)
-      rows = rows.map((r) => ({ ...r, name: null }));
-    return this.withBranchNames(job.brandId, tableOf(rows));
+    // The file holds only what the person may both read and export.
+    const reader: AdminActor = {
+      ...actor,
+      grants: grantsForExport(grants, readPermission(kind), exportPermission(kind)),
+    };
+    const run = { listLimit: MAX_EXPORT_ROWS + 1, timeoutMs: BUILD_TIMEOUT_MS };
+    const table = await ReportsAccess.forFile(run, async () => {
+      if (kind === 'ledger') return this.ledger(reader, job.brandId, filter);
+      if (kind === 'order-list')
+        return this.orderList(reader, job.brandId, filter, job.includePersonalData);
+      const report = await this.reports.run(kind, reader, job.brandId, filter);
+      let rows = (report[REPORT_TABLE[kind]] ?? []) as Record<string, unknown>[];
+      if (kind === 'customers' && !job.includePersonalData)
+        rows = rows.map((r) => ({ ...r, name: null }));
+      return tableOf(rows);
+    });
+    return this.withBranchNames(job.brandId, table);
   }
 
   /** Every money record entry of the period, oldest first. */
   private ledger(actor: AdminActor, brandId: string, filter: ReportFilter) {
-    return this.long(actor, brandId, 'finance.view', filter, async (tx, scope) => {
+    return this.access.openWith(actor, brandId, 'finance.view', filter, async (tx, scope) => {
       const rows = await tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
         SELECT e.business_day::text AS "businessDay", e.occurred_at AS "occurredAt",
                e.kind::text AS kind, e.method::text AS method, e.currency_code AS "currencyCode",
@@ -334,6 +338,8 @@ export class ExportsService {
           LEFT JOIN customer_order o ON o.id = e.order_id AND o.brand_id = e.brand_id
          WHERE ${this.access.where(scope, 'e')}
            AND e.business_day BETWEEN ${filter.from}::date AND ${filter.to}::date
+           ${filter.method ? Prisma.sql`AND e.method = ${filter.method}::"MoneyMethod"` : Prisma.empty}
+           ${filter.kind ? Prisma.sql`AND e.kind = ${filter.kind}::"FinanceEntryKind"` : Prisma.empty}
          ORDER BY e.business_day, e.occurred_at, e.id
          LIMIT ${MAX_EXPORT_ROWS + 1}`);
       return tableOf(rows);
@@ -342,7 +348,7 @@ export class ExportsService {
 
   /** Orders placed in the period; personal details only when asked for and allowed. */
   private orderList(actor: AdminActor, brandId: string, filter: ReportFilter, personal: boolean) {
-    return this.long(actor, brandId, 'orders.view', filter, async (tx, scope) => {
+    return this.access.openWith(actor, brandId, 'orders.view', filter, async (tx, scope) => {
       const w = instantWindow(filter);
       const rows = await tx.$queryRaw<
         (Record<string, unknown> & { address: unknown })[]
@@ -373,24 +379,6 @@ export class ExportsService {
         rows.map(({ address, ...r }) => (personal ? { ...r, address: addressText(address) } : r)),
       );
     });
-  }
-
-  /** A report read with a longer time limit than a screen request (big periods take longer). */
-  private long<T>(
-    actor: AdminActor,
-    brandId: string,
-    permission: string,
-    filter: ReportFilter,
-    fn: (tx: Tx, scope: ReportScope) => Promise<T>,
-  ): Promise<T> {
-    this.access.assertReaches(actor, brandId, [permission]);
-    return this.prisma.client.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT set_config('app.brand_ids', ${brandId}, true), set_config('app.platform', '', true)`;
-        return fn(tx, this.access.scopeFor(actor, brandId, permission, filter));
-      },
-      { timeout: BUILD_TIMEOUT_MS },
-    );
   }
 
   /** Adds a "Branch" column with the branch name next to every branch id. */

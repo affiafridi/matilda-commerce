@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DataTable,
   Facts,
@@ -22,11 +22,11 @@ import {
   type DayTotals,
   methodWords,
   shiftDay,
-  todayText,
 } from '@/lib/finance';
 import { formatDateTime } from '@/lib/forms';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { ReasonDrawer, TextAreaField, useStaffNames } from '../orders/shared';
+import { useBrandToday } from './shared';
 
 /**
  * Closing a branch day (D9-06): the day's money from the record, the cash the branch should hold,
@@ -41,8 +41,19 @@ export function DayCloseScreen() {
   const queryClient = useQueryClient();
   const [picked, setBranchId] = useState('');
   const branchId = picked || branches[0]?.id || '';
-  const [day, setDay] = useState(() => shiftDay(todayText(), -1));
+  const today = useBrandToday();
+  // Yesterday in the market until a day is picked (the market's day is known once places load).
+  const [pickedDay, setDay] = useState<string | null>(null);
+  const day = pickedDay ?? shiftDay(today, -1);
   const [reopening, setReopening] = useState<DayClose | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const show = (r: DayClose) => {
+    setBranchId(r.branchId);
+    setDay(r.day);
+    // The day opens above the list: take the reader there.
+    panel.current?.scrollIntoView({ block: 'start' });
+    panel.current?.focus({ preventScroll: true });
+  };
 
   const preview = useQuery({
     queryKey: ['finance', brandId, 'day-close', 'preview', branchId, day],
@@ -50,11 +61,11 @@ export function DayCloseScreen() {
     queryFn: () => api.get<DayPreview>(`day-close/preview?branchId=${branchId}&day=${day}`),
   });
   const history = useQuery({
-    queryKey: ['finance', brandId, 'day-close', 'list', branchId],
+    queryKey: ['finance', brandId, 'day-close', 'list', branchId, today],
     enabled: !!brandId,
     queryFn: () =>
       api.get<{ data: DayClose[] }>(
-        `day-close?limit=100&from=${shiftDay(todayText(), -60)}&to=${todayText()}${branchId ? `&branchId=${branchId}` : ''}`,
+        `day-close?limit=100&from=${shiftDay(today, -60)}&to=${today}${branchId ? `&branchId=${branchId}` : ''}`,
       ),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['finance', brandId] });
@@ -67,6 +78,11 @@ export function DayCloseScreen() {
       />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Day close" />
+      ) : branches.length === 0 ? (
+        <Alert tone="info">
+          There is no branch to close a day for. Days are closed per branch, for the branches you
+          work in.
+        </Alert>
       ) : (
         <>
           <Toolbar>
@@ -86,7 +102,7 @@ export function DayCloseScreen() {
               label="Day"
               type="date"
               value={day}
-              max={todayText()}
+              max={today}
               onChange={(e) => e.target.value && setDay(e.target.value)}
             />
           </Toolbar>
@@ -95,17 +111,24 @@ export function DayCloseScreen() {
               {errorMessage(preview.error, 'We could not load this day.')}
             </Alert>
           )}
-          {preview.data && (
-            <DayPanel
-              key={`${preview.data.branchId}:${preview.data.day}:${preview.data.expectedCashMinor}`}
-              preview={preview.data}
-              canClose={canClose}
-              canReopen={canReopen}
-              nameOf={nameOf}
-              onReopen={setReopening}
-              onDone={refresh}
-            />
-          )}
+          <div ref={panel} tabIndex={-1} className="scroll-mt-4 outline-none">
+            {preview.isPending && (
+              <p className="mb-3 text-[13px] text-muted" role="status">
+                Loading the day…
+              </p>
+            )}
+            {preview.data && (
+              <DayPanel
+                key={`${preview.data.branchId}:${preview.data.day}:${preview.data.expectedCashMinor}`}
+                preview={preview.data}
+                canClose={canClose}
+                canReopen={canReopen}
+                nameOf={nameOf}
+                onReopen={setReopening}
+                onDone={refresh}
+              />
+            )}
+          </div>
           <h2 className="mb-2 mt-6 text-sm font-semibold">Closed days, last 60 days</h2>
           <DataTable
             stack
@@ -118,10 +141,7 @@ export function DayCloseScreen() {
             }
             onRetry={() => void history.refetch()}
             empty="No day has been closed yet."
-            onRowClick={(r) => {
-              setBranchId(r.branchId);
-              setDay(r.day);
-            }}
+            onRowClick={show}
             columns={[
               {
                 id: 'day',
@@ -130,10 +150,7 @@ export function DayCloseScreen() {
                   <button
                     type="button"
                     className="font-semibold underline-offset-2 hover:underline"
-                    onClick={() => {
-                      setBranchId(r.branchId);
-                      setDay(r.day);
-                    }}
+                    onClick={() => show(r)}
                   >
                     {r.day}
                   </button>
@@ -340,6 +357,11 @@ function DayPanel({
             Cash the branch should hold:{' '}
             <strong>{money(preview.expectedCashMinor, currency)}</strong>
           </p>
+          {!canClose && (
+            <p className="mt-2 text-[13px] text-muted">
+              You can see this day but not close it. Closing a day needs the cash permission.
+            </p>
+          )}
           {canClose && blockers.length === 0 && (
             <>
               <TextField

@@ -1,7 +1,9 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Injectable } from '@nestjs/common';
 import { REPORTS, type ReportKey } from '@matilda/validation';
 import { Prisma } from '../../generated/prisma/client';
 import type { AdminActor } from '../admin/admin-common';
+import { withScope } from '../../database/scope';
 import { BrandScopedAccess, type Tx } from '../admin/brand-access';
 
 /**
@@ -15,6 +17,16 @@ export interface ReportScope {
   marketId?: string;
   branchId?: string;
 }
+
+/**
+ * How a report is being run. A screen shows the first rows of each list and must answer quickly;
+ * an export file lists every row and may take longer. Set only by server code, never by a request.
+ */
+interface ReportRun {
+  listLimit: number;
+  timeoutMs: number;
+}
+const reportRun = new AsyncLocalStorage<ReportRun>();
 
 /** Table aliases the scope condition may be written for (fixed strings, never user input). */
 export type ScopeAlias = 'o' | 'e' | 'd' | 'h' | 'c' | 's' | 'ds';
@@ -50,9 +62,29 @@ export class ReportsAccess extends BrandScopedAccess {
     filter: { marketId?: string; branchId?: string },
     fn: (tx: Tx, scope: ReportScope) => Promise<T>,
   ): Promise<T> {
-    return this.runReaching(actor, brandId, [permission], (tx) =>
-      fn(tx, this.scopeFor(actor, brandId, permission, filter)),
+    const run = reportRun.getStore();
+    if (!run) {
+      return this.runReaching(actor, brandId, [permission], (tx) =>
+        fn(tx, this.scopeFor(actor, brandId, permission, filter)),
+      );
+    }
+    this.assertReaches(actor, brandId, [permission]);
+    return withScope(
+      this.prisma.client,
+      { brandIds: [brandId] },
+      (tx) => fn(tx, this.scopeFor(actor, brandId, permission, filter)),
+      { timeout: run.timeoutMs },
     );
+  }
+
+  /** Runs `fn` (reports for a file) with every row listed and a longer time limit. */
+  static forFile<T>(run: ReportRun, fn: () => Promise<T>): Promise<T> {
+    return reportRun.run(run, fn);
+  }
+
+  /** Rows a report lists: `screen` on a screen, every row (up to the file limit) in a file. */
+  listLimit(screen: number): number {
+    return reportRun.getStore()?.listLimit ?? screen;
   }
 
   /** The person's reach for `permission` in the brand, narrowed by the filter. */

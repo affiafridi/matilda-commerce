@@ -10,13 +10,9 @@ import { ApiException } from '../../common/errors/api-exception';
 import { type AdminActor, notFound } from '../admin/admin-common';
 import type { Tx } from '../admin/brand-access';
 import { PaymentsService } from '../payments/payments.service';
-import { FinanceAccess } from './finance-common';
+import { FinanceAccess, inBranches } from './finance-common';
 
 const conflict = (message: string) => new ApiException(409, 'CASH_STATE_CONFLICT', message);
-
-/** The branch filter of a list: every branch, or only those the actor reaches. */
-const inBranches = (branches: string[] | null) =>
-  branches === null ? {} : { branchId: { in: branches } };
 
 /**
  * Cash on delivery from the door to the branch (Phase 9 step 9.4, D9-05, D9-12). The rider enters
@@ -44,8 +40,7 @@ export class CashService {
         where: {
           brandId,
           status: 'WITH_RIDER',
-          ...inBranches(branches),
-          ...(query.branchId ? { branchId: query.branchId } : {}),
+          ...inBranches(branches, query.branchId),
         },
         orderBy: [{ collectedAt: 'asc' }, { id: 'asc' }],
         include: { order: { select: { number: true, recipientName: true } } },
@@ -109,8 +104,7 @@ export class CashService {
       const branches = await this.access.visibleBranches(tx, actor, brandId, perms);
       const where: Prisma.CashHandoverWhereInput = {
         brandId,
-        ...inBranches(branches),
-        ...(query.branchId ? { branchId: query.branchId } : {}),
+        ...inBranches(branches, query.branchId),
         ...(query.status ? { status: query.status } : {}),
       };
       const [rows, total] = await Promise.all([
@@ -170,15 +164,6 @@ export class CashService {
    */
   count(actor: AdminActor, brandId: string, input: CashHandoverCreate) {
     return this.access.runReaching(actor, brandId, ['finance.cash'], async (tx) => {
-      const earlier = await tx.cashHandover.findUnique({
-        where: { brandId_idempotencyKey: { brandId, idempotencyKey: input.idempotencyKey } },
-      });
-      if (earlier) {
-        if (earlier.branchId !== input.branchId || earlier.riderStaffId !== input.riderStaffId) {
-          throw new ApiException(409, 'IDEMPOTENCY_CONFLICT', 'This key was already used');
-        }
-        return { replayed: true, ...this.view(earlier) };
-      }
       const place = await this.access.assertBranch(
         tx,
         actor,
@@ -186,7 +171,28 @@ export class CashService {
         input.branchId,
         'finance.cash',
       );
+      if (input.riderStaffId === actor.staffId) {
+        throw new ApiException(
+          403,
+          'SAME_PERSON',
+          "Someone other than the rider counts the rider's cash",
+        );
+      }
+      // Under the lock, so a double click waits for the first count and then replays it.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash:${brandId}:${input.branchId}:${input.riderStaffId}`}))`;
+      const earlier = await tx.cashHandover.findUnique({
+        where: { brandId_idempotencyKey: { brandId, idempotencyKey: input.idempotencyKey } },
+      });
+      if (earlier) {
+        if (
+          earlier.branchId !== input.branchId ||
+          earlier.riderStaffId !== input.riderStaffId ||
+          earlier.countedMinor !== input.countedMinor
+        ) {
+          throw new ApiException(409, 'IDEMPOTENCY_CONFLICT', 'This key was already used');
+        }
+        return { replayed: true, ...this.view(earlier) };
+      }
       const cash = await tx.cashCollection.findMany({
         where: {
           id: { in: input.collectionIds },
@@ -227,7 +233,7 @@ export class CashService {
         data: { status: 'HANDED_OVER', cashHandoverId: handover.id },
       });
       if (status === 'COUNTED')
-        await this.recordPayments(tx, actor.staffId, brandId, handover.id, now);
+        await this.recordPayments(tx, actor.staffId, brandId, handover.id, place.marketId, now);
       await this.access.recordFor(tx, actor, {
         brandId,
         marketId: place.marketId,
@@ -274,6 +280,9 @@ export class CashService {
           'Someone other than the person who counted must decide',
         );
       }
+      if (handover.riderStaffId === actor.staffId) {
+        throw new ApiException(403, 'SAME_PERSON', 'The rider cannot decide on their own cash');
+      }
       const now = new Date();
       const status = input.decision === 'APPROVE' ? 'APPROVED' : 'CANCELLED';
       const decided = await tx.cashHandover.update({
@@ -281,7 +290,7 @@ export class CashService {
         data: { status, decidedByStaffId: actor.staffId, decidedAt: now, decisionNote: input.note },
       });
       if (status === 'APPROVED') {
-        await this.recordPayments(tx, actor.staffId, brandId, handoverId, now);
+        await this.recordPayments(tx, actor.staffId, brandId, handoverId, place.marketId, now);
         await tx.financeEntry.create({
           data: {
             brandId,
@@ -387,14 +396,17 @@ export class CashService {
   /**
    * Each delivery of a final handover becomes a cash receipt on its order through the payment
    * service: the order is paid, its receipt issued and the money record written, all in this
-   * transaction. Nothing collected means nothing to record; an order paid another way meanwhile
-   * receives only what it still owes.
+   * transaction. Nothing collected means nothing to record. An order paid another way meanwhile
+   * receives only what it still owes; the rest of the cash is in the branch all the same, so it
+   * enters the money record as a difference that names the order (the customer may be owed a
+   * refund) instead of going missing.
    */
   private async recordPayments(
     tx: Tx,
     staffId: string,
     brandId: string,
     handoverId: string,
+    marketId: string,
     now: Date,
   ): Promise<void> {
     const cash = await tx.cashCollection.findMany({
@@ -405,7 +417,27 @@ export class CashService {
     for (const c of cash) {
       const payment = c.order.payment;
       const owed = payment ? payment.amountMinor - payment.paidMinor : 0;
-      const amountMinor = Math.min(c.collectedMinor, owed);
+      const amountMinor = Math.max(0, Math.min(c.collectedMinor, owed));
+      const extraMinor = c.collectedMinor - amountMinor;
+      if (extraMinor > 0) {
+        await tx.financeEntry.create({
+          data: {
+            brandId,
+            marketId,
+            branchId: c.branchId,
+            currencyCode: c.currencyCode,
+            kind: 'CASH_DIFFERENCE',
+            method: 'CASH',
+            amountMinor: extraMinor,
+            occurredAt: now,
+            orderId: c.orderId,
+            cashHandoverId: handoverId,
+            sourceKey: `cash-extra:${c.id}`,
+            reason: `Cash collected for order ${c.order.number} beyond what it still owed. It was paid another way; the customer may be owed a refund.`,
+            recordedByStaffId: staffId,
+          },
+        });
+      }
       if (amountMinor <= 0) continue;
       await this.payments.receiveInTx(
         tx,
