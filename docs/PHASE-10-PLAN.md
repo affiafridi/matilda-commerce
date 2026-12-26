@@ -1,6 +1,6 @@
 # Phase 10 Plan: Testing and Matilda Flower Launch
 
-**Status: DRAFT, awaiting the owner's review.** Written 2026-12-18. Phase 10 starts only after the owner approves Phase 9 (step 9.12 gate) and this plan.
+**Status: APPROVED by the owner on 2026-12-26, with D10-01 to D10-11 as recommended**, together with Phase 9. Written 2026-12-18. Hosting (D10-01): the owner already uses Google Cloud, so the host is Google Cloud in region me-central1 (Doha); the owner asked not to rewrite this plan for that yet.
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 
@@ -54,9 +54,9 @@ Each has its own database, Redis, media storage, secrets and payment settings (C
 
 | Step | Work | Gate |
 |---|---|---|
-| 10.1 | **Get the tests running again** (admin and database part done 2026-12-21; storefront browser tests remain): fix Docker and disk space (with your permission), apply every migration including `finance_reporting`, run all database tests, admin and storefront browser tests, `pnpm build` and the Phase 9 speed check; fix what fails; rebuild the sales summary for past days | Everything green; results recorded in PROGRESS |
-| 10.2 | **Continuous checks (CI):** GitHub Actions running section 4's pull-request checks, with PostgreSQL and Redis inside the run | A pull request shows all checks passing |
-| 10.3 | **Production containers:** one image each for the storefront, admin and API (the API image also runs the background worker with a different command); settings checked at start-up so a missing secret stops the app instead of running half-configured; health checks; no development defaults | Containers start locally against a clean database |
+| 10.1 | **Get the tests running again** (done 2026-12-26: admin and database 2026-12-21 and 2026-12-24, storefront browser tests added and passing 2026-12-26): fix Docker and disk space (with your permission), apply every migration including `finance_reporting`, run all database tests, admin and storefront browser tests, `pnpm build` and the Phase 9 speed check; fix what fails; rebuild the sales summary for past days | Everything green; results recorded in PROGRESS |
+| 10.2 | **Continuous checks (CI)** (built 2026-12-26; proven on its first run on GitHub): GitHub Actions running section 4's pull-request checks, with PostgreSQL and Redis inside the run | A pull request shows all checks passing |
+| 10.3 | **Production containers** (done 2026-12-26): one image each for the storefront, admin and API (the API image also runs the background worker with a different command); settings checked at start-up so a missing secret stops the app instead of running half-configured; health checks; no development defaults | Containers start locally against a clean database |
 | 10.4 | **Hosting, domains and staging:** set up the host you choose (D10-01), Cloudflare DNS, certificates and firewall rules, media storage, managed database and Redis; staging online behind a password | **You choose the host and give access to Cloudflare and the domain registrar.** Staging reachable |
 | 10.5 | **Monitoring:** error tracking (Sentry, already in the approved stack) with personal data removed, structured logs kept 30 days, uptime checks on every site, alerts by email or WhatsApp for downtime, errors, failed jobs, a full disk and failed backups | A test fault raises an alert |
 | 10.6 | **Backups and a real restore:** daily full backups plus point-in-time recovery, encrypted copies kept off the host, media versioning; a restore into a clean environment, timed, with the result written down (D10-04) | A restore succeeds within the agreed time |

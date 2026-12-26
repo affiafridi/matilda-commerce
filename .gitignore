@@ -38,6 +38,8 @@ Thumbs.db
 playwright-report/
 apps/admin/.next-e2e/
 apps/admin/e2e/.tmp/
+apps/storefront/.next-e2e/
+apps/storefront/e2e/.tmp/
 test-results/
 
 # next

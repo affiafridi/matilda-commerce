@@ -1,0 +1,20 @@
+# Only source goes into the build: no installed packages, builds, local data or secrets.
+**/node_modules
+**/.next
+**/.next-*
+**/dist
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/playwright-report
+**/e2e/.tmp
+apps/api/src/generated
+apps/api/.media
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+data
+docs
+*.log

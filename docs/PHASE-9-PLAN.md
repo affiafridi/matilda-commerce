@@ -1,6 +1,6 @@
 # Phase 9 Plan: Finance and Operational Reporting
 
-**Status: APPROVED by the owner on 2026-12-18 ("Approve, start 9.1"), with D9-01 to D9-12 as recommended.** Owner direction 2026-12-18: card payment (step 8.8) and real email sending (step 8.11) move to later; the remaining Phase 8 items wait on the owner's review, test order and data. Testing of the latest Phase 8 changes is postponed until Docker and disk space are fixed.
+**Status: COMPLETE, approved by the owner on 2026-12-26.** Plan approved on 2026-12-18 ("Approve, start 9.1"), with D9-01 to D9-12 as recommended. Owner direction 2026-12-18: card payment (step 8.8) and real email sending (step 8.11) move to later; the remaining Phase 8 items wait on the owner's review, test order and data. Testing of the latest Phase 8 changes is postponed until Docker and disk space are fixed.
 
 Labels: **[Approved]** is from the owner's master prompt; **[Proposed]** needs review; **[Open]** is unresolved.
 

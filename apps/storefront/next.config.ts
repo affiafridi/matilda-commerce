@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
 
 /** Server-side address of the API (never exposed to the browser). */
@@ -11,6 +12,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The end-to-end run uses its own build folder so it can run beside `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Container images (Dockerfile) set NEXT_OUTPUT=standalone: a server with only the files it needs.
+  ...(process.env.NEXT_OUTPUT === 'standalone' && {
+    output: 'standalone' as const,
+    outputFileTracingRoot: resolve(process.cwd(), '../..'),
+  }),
   // Brands are told apart by hostname, so development uses names such as flower.localhost.
   allowedDevOrigins: ['*.localhost'],
   // Pictures are served from the shop's own origin.

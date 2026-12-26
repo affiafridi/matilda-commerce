@@ -178,3 +178,9 @@ Add-ons were groups copied onto every product. They are now a library of shared 
 ## 2026-12-18 — Phase 9 plan approved (owner: "Approve, start 9.1")
 
 [Approved] [PHASE-9-PLAN.md](PHASE-9-PLAN.md) with D9-01 to D9-12 as recommended: an append-only money ledger written with each payment and refund; the business day is midnight to midnight in the market time zone; "Orders taken" and "Money received" are separate views; currencies are never converted; riders confirm cash collected and a branch person counts the handover, which records the payment; branches close each day and later changes are corrections; CSV exports by background job, audited, 24-hour links, personal data only with `customers.view`; a daily summary table for speed; expenses, accounting software and CCAvenue settlements after launch; no new chart library; the tax report follows invoices and credit notes; an optional rider cash limit as a warning. Card payment (8.8) and email sending (8.11) are moved to later.
+
+## 2026-12-26 — Phase 9 approved, Phase 10 plan approved (owner: "approved for now")
+
+[Approved] Phase 9 is complete. The four report rules raised in the 2026-12-24 review stay as built for now: refunds on cash-on-delivery orders are recorded as cash; "the period before" is the same number of days just before the period; Outstanding lists unpaid orders placed in the period; net sales is the total less tax.
+
+[Approved] [PHASE-10-PLAN.md](PHASE-10-PLAN.md) with D10-01 to D10-11 as recommended. For D10-01 the host is Google Cloud, region me-central1 (Doha), which the owner already uses; managed PostgreSQL and Redis there, media on Cloudflare R2. The owner asked not to rewrite the plan for this yet.

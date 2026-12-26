@@ -76,6 +76,8 @@ export const envSchema = z
         'TRUSTED_PROXY_SECRET',
         'PASSWORD_PEPPER',
         'QUOTE_SIGNING_SECRET',
+        // Stock holds, order sweeps and scheduled jobs run only with Redis.
+        'REDIS_URL',
       ] as const) {
         if (env[key] === undefined) {
           ctx.addIssue({
@@ -84,6 +86,20 @@ export const envSchema = z
             message: `Required when NODE_ENV=${env.NODE_ENV}`,
           });
         }
+      }
+      // A value copied from .env.example unchanged is not a secret.
+      for (const [key, value] of Object.entries(env)) {
+        if (typeof value === 'string' && value.includes('REPLACE_WITH')) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Still the placeholder value' });
+        }
+      }
+      const admin = new URL(env.ADMIN_BASE_URL).hostname;
+      if (admin === 'localhost' || admin === '127.0.0.1' || admin.endsWith('.localhost')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ADMIN_BASE_URL'],
+          message: 'Must be the real admin address (it is used in invite and reset links)',
+        });
       }
     }
     if (env.DEV_SKIP_MFA && env.NODE_ENV !== 'development') {

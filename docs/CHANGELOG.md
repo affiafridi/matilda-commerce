@@ -2,6 +2,16 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-26 — Phase 9 approved, Phase 10 started
+
+The owner approved Phase 9 and the Phase 10 plan (testing and Matilda Flower launch); see [DECISIONS](DECISIONS.md).
+
+Step 10.1: browser tests for the storefront (`apps/storefront/e2e`, run with `pnpm --filter @matilda/storefront test:e2e`). They add their own shop data to the test database and buy a product with cash on delivery from the product page to the thank-you page in a real browser; they also check both languages, "not found", robots.txt and accessibility on a computer and a phone. All 6 pass. See [TESTING](TESTING.md#storefront-browser-tests-phase-10-step-101).
+
+Step 10.2: GitHub checks on every pull request and push to main (format, lint, types, unit tests, builds, dependency audit, secret scan, database tests with PostgreSQL and Redis). The audit's one high advisory, in mysql2 under the Prisma CLI, is fixed with an override.
+
+Step 10.3: production images for the API, storefront and admin from one `Dockerfile`, with health checks (`/api/v1/health` for the API, `/api/health` for the two web apps) and a settings check at start-up in all three. In staging and production the API now also needs Redis and the real admin address and refuses placeholder values from .env.example. `node infrastructure/docker/check.mjs` starts all three against a clean database and checks them. See [DEPLOYMENT](DEPLOYMENT.md#container-images-phase-10-step-103).
+
 ## 2026-12-24 — Phase 9 review: access, cash and export fixes
 
 A second check of Phase 9 found these, now fixed:
