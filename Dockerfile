@@ -56,7 +56,7 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 #   docker run ... matilda-api                                   (the API)
 #   docker run ... matilda-api node node_modules/prisma/build/index.js migrate deploy
 FROM ${NODE_IMAGE} AS api
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000 MEDIA_LOCAL_DIR=/data/media
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000 MEDIA_LOCAL_DIR=/data/media AUDIT_SEAL_DIR=/data/audit-seals
 WORKDIR /repo
 COPY --from=api-deps --chown=node:node /repo ./
 COPY --from=api-build --chown=node:node /repo/packages/types/dist packages/types/dist
@@ -65,8 +65,9 @@ COPY --from=api-build --chown=node:node /repo/apps/api/dist apps/api/dist
 COPY --from=api-build --chown=node:node /repo/apps/api/prisma apps/api/prisma
 COPY --from=api-build --chown=node:node /repo/apps/api/prisma.config.ts apps/api/
 # Uploaded pictures until media moves to object storage: mount a persistent volume here.
-RUN mkdir -p /data/media && chown node:node /data/media
-VOLUME /data/media
+# Nightly audit seals: a persistent volume too, copied off the server with the backups.
+RUN mkdir -p /data/media /data/audit-seals && chown node:node /data/media /data/audit-seals
+VOLUME ["/data/media", "/data/audit-seals"]
 WORKDIR /repo/apps/api
 USER node
 EXPOSE 4000

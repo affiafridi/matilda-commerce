@@ -36,6 +36,8 @@ Sensitive data minimization; PII access logging for support roles; data export c
 
 Append-only audit log: actor, scope, action, target, before/after (redacted), IP, timestamp. Permission-change tracking. Activity logs visible per permission.
 
+Tamper evidence (D10-08, Phase 10): the application can only add entries (no change or delete rights, a trigger that refuses changes, forced row security). For someone with full database access, each finished UTC day is sealed once an hour after midnight plus half an hour: the day's entries are written to `audit-YYYY-MM-DD.jsonl` and a SHA-256 fingerprint, chained to the previous day's, to `audit-YYYY-MM-DD.seal.json` in `AUDIT_SEAL_DIR`, and the seal is also recorded in the log. `pnpm --filter @matilda/api audit:verify [folder]` reports any day whose entries were changed, removed or added afterwards, an edited copy or seal, a missing day, entries dated before the first seal, and sealing that has stopped. The protection holds only if the folder is copied off the server with the backups (step 10.6) and checked against that copy; the copies hold audit data (IP addresses, redacted before and after values), so they are kept as securely as the backups.
+
 ## Operations [Approved]
 
 Automated backups; dependency vulnerability monitoring (e.g., GitHub Dependabot/audit in CI); secure production configuration; private database access; Cloudflare WAF; Sentry and structured logging with redaction.
@@ -47,6 +49,10 @@ Automated backups; dependency vulnerability monitoring (e.g., GitHub Dependabot/
 ## Phase 7 verification (2026-12-04)
 
 `pnpm audit --prod` reports nothing; 8 moderate advisories remain in build and test tools (`glob`/`minimatch` through the Nest CLI and Jest among them). Reviewed: rich text is stored as structure and sanitized when rendered, so the editor is not trusted; external redirect targets can only be set by staff; purchase events go to fixed provider addresses with checked IDs; provider keys are encrypted and never returned. Fixed: line breaks in campaign names and subjects. To confirm when real providers are connected: the email adapter's header handling and the Google and Meta senders. Tests: `modules/marketing/phase7-hardening.int-spec.ts`.
+
+## Phase 10 checks (2026-12-26)
+
+Dependency audit: no high or critical advisory (mysql2 under the Prisma CLI fixed with an override); 1 low and 8 moderate remain in build and test tools. The admin now sends a Content-Security-Policy (no framing, plug-ins, `<base>` rewriting or forms to other sites), Cross-Origin-Opener-Policy and, in production, Strict-Transport-Security, like the storefront; checked on a production build, and the sandboxed email preview frame still shows. GitHub runs a secret scan (gitleaks) on every pull request. Each server refuses to start without its secrets or with placeholder values. Still to do on staging: the permission and brand-scope matrix, rate limits, upload abuse, sign-in and two-step checks against the live setup, and the outside penetration test (D10-07).
 
 ## Threat priorities
 

@@ -28,10 +28,20 @@ const nextConfig: NextConfig = {
         source: '/((?!_next/static|_next/image).*)',
         headers: [
           { key: 'X-Frame-Options', value: 'DENY' },
+          // No framing, no plug-ins, no <base> rewriting, forms only to the admin itself.
+          {
+            key: 'Content-Security-Policy',
+            value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+          },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'same-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Cache-Control', value: 'no-store' },
+          // Browsers only honour this over https; the live admin is served over https only.
+          ...(process.env.NODE_ENV === 'production'
+            ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000' }]
+            : []),
         ],
       },
     ];

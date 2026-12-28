@@ -10,6 +10,7 @@
 **/e2e/.tmp
 apps/api/src/generated
 apps/api/.media
+apps/api/.audit-seals
 **/.env
 **/.env.*
 !**/.env.example

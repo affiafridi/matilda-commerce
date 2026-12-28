@@ -64,6 +64,8 @@ export const envSchema = z
     // with the deployment setup. The folder is private: files are served only through the API.
     MEDIA_STORAGE: z.enum(['local']).default('local'),
     MEDIA_LOCAL_DIR: z.string().min(1).default('.media'),
+    // Nightly audit seals (D10-08): keep this folder with the backups, off the server.
+    AUDIT_SEAL_DIR: z.string().min(1).default('.audit-seals'),
     MEDIA_MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(52_428_800).default(10_485_760),
   })
   .superRefine((env, ctx) => {

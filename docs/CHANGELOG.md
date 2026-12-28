@@ -12,6 +12,10 @@ Step 10.2: GitHub checks on every pull request and push to main (format, lint, t
 
 Step 10.3: production images for the API, storefront and admin from one `Dockerfile`, with health checks (`/api/v1/health` for the API, `/api/health` for the two web apps) and a settings check at start-up in all three. In staging and production the API now also needs Redis and the real admin address and refuses placeholder values from .env.example. `node infrastructure/docker/check.mjs` starts all three against a clean database and checks them. See [DEPLOYMENT](DEPLOYMENT.md#container-images-phase-10-step-103).
 
+Step 10.10, first part: the audit log is sealed every night (D10-08), one chained SHA-256 fingerprint per UTC day with a copy of its entries in `AUDIT_SEAL_DIR` (`/data/audit-seals` in the API image); `pnpm --filter @matilda/api audit:verify` checks the database and the copies against the seals. The admin sends a Content-Security-Policy, Cross-Origin-Opener-Policy and, in production, Strict-Transport-Security. See [SECURITY](SECURITY.md#audit-approved).
+
+Step 10.12, first part: the old matildaflower.com sitemap (152 addresses) crawled into a proposed redirect map for the owner to approve. See [migration](migration/README.md).
+
 ## 2026-12-24 — Phase 9 review: access, cash and export fixes
 
 A second check of Phase 9 found these, now fixed:
