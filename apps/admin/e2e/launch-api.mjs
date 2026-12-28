@@ -34,8 +34,8 @@ const env = {
   PORT: '4100',
   DATABASE_URL: testUrl,
   MIGRATION_DATABASE_URL: testOwnerUrl,
-  CORS_ORIGINS: 'http://localhost:3101',
-  ADMIN_BASE_URL: 'http://localhost:3101',
+  CORS_ORIGINS: `http://localhost:${process.env.E2E_ADMIN_PORT ?? '3101'}`,
+  ADMIN_BASE_URL: `http://localhost:${process.env.E2E_ADMIN_PORT ?? '3101'}`,
   SWAGGER_ENABLED: 'false',
   DEV_SKIP_MFA: 'false',
 };

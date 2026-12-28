@@ -9,6 +9,7 @@ import {
   type OrderNoteInput,
   type OrderReasonInput,
   type PickupUpdateInput,
+  cashCollectedError,
   deliveryAssignmentMachine,
   orderMachine,
 } from '@matilda/validation';
@@ -346,6 +347,21 @@ export class OrderManagementService {
     });
   }
 
+  /** Cash still owed on a cash on delivery order, or null when there is nothing to collect. */
+  private async cashDue(tx: Tx, brandId: string, orderId: string) {
+    const payment = await tx.payment.findFirst({
+      where: {
+        orderId,
+        brandId,
+        provider: 'COD',
+        status: { in: ['COD_PENDING', 'PARTIALLY_PAID'] },
+      },
+      select: { amountMinor: true, paidMinor: true, currencyCode: true },
+    });
+    const owed = payment ? payment.amountMinor - payment.paidMinor : 0;
+    return payment && owed > 0 ? { amountMinor: owed, currencyCode: payment.currencyCode } : null;
+  }
+
   /**
    * The rider (or a dispatcher) moves the assignment: out for delivery, delivered, failed with a
    * reason, or cancelled before it leaves. The order's fulfillment status follows, and a delivered
@@ -386,6 +402,26 @@ export class OrderManagementService {
             `A delivery that is ${assignment.status.toLowerCase().replace(/_/g, ' ')} cannot become ${input.status.toLowerCase().replace(/_/g, ' ')}`,
           );
         }
+        // Finishing a cash on delivery trip: the rider says what they took at the door (D9-05).
+        const due = input.status === 'DELIVERED' ? await this.cashDue(tx, brandId, orderId) : null;
+        if (due) {
+          if (!input.cash) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'Enter the cash you collected', [
+              { path: 'cash.amountMinor', message: `Cash due is ${due.amountMinor} (minor units)` },
+            ]);
+          }
+          if (input.cash.amountMinor > due.amountMinor) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'That is more than the order owes', [
+              { path: 'cash.amountMinor', message: `At most ${due.amountMinor} (minor units)` },
+            ]);
+          }
+          const why = cashCollectedError(due.amountMinor, input.cash);
+          if (why) {
+            throw new ApiException(422, 'VALIDATION_FAILED', why, [
+              { path: 'cash.reason', message: why },
+            ]);
+          }
+        }
         const now = new Date();
         const finished = input.status !== 'OUT_FOR_DELIVERY';
         await this.setActor(tx, actor, input.failureReason ?? `Delivery ${input.status}`);
@@ -399,6 +435,23 @@ export class OrderManagementService {
             ...(input.proofNote ? { proofNote: input.proofNote } : {}),
           },
         });
+        if (due && input.cash) {
+          // With the rider until a branch person counts it; the payment is recorded then.
+          await tx.cashCollection.create({
+            data: {
+              brandId,
+              branchId: assignment.branchId,
+              orderId,
+              deliveryAssignmentId: assignmentId,
+              riderStaffId: assignment.riderStaffId,
+              currencyCode: due.currencyCode,
+              dueMinor: due.amountMinor,
+              collectedMinor: input.cash.amountMinor,
+              reason: input.cash.reason ?? null,
+              collectedAt: now,
+            },
+          });
+        }
         await this.moveFulfillment(tx, order, FULFILLMENT_OF[input.status]);
         if (input.status === 'DELIVERED' && order.status === 'IN_PROGRESS') {
           await tx.customerOrder.update({ where: { id: orderId }, data: { status: 'COMPLETED' } });
@@ -413,7 +466,11 @@ export class OrderManagementService {
             fromStatus: assignment.status,
             toStatus: input.status,
             actorStaffId: actor.staffId,
-            detail: { attempt: assignment.attempt, failureReason: input.failureReason ?? null },
+            detail: {
+              attempt: assignment.attempt,
+              failureReason: input.failureReason ?? null,
+              ...(due && input.cash ? { cashCollectedMinor: input.cash.amountMinor } : {}),
+            },
           },
         });
         await this.access.recordFor(tx, actor, {

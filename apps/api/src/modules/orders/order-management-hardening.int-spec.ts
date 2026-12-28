@@ -139,7 +139,13 @@ describe('order management hardening (database)', () => {
     await owner.query('TRUNCATE brand, branch, delivery_area CASCADE');
     await seed(db, 'reference');
     const ae = (await db.country.findFirstOrThrow({ where: { iso2: 'AE' } })).id;
-    const other = (await db.country.findFirstOrThrow({ where: { iso2: { not: 'AE' } } })).id;
+    const other = (
+      await db.country.upsert({
+        where: { iso2: 'SA' },
+        update: {},
+        create: { iso2: 'SA', iso3: 'SAU', name: 'Saudi Arabia' },
+      })
+    ).id;
     const c = await owner.connect();
     try {
       await c.query('BEGIN');

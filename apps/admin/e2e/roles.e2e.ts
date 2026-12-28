@@ -39,12 +39,19 @@ test('create, edit, clone and delete a custom role', async ({ page }) => {
   await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
 });
 
-test('system roles cannot be edited, only cloned', async ({ page }) => {
+test('Super Admin cannot be edited, only cloned; other built-in roles cannot be deleted', async ({
+  page,
+}) => {
   await page.goto('/roles');
-  await page.getByRole('link', { name: 'Branch Manager' }).click();
-  await expect(page.getByText(/System roles are fixed/)).toBeVisible();
+  await page.getByRole('link', { name: 'Super Admin' }).click();
+  await expect(page.getByText(/Super Admin always holds every permission/)).toBeVisible();
   await expect(page.getByLabel('Name', { exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clone' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+
+  await page.goto('/roles');
+  await page.getByRole('link', { name: 'Branch Manager' }).click();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
 });

@@ -28,12 +28,12 @@ import { FIELD_CONTROL, cx } from '@/components/ui/primitives';
 import { heldPermissions, useAdminContext } from '@/lib/auth';
 import { visibleNav } from '@/lib/nav';
 
-/** Extra words the settings search matches on. */
+/** What each setting is for: shown under its name and matched by the settings search. */
 const KEYWORDS: Record<string, string> = {
   brands: 'Names, web addresses and which brand is active',
-  markets: 'Countries, currencies, languages and tax',
+  markets: 'Countries, currencies, languages and time zone',
   branches: 'Locations that prepare and deliver orders',
-  'payment-settings': 'Payment gateway account for the chosen brand',
+  'payment-settings': 'Card payments and cash on delivery for each market',
   'delivery-zones': 'Which cities and areas each branch delivers to',
   'delivery-methods': 'Delivery charges, free-delivery amount, pickup',
   'delivery-slots': 'Slots, same-day cutoff, closed days',
@@ -136,6 +136,7 @@ export default function SettingsPage() {
                   <Link
                     href={item.href}
                     aria-labelledby={`set-${item.id}`}
+                    aria-describedby={KEYWORDS[item.id] ? `set-${item.id}-about` : undefined}
                     className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-3 text-[13px] hover:border-line-strong hover:shadow-pop"
                   >
                     <span
@@ -144,8 +145,18 @@ export default function SettingsPage() {
                     >
                       <Icon size={17} />
                     </span>
-                    <span id={`set-${item.id}`} className="min-w-0 flex-1 font-semibold">
-                      {item.label}
+                    <span className="min-w-0 flex-1">
+                      <span id={`set-${item.id}`} className="block font-semibold">
+                        {item.label}
+                      </span>
+                      {KEYWORDS[item.id] && (
+                        <span
+                          id={`set-${item.id}-about`}
+                          className="mt-0.5 block text-xs leading-snug text-muted"
+                        >
+                          {KEYWORDS[item.id]}
+                        </span>
+                      )}
                     </span>
                     <ChevronRight size={15} aria-hidden className="shrink-0 text-muted" />
                   </Link>

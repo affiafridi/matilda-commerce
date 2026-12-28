@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
@@ -15,6 +15,7 @@ import { seed } from '../../../cli/seed';
 import { hashToken } from '../../../common/security/tokens';
 import { loadEnv } from '../../../config/env';
 import { withScope } from '../../../database/scope';
+import { MediaService } from './media.service';
 import { PrismaClient } from '../../../generated/prisma/client';
 import { createPool, resetAuditLog, testAppUrl, testOwnerUrl } from '../../../test-support/test-db';
 
@@ -456,7 +457,10 @@ describe('catalog media (uploads, library, gallery, delivery)', () => {
     await manager.call('put', P(p.id, '/media'), { items: [] });
     expect((await manager.call('delete', M(`/${a.id}`))).status).toBe(204);
     expect(existsSync(path.join(mediaDir, row.storageKey))).toBe(false);
-    for (const v of row.variants) expect(existsSync(path.join(mediaDir, v.storageKey))).toBe(false);
+    for (const v of row.variants) {
+      expect(existsSync(path.join(mediaDir, v.storageKey))).toBe(false);
+      expect(existsSync(path.join(mediaDir, v.storageKey.replace(/webp$/, 'avif')))).toBe(false);
+    }
     expect((await manager.call('get', M(`/${a.id}`))).status).toBe(404);
     expect(await auditCount('media.delete')).toBe(1);
   });
@@ -484,5 +488,59 @@ describe('catalog media (uploads, library, gallery, delivery)', () => {
       `/api/v1/media/${brandB}/${a.id}/medium`,
     );
     expect(wrongBrand.status).toBe(404);
+  });
+
+  it('serves an AVIF copy of each size', async () => {
+    const a = await asset(110);
+    const url = `/api/v1/media/${brandA}/${a.id}`;
+    const bytes = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+    for (const size of ['thumbnail', 'medium', 'large']) {
+      const avif = await bytes(`${url}/${size}.avif`);
+      expect(avif.status).toBe(200);
+      expect(avif.headers['content-type']).toContain('image/avif');
+      expect(avif.headers['cache-control']).toContain('immutable');
+      expect((await sharp(avif.body as Buffer).metadata()).format).toBe('heif');
+    }
+    for (const bad of ['medium.webp', 'medium.png', 'medium.avif.avif', 'original.avif']) {
+      expect((await request(app.getHttpServer()).get(`${url}/${bad}`)).status).toBe(404);
+    }
+    expect(
+      (await request(app.getHttpServer()).get(`/api/v1/media/${brandB}/${a.id}/medium.avif`))
+        .status,
+    ).toBe(404);
+  });
+
+  it('falls back to WebP for pictures without AVIF, and the backfill adds it', async () => {
+    const a = await asset(120);
+    const row = await asPlatform((tx) =>
+      tx.mediaAsset.findFirstOrThrow({ where: { id: a.id }, include: { variants: true } }),
+    );
+    for (const v of row.variants)
+      unlinkSync(path.join(mediaDir, v.storageKey.replace(/webp$/, 'avif')));
+    const url = `/api/v1/media/${brandA}/${a.id}/medium.avif`;
+    const before = await request(app.getHttpServer()).get(url);
+    expect(before.status).toBe(200);
+    expect(before.headers['content-type']).toContain('image/webp');
+    expect(before.headers['cache-control']).not.toContain('immutable');
+
+    const media = app.get(MediaService);
+    const first = await media.addMissingAvif(asPlatform, { brandId: brandA });
+    expect(first.made).toBeGreaterThanOrEqual(1);
+    expect(first.failed).toBe(0);
+    for (const v of row.variants) {
+      expect(existsSync(path.join(mediaDir, v.storageKey.replace(/webp$/, 'avif')))).toBe(true);
+    }
+    const after = await request(app.getHttpServer()).get(url);
+    expect(after.headers['content-type']).toContain('image/avif');
+    const again = await media.addMissingAvif(asPlatform, { brandId: brandA });
+    expect(again.made).toBe(0);
   });
 });

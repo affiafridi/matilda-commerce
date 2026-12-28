@@ -26,6 +26,7 @@ import { type MediaAsset, type Product, mediaUrl, nameIn, useCatalog } from '@/l
 import { money } from '@/lib/commerce';
 import { type ItemDraft, emptyItem } from './extras-model';
 import { altOf, useMediaLibrary } from './media-screen';
+import { type UploadStage, UploadProgress, useSendPicture } from './picture-upload';
 
 /* ------------------------------------------------------------------ data */
 
@@ -567,29 +568,33 @@ export function PhotoField({
   disabled?: boolean;
   onChange: (mediaAssetId: string) => void;
 }) {
-  const { brandId, api } = useCatalog();
+  const { brandId } = useCatalog();
   const queryClient = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const send = useSendPicture();
+  const [stage, setStage] = useState<UploadStage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [library, setLibrary] = useState(false);
+  const busy = stage !== null;
 
   const upload = async (f: File) => {
-    setBusy(true);
     setProblem(null);
     try {
-      const form = new FormData();
-      form.append('file', f);
-      form.append('altText', alt.trim() || f.name.replace(/\.[a-z0-9]+$/i, ''));
-      // The same photo uploaded twice reuses the one already in the library.
-      form.append('reuse', 'true');
-      const asset = await api.post<MediaAsset>('media', form);
+      const asset = await send(
+        f,
+        {
+          altText: alt.trim() || f.name.replace(/\.[a-z0-9]+$/i, ''),
+          // The same photo uploaded twice reuses the one already in the library.
+          reuse: 'true',
+        },
+        setStage,
+      );
       await queryClient.invalidateQueries({ queryKey: ['catalog', brandId, 'media'] });
       onChange(asset.id);
     } catch (e) {
       setProblem(errorMessage(e, 'The photo could not be uploaded.'));
     } finally {
-      setBusy(false);
+      setStage(null);
       if (file.current) file.current.value = '';
     }
   };
@@ -641,6 +646,7 @@ export function PhotoField({
           </div>
         )}
       </div>
+      <UploadProgress stage={stage} />
       {problem && (
         <Alert tone="danger" className="mt-3">
           {problem}

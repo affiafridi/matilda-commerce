@@ -600,15 +600,15 @@
     opacity 0.6s var(--ease),
     transform 1s var(--ease);
 }
-.card .ph a img + img {
+.card .ph a img.more {
   position: absolute;
   inset: 0;
   opacity: 0;
 }
-.card .ph a img + img.on {
+.card .ph a img.more.on {
   opacity: 1;
 }
-.card .ph a:has(img + img.on) img:first-child {
+.card .ph a:has(img.more.on) img:not(.more) {
   opacity: 0;
 }
 .dots {

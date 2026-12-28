@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -190,10 +191,7 @@ export function ThankYou({
         <div className="items">
           {order.lines.map((line) => (
             <div className="it" key={line.id}>
-              <figure>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail */}
-                {line.image && <img src={line.image} alt="" />}
-              </figure>
+              <figure>{line.image && <Photo src={line.image} alt="" />}</figure>
               <div>
                 {line.name}
                 {line.quantity > 1 && ` × ${line.quantity}`}

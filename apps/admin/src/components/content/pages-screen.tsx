@@ -65,6 +65,7 @@ export function PagesScreen() {
     <>
       <PageHeader
         title="Pages and blog"
+        lede="Website pages such as Our story or Contact us, landing pages for campaigns, and blog posts. Visitors see a page only once it is published."
         actions={
           canEdit &&
           brandId && (

@@ -2,6 +2,200 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-26 — Phase 9 approved, Phase 10 started
+
+The owner approved Phase 9 and the Phase 10 plan (testing and Matilda Flower launch); see [DECISIONS](DECISIONS.md).
+
+Step 10.1: browser tests for the storefront (`apps/storefront/e2e`, run with `pnpm --filter @matilda/storefront test:e2e`). They add their own shop data to the test database and buy a product with cash on delivery from the product page to the thank-you page in a real browser; they also check both languages, "not found", robots.txt and accessibility on a computer and a phone. All 6 pass. See [TESTING](TESTING.md#storefront-browser-tests-phase-10-step-101).
+
+Step 10.2: GitHub checks on every pull request and push to main (format, lint, types, unit tests, builds, dependency audit, secret scan, database tests with PostgreSQL and Redis). The audit's one high advisory, in mysql2 under the Prisma CLI, is fixed with an override.
+
+Step 10.3: production images for the API, storefront and admin from one `Dockerfile`, with health checks (`/api/v1/health` for the API, `/api/health` for the two web apps) and a settings check at start-up in all three. In staging and production the API now also needs Redis and the real admin address and refuses placeholder values from .env.example. `node infrastructure/docker/check.mjs` starts all three against a clean database and checks them. See [DEPLOYMENT](DEPLOYMENT.md#container-images-phase-10-step-103).
+
+Step 10.10, first part: the audit log is sealed every night (D10-08), one chained SHA-256 fingerprint per UTC day with a copy of its entries in `AUDIT_SEAL_DIR` (`/data/audit-seals` in the API image); `pnpm --filter @matilda/api audit:verify` checks the database and the copies against the seals. The admin sends a Content-Security-Policy, Cross-Origin-Opener-Policy and, in production, Strict-Transport-Security. See [SECURITY](SECURITY.md#audit-approved).
+
+Step 10.12, first part: the old matildaflower.com sitemap (152 addresses) crawled into a proposed redirect map for the owner to approve. See [migration](migration/README.md).
+
+## 2026-12-24 — Phase 9 review: access, cash and export fixes
+
+A second check of Phase 9 found these, now fixed:
+
+- **Access:**
+  - Asking Cash with riders, Handovers or Closed days for a branch the person does not work in returned that branch's cash and days. Such a request now returns nothing.
+  - An export covers only the markets and branches where the person may both read the data and export it. Before, being able to export one branch was enough to export them all.
+- **Cash at the door:**
+  - While a rider holds an order's cash, no other payment can be recorded by hand.
+  - If the order was paid another way before the cash was counted, the extra cash goes into the money record as a difference naming the order, instead of going missing.
+  - The rider can no longer count, approve or cancel a count of their own cash.
+- **Exports:**
+  - Files list every row; they stopped at 500 rows, or the top 200 products or 20 customers.
+  - Report files follow "Show by", and the Transactions file follows its Method and Type filters.
+  - Building may take up to 2 minutes instead of 5 seconds.
+- **Daily sales summary:**
+  - Reports read yesterday live as well as today, so a day that has just ended is never empty.
+  - The first run after the API starts goes back 35 days, and later runs pick up every order changed since the last run.
+  - Without Redis, the API runs the summary itself.
+  - One brand's rebuild no longer holds up day closes in other brands.
+- **Speed:** three new order indexes (migration `report_order_indexes`) for orders by the time they were placed, and for the summary's look across brands.
+- **Screens:**
+  - Small negative amounts read "AED -0.50", not "AED -.50".
+  - "Cash counted" follows the deliveries ticked until you type your own figure.
+  - Accept and Recount are hidden from the person who counted and from the rider.
+  - A new Rider cash limit form on Cash from riders.
+  - Today, This week and the day close use the market's calendar, not the computer's.
+  - The report branch list follows the chosen market.
+  - Day close shows a loading line, says when you may only look, and takes you to a day picked from the list.
+  - Totals show their currency when there are several.
+  - The correction form no longer starts empty if branches load late.
+- **Money checks:**
+  - Finance amounts stop at 1,000,000,000 minor units, so a mistyped figure gets a clear error instead of a server error.
+  - Repeating a correction or a count with the same key but a different amount is refused.
+  - A correction for an order with no branch must use a branch of that order's market.
+- **Not changed, for the owner to decide:**
+  - Refunds on cash-on-delivery orders are always recorded as cash.
+  - "The period before" is the same number of days just before.
+  - Outstanding lists only orders placed in the period.
+  - Net sales is the total less tax.
+
+## 2026-12-23 — Smaller pictures: AVIF, shrinking before upload, upload progress
+
+- **AVIF:** every picture size is now also made in AVIF, about a third smaller than WebP and the same to the eye; the shop offers AVIF first and WebP to browsers without it. `media:avif` added the copies to the 191 development pictures. Numbers in [PERFORMANCE.md](PERFORMANCE.md#pictures).
+- **Shrinking before upload:** the admin makes photos over 3,200 pixels or 2.5 MB smaller in the browser before sending them, so uploads are quicker and very large phone photos are no longer refused.
+- **Upload progress:** the picture library, the several-pictures upload and the extras photo show a progress bar, then "Optimising for the shop" while the server makes the sizes.
+- The product card's photo slideshow now works with the AVIF pictures (its styles no longer depend on photos sitting side by side).
+
+## 2026-12-21 — Phase 9 tested: finance migration applied, problems found and fixed
+
+All database tests, the 56 admin browser tests and the reports speed check pass. The finance migration is applied to the development database. (Notes below saying "not yet tested" or "not yet applied" describe the day they were written.)
+
+- **Reports speed:** rebuilding the daily sales summary for 50,000 orders took 49 seconds and now takes under 2. The guest's first-order lookup could not use its index under row-level security (new migration `first_order_index`), and the rebuild read all orders again for each day.
+- **SKU already used:** a SKU clash between a product and a variation now says so. It used to say "That combination already exists", because Prisma hides the database's own message.
+- **"Can't reach the server":** the API closed idle connections after 5 seconds, sometimes just as the admin reused one. It now keeps them for 65 seconds.
+- **Loading permissions and roles** (seed and deployment) may take up to a minute instead of failing after 5 seconds on a busy machine.
+- **Accessibility:** the link in a product's extras panel is underlined, and the attribute values list no longer claims to be a table row.
+- **Tests:** several relied on data left by other tests, on old labels, or edited an order that is frozen once placed; two newer routes are now covered by the access tests. `E2E_ADMIN_PORT` runs the browser tests on another port.
+
+## 2026-12-18 — Phase 9 check: all-brands reports, Refunds and Documents in Finance
+
+- **All brands:** with "All brands" chosen in the top bar, every report shows each brand's figures side by side and added up, only within the same currency. It is open to people with access to the whole of every brand.
+- **Finance menu:** Refunds and Documents moved from Orders to Finance, at the same addresses.
+- **Fixes from the check:**
+  - Working out new against returning customers no longer reads all of a brand's orders for every order; two indexes were added to the finance migration before it is applied.
+  - Phone numbers in CSV files no longer get a leading apostrophe.
+  - Exports shows in the menu only for people who may export.
+  - A correction uses the currency of its branch's market.
+  - Day close lists all of the last 60 days.
+
+## 2026-12-18 — Steps 9.9 to 9.12: exports, Finance and Reports screens, hardening
+
+- **Exports (9.9):** every report, the money record and the order list can be exported as a CSV file that opens correctly in Excel, including Arabic.
+  - Files are prepared in the background and kept for 24 hours for the person who asked.
+  - Exporting asks for a fresh two-factor code and is recorded in the audit log.
+  - Customer names, phones and addresses are included only when asked for, and only for people who may view customers.
+- **Finance screens (9.10):** a new Finance section.
+  - **Transactions:** the money record with totals by method, orders where the record and the payment differ, and corrections.
+  - **Cash from riders:** what each rider holds, counting it at the branch, and approving differences.
+  - **Day close** and **Exports**.
+- **Reports screens (9.11):** a new Reports section with all 14 reports.
+  - Filters for period, market and branch, grouping by day, week or month, and a comparison with an earlier period.
+  - Small trend bars drawn in our own code (no chart library), and an Export button on every report.
+  - Home now shows sales for today, this week or this month.
+- **Hardening (9.12):** tests for:
+  - two people counting the same cash, or closing the same day, at the same moment;
+  - money either side of midnight in Dubai;
+  - one brand's reports and exports staying away from another brand;
+  - a permission taken away before a file is built.
+  - There is also an opt-in speed check with 50,000 orders.
+- Database and browser tests are written but not yet run (Docker is down).
+
+## 2026-12-18 — Step 9.8: sales analytics and the daily summary
+
+- Four sales reports for people with `reports.view`:
+  - **Products:** best sellers by quantity and money, with sizes, extras, categories and collections.
+  - **Customers:** new against returning customers, repeat customers, and top customers. Names show only to people who may view customers.
+  - **Channels:** orders by channel, where website shoppers came from, and the promotions and coupons used, with the discount they cost.
+  - **Order value:** average order value and items per order, by channel and branch.
+- A daily sales summary now keeps finished days ready for reports; today is always read live. It is rebuilt every 15 minutes for recent days and for days with recently changed orders, when a branch day is closed, and on request.
+- The sales summary report (step 9.6) now reads finished days from the daily summary.
+- After the finance migration is applied, run the rebuild once over past days.
+- Not yet tested against the database (Docker is down).
+
+## 2026-12-18 — Step 9.7: operations reports API
+
+- Four operations reports for people with `reports.view`:
+  - **Deliveries:** trips on time (finished before the end of their slot), late and failed, with the failure reasons, by branch, area and rider.
+  - **Riders:** each rider's trips, average time out and the cash they hold now.
+  - **Orders:** orders by status and branch, cancellation reasons, the busiest weekdays and hours, and delivery slots used against their capacity.
+  - **Production:** waiting and preparation times, and tasks that were ready late or are overdue.
+- Like the money reports, each is limited to the person's markets and branches.
+- Not yet tested against the database (Docker is down).
+
+## 2026-12-18 — Step 9.6: money reports API
+
+- Six money reports for people with `finance.view`: sales summary, money received, outstanding, refunds, tax, and cash days. Each one filters by period, market and branch, and can be grouped by day, week or month.
+- Sales and money received can be compared with the period just before or the same dates last year.
+- Sales count confirmed orders on the day they were confirmed, from their frozen totals; money comes from the money record; tax comes from the invoices and credit notes issued.
+- Totals are always per currency.
+- A person limited to a market or a branch sees only that part of the brand.
+- Not yet tested against the database (Docker is down); the report screens come in step 9.10.
+
+## 2026-12-18 — Step 9.5: branch day close
+
+- After a day has ended (in the market's time zone), a branch person with `finance.cash` sees the day's money in and out per method from the money record and the cash the branch should hold, enters the cash counted and closes the day. A difference needs a note and is written into the money record on that day.
+- A day cannot be closed while a cash count of the branch waits for approval. Cash still with riders is shown for information.
+- Someone with `finance.reconcile` can reopen a closed day with a reason; the difference is cancelled in the money record and closing again writes a new version. Nothing is edited; earlier totals stay in the audit log.
+- The finance migration (not yet applied) now lets a day close's difference land on the closed day.
+- Not yet tested against the database (Docker is down).
+
+## 2026-12-18 — Step 9.4: cash on delivery from rider to branch
+
+- Marking a cash on delivery trip as delivered now asks how much cash was collected, filled in with the amount due; a different amount needs a reason. The cash is then "with the rider".
+- A branch person (`finance.cash`) counts a rider's cash for the chosen deliveries. When the count matches, each order is marked paid, its receipt issued and the money record written at once. A difference waits for someone else with `finance.reconcile`, who approves it (the difference goes into the money record) or cancels it for a recount.
+- Each branch can have a rider cash limit; riders holding more are flagged (a warning, not a block).
+- Cash a rider collected can no longer also be recorded by hand on the order, so it is never counted twice.
+- Not yet tested against the database (Docker is down); the finance screens come in step 9.10.
+
+## 2026-12-18 — Step 9.3: the money record is written with every payment and refund
+
+- Recording a manual payment, an online card payment (also when the money arrives after the hold expired) and completing a refund now each add one row to the money record in the same step, so the record always agrees with the payments. Doing the same thing twice adds nothing.
+- Card payments are recorded as online card, cash on delivery as cash, and staff-recorded payments with the method chosen.
+- New finance API: the money record by business day with totals by method, a list of orders whose record differs from their payment, and corrections (with a reason, `finance.reconcile` and step-up). See `docs/API.md`.
+- Database tests extended (refunds, manual payments) but not yet run, because Docker is down.
+
+## 2026-12-18 — Step 9.2: finance schema and migration
+
+- Schema approved by the owner. New tables: the money record (`finance_entry`, never edited or deleted, one row per payment, refund, cash difference or correction, each on the market's local day), rider cash (`cash_collection`, `cash_handover`), branch cash limit (`branch_finance_setting`), branch day close (`branch_day_close`), daily sales totals (`daily_sales_summary`) and exports (`export_job`). Each brand sees only its own rows.
+- The database enforces: refunds negative and receipts positive; a reason for differences and corrections; a handover expects exactly the cash attached to it; a difference is approved by someone other than the counter; collected cash cannot be edited; a day is closed only after it ends and reopened only with a reason.
+- Past payments and refunds are copied into the money record when the migration runs; `finance_ledger_mismatches()` lists any order whose record differs from its payment.
+- Not yet applied or tested against the database (Docker is down).
+
+## 2026-12-18 — Phase 9 approved; step 9.1 (finance foundations)
+
+- Phase 9 plan (finance and operational reporting) approved with D9-01 to D9-12. Card payment (8.8) and email sending (8.11) moved to later.
+- Permissions: `finance.cash` (count riders' cash, close a branch day) and `finance.reconcile` (approve differences, corrections, reopen a day; needs step-up). Exporting orders now needs step-up like exporting finance data. Finance Manager and Branch Manager templates updated; existing roles keep their settings, so add the new permissions in Settings, Roles where wanted.
+- Shared contracts in `packages/validation` (`finance.ts`): money methods, ledger entry kinds and signs, the market-local business day, cash collection, handover and day close states, the list of reports with the permission each needs, report periods (at most 366 days) and exports. The manual payment form now uses the shared method list.
+- Empty `finance` and `reports` modules in the API, ready for the schema in step 9.2.
+- Lint no longer checks the static design mockups in `docs/design`; one catalog file reformatted.
+
+## 2026-12-17 — Orders made clearer for coordinators; short page explanations
+
+- Order page: a "Next step" line under the title says what to do now (waiting for payment, choose a branch, prepare and assign a rider, out for delivery, delivery failed, ready for pickup), says when the order is late, and how much cash the rider collects for cash on delivery. "Assign a rider" is the main button when an order needs one.
+- Plain words everywhere: "Waiting for payment", "Cash to collect", "Part paid", "Delivery failed", "Ready for pickup", "Cash on delivery". Delivery times read "Mon 14 Dec, 1–3 PM" (Today and Tomorrow where it applies) instead of "2026-12-14 13:00–15:00".
+- Order list: progress reads "Late, not started", "Today, rider assigned" and so on instead of a red "Not started" on every order; "Taken via" and "Came from" replace "Channel" and "Origin".
+- New order: numbered steps (where and how, items, customer, recipient and delivery, card message), "Same as customer" for the recipient, related fields side by side, and a note on what happens after the order is created. Delivery times are grouped by day as choices showing the fee or "Free".
+- Sizes and options show their names (for example "Number of stems: 18") instead of stock codes in New order, Stock, Transfers and Branch assignment. An order item without a chosen size now says "choose the size or option" instead of the server's "Variation not found".
+- Deliveries, Production and Refunds explain where their rows come from and what to do when they are empty.
+- Inventory, Customers, Promotions, Campaigns, Content and Search & SEO pages each have a one-line explanation. The Campaigns warning about email shows only when no email sending is set up, with a link to Email sending.
+
+## 2026-12-17 — Admin settings screens made easier to follow
+
+- Email: order-alert addresses containing the letter "s" (for example sales@…) were refused and typed lists were cut at every "s"; the address check now works. The Save button reads "Save alert addresses".
+- Settings: each item shows a one-line description of what it is for; Delivery setup (the checklist) is listed first under Delivery.
+- Payment settings: "Set up a payment method" opens on a method that is not on yet, and each live method has a Change button that starts from its current name, zones and order limit (card keys are always typed again). Replaced settings are hidden behind a "Show replaced settings" box. The shopper-facing name leads the list.
+- Tracking: codes and the optional server keys are separate sections with a short explanation, "Tracking is switched on" replaces "Use these settings", and saving shows a confirmation.
+- Search settings: a short explanation of title patterns and business details, and saving shows a confirmation.
+- Markets and Branches: examples and help for time zone, currency and language; currencies and languages read "AED (default)" instead of an asterisk.
+
 ## 2026-12-17 — Admin home dashboard tidied
 
 - The four figures sit in one bordered strip with equal heights; sales and average order compare with the same weekday last week, and "For delivery today" shows "x of y orders".

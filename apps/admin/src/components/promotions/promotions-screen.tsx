@@ -103,6 +103,7 @@ export function PromotionsScreen() {
     <>
       <PageHeader
         title="Promotions"
+        lede="Discounts the shop applies at checkout: on their own, or when the shopper enters a coupon code. When several apply, the lower Priority number is applied first."
         actions={
           canManage && (
             <Button variant="primary" onClick={() => setEditing('new')}>

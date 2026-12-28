@@ -1,0 +1,84 @@
+# Starts the three production images together on this computer against a CLEAN database, to check
+# that they build, start, pass their health checks and refuse to run without their settings
+# (Phase 10 step 10.3). Not the production setup: see docs/DEPLOYMENT.md.
+#   node infrastructure/docker/check.mjs        (builds, starts, checks, then stops and removes all)
+name: matilda-check
+
+x-secrets: &secrets
+  TRUSTED_PROXY_SECRET: ${CHECK_PROXY_SECRET:?}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: matilda
+      POSTGRES_PASSWORD: ${CHECK_DB_PASSWORD:?}
+      POSTGRES_DB: matilda_dev
+      MATILDA_OWNER_PASSWORD: ${CHECK_OWNER_PASSWORD:?}
+      MATILDA_APP_PASSWORD: ${CHECK_APP_PASSWORD:?}
+    volumes:
+      - ../postgres/bootstrap.sql:/bootstrap/bootstrap.sql:ro
+      - ./init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U matilda -d matilda_dev']
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 30
+
+  # Migrations and the reference data (countries, languages, brands) as their own step.
+  migrate:
+    image: matilda-api:check
+    build: { context: ../.., target: api }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://matilda_owner:${CHECK_OWNER_PASSWORD}@postgres:5432/matilda_dev
+    command:
+      [
+        'sh',
+        '-c',
+        'node node_modules/prisma/build/index.js migrate deploy && node dist/cli/seed.js bootstrap',
+      ]
+
+  api:
+    image: matilda-api:check
+    # Built by the migrate service above; never fetched from a registry.
+    pull_policy: never
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    environment:
+      <<: *secrets
+      NODE_ENV: production
+      DATABASE_URL: postgresql://matilda_app:${CHECK_APP_PASSWORD}@postgres:5432/matilda_dev
+      REDIS_URL: redis://redis:6379
+      APP_ENCRYPTION_KEYS: 1:${CHECK_ENCRYPTION_KEY:?}
+      APP_ENCRYPTION_ACTIVE_KEY: '1'
+      PASSWORD_PEPPER: ${CHECK_PEPPER:?}
+      QUOTE_SIGNING_SECRET: ${CHECK_QUOTE_SECRET:?}
+      ADMIN_BASE_URL: https://admin.check.invalid
+      CORS_ORIGINS: http://localhost:3211
+    ports: ['4210:4000']
+
+  storefront:
+    image: matilda-storefront:check
+    build: { context: ../.., target: storefront }
+    depends_on: { api: { condition: service_healthy } }
+    environment:
+      <<: *secrets
+      API_INTERNAL_URL: http://api:4000
+      STOREFRONT_INDEXABLE: 'false'
+    ports: ['3210:3000']
+
+  admin:
+    image: matilda-admin:check
+    build: { context: ../.., target: admin }
+    depends_on: { api: { condition: service_healthy } }
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    ports: ['3211:3001']

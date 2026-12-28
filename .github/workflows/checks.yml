@@ -1,0 +1,116 @@
+# Checks every pull request and every push to main (Phase 10 step 10.2, docs/PHASE-10-PLAN.md
+# section 4): format, lint, type checks, unit tests, production builds, a dependency audit and a
+# secret scan, plus the database tests against a real PostgreSQL and Redis inside the run.
+# Nothing here reaches a real database or a real secret: every value below exists only in the run.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Format, lint, types, unit tests, builds, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: Type checks
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Production builds
+        run: pnpm build
+      - name: Dependency audit (high and critical)
+        run: pnpm audit --audit-level high
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: matilda
+          POSTGRES_PASSWORD: ci_superuser_password
+          POSTGRES_DB: matilda_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U matilda -d matilda_dev"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: silent
+      DATABASE_URL: postgresql://matilda_app:ci_app_password@localhost:5432/matilda_dev?schema=public
+      MIGRATION_DATABASE_URL: postgresql://matilda_owner:ci_owner_password@localhost:5432/matilda_dev?schema=public
+      TEST_DATABASE_URL: postgresql://matilda_app:ci_app_password@localhost:5432/matilda_test?schema=public
+      TEST_MIGRATION_DATABASE_URL: postgresql://matilda_owner:ci_owner_password@localhost:5432/matilda_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Database roles and test database
+        env:
+          PGPASSWORD: ci_superuser_password
+        run: >-
+          psql -h localhost -U matilda -d postgres -v ON_ERROR_STOP=1 -q
+          -v owner_pw=ci_owner_password -v app_pw=ci_app_password
+          -f infrastructure/postgres/bootstrap.sql
+      - name: Secrets for this run only
+        run: |
+          key() { node -e "console.log(require('crypto').randomBytes($1).toString('$2'))"; }
+          {
+            echo "APP_ENCRYPTION_KEYS=1:$(key 32 base64)"
+            echo "APP_ENCRYPTION_ACTIVE_KEY=1"
+            echo "TRUSTED_PROXY_SECRET=$(key 32 base64url)"
+            echo "PASSWORD_PEPPER=$(key 32 base64url)"
+            echo "QUOTE_SIGNING_SECRET=$(key 32 base64url)"
+          } >> "$GITHUB_ENV"
+      - name: Shared packages and database client
+        run: pnpm build:packages && pnpm --filter @matilda/api db:generate
+      - name: Database tests
+        run: pnpm --filter @matilda/api test:int

@@ -80,6 +80,26 @@ export const notFound = (what: string) =>
     `${what} not found`,
   );
 
+/**
+ * The text of a database error, including the message the database itself gave. Prisma replaces that
+ * message for unique violations ("Unique constraint failed on the (not available)") and keeps the
+ * original only inside the adapter error, so a rule raised by a trigger would otherwise be lost.
+ */
+export function databaseErrorText(err: unknown): string {
+  if (!(err instanceof Error)) return '';
+  const meta: unknown = 'meta' in err ? err.meta : undefined;
+  return `${err.message} ${String(err.cause ?? '')} ${originalMessage(meta)}`;
+}
+
+function originalMessage(meta: unknown): string {
+  if (typeof meta !== 'object' || !meta || !('driverAdapterError' in meta)) return '';
+  const adapter = meta.driverAdapterError;
+  if (typeof adapter !== 'object' || !adapter || !('cause' in adapter)) return '';
+  const cause = adapter.cause;
+  if (typeof cause !== 'object' || !cause || !('originalMessage' in cause)) return '';
+  return String(cause.originalMessage);
+}
+
 /** Prisma unique-constraint violation (P2002), including through the driver adapter. */
 export function isUniqueViolation(err: unknown): boolean {
   const text = err instanceof Error ? `${err.message} ${String(err.cause ?? '')}` : '';

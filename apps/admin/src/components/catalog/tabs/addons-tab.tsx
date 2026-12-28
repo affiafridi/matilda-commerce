@@ -234,7 +234,7 @@ function LibraryExtras({ product, canEdit }: { product: Product; canEdit: boolea
       {data && rows.length === 0 && (
         <p className="rounded-md border border-dashed border-line px-3 py-4 text-[13px] text-muted">
           No extras reach this product yet.{' '}
-          <Link href="/extras" className="text-link underline-offset-2 hover:underline">
+          <Link href="/extras" className="text-link underline underline-offset-2">
             Open Extras
           </Link>{' '}
           to make a set.

@@ -10,7 +10,7 @@ import {
 } from '@matilda/validation';
 import type { Prisma } from '../../generated/prisma/client';
 import { ApiException } from '../../common/errors/api-exception';
-import { type AdminActor, notFound } from '../admin/admin-common';
+import { type AdminActor, databaseErrorText, notFound } from '../admin/admin-common';
 import {
   CatalogAccess,
   REQUIRED_LANGUAGE,
@@ -750,7 +750,7 @@ export class ProductsService {
   }
 
   private mapError(err: unknown): Error {
-    const message = err instanceof Error ? `${err.message} ${String(err.cause ?? '')}` : '';
+    const message = databaseErrorText(err);
     if (/sku/i.test(message) && /unique|duplicate|already used|23505/i.test(message)) {
       return new ApiException(409, 'SKU_TAKEN', 'That SKU is already used in this brand');
     }

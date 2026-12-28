@@ -3,8 +3,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { failure } from '@/components/delivery/shared';
-import { Alert, Button, TextField } from '@/components/ui/primitives';
-import { money } from '@/lib/commerce';
+import { Alert, Button, TextField, cx } from '@/components/ui/primitives';
+import { dayText, money, slotText } from '@/lib/commerce';
 import { useBrandApi } from '@/lib/ops';
 import { type DraftLine, toCartLines } from './line-editor';
 
@@ -73,7 +73,7 @@ export function SlotPicker({
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <TextField
-          label="Look from"
+          label="From day (optional)"
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
@@ -93,26 +93,45 @@ export function SlotPicker({
         </Alert>
       )}
       {result?.deliverable && (
-        <fieldset className="mt-3" aria-live="polite">
-          <legend className="mb-1 text-[13px] font-medium">Delivery time</legend>
-          {result.dates.flatMap((d) =>
-            d.slots.map((s) => (
-              <label
-                key={`${d.date}-${s.slotId}`}
-                className="flex items-center gap-2 py-1 text-[13px]"
-              >
-                <input
-                  type="radio"
-                  name="delivery-slot"
-                  className="size-4"
-                  checked={value?.date === d.date && value.slotId === s.slotId}
-                  onChange={() => onChange({ date: d.date, slotId: s.slotId })}
-                />
-                {d.date}, {s.start} to {s.end} (delivery {money(s.feeMinor, s.currencyCode)})
-              </label>
-            )),
-          )}
-        </fieldset>
+        <div className="mt-3" aria-live="polite">
+          <p className="mb-2 text-[13px] font-medium">Choose a delivery time</p>
+          {result.dates
+            .filter((d) => d.slots.length > 0)
+            .map((d) => (
+              // One group per day, so each time is read with its day.
+              <fieldset key={d.date} className="mb-3">
+                <legend className="mb-1 text-xs font-semibold text-muted">
+                  {dayText(d.date, new Date().toLocaleDateString('en-CA'))}
+                </legend>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {d.slots.map((s) => {
+                    const chosen = value?.date === d.date && value.slotId === s.slotId;
+                    return (
+                      <label
+                        key={s.slotId}
+                        className={cx(
+                          'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-[13px]',
+                          chosen ? 'border-ink bg-sunken' : 'border-line hover:border-line-strong',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="delivery-slot"
+                          className="size-4"
+                          checked={chosen}
+                          onChange={() => onChange({ date: d.date, slotId: s.slotId })}
+                        />
+                        <span className="font-medium">{slotText(s.start, s.end)}</span>
+                        <span className="ms-auto text-xs text-muted">
+                          {s.feeMinor ? money(s.feeMinor, s.currencyCode) : 'Free'}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+        </div>
       )}
     </div>
   );

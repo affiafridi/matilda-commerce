@@ -74,7 +74,10 @@ export function MenusScreen() {
   });
   return (
     <>
-      <PageHeader title="Menus and footer" />
+      <PageHeader
+        title="Menus and footer"
+        lede="The links at the top of the website, in the footer and in the phone menu. Choose a place, edit the entries, save, then press Publish menu so visitors see it."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Menus" />
       ) : (

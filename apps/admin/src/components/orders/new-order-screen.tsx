@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MarketSelect, useAreas, useDeliveryMarket } from '@/components/delivery/shared';
-import { PageHeader, Section, SelectField } from '@/components/ui/kit';
+import { Fields, PageHeader, Section, SelectField } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
 import { toMinor } from '@/lib/catalog';
@@ -55,9 +55,14 @@ export function NewOrderScreen() {
   const currency = market?.currencies.find((c) => c.isDefault)?.currencyCode ?? 'AED';
   const basket = JSON.stringify([marketId, areaId, lines]);
 
-  const field = (key: keyof typeof EMPTY, label: string) => (
+  const field = (
+    key: keyof typeof EMPTY,
+    label: string,
+    extra: { help?: string; type?: string; inputMode?: 'tel' | 'email' | 'decimal' } = {},
+  ) => (
     <TextField
       label={label}
+      {...extra}
       value={v[key]}
       onChange={(e) => setV({ ...v, [key]: e.target.value })}
     />
@@ -142,7 +147,7 @@ export function NewOrderScreen() {
         <Alert tone="info">You do not have permission to create orders.</Alert>
       ) : (
         <form
-          className="max-w-xl"
+          className="max-w-2xl"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -150,28 +155,30 @@ export function NewOrderScreen() {
             create.mutate();
           }}
         >
-          <Section title="Order">
-            <MarketSelect
-              markets={markets}
-              value={marketId}
-              onChange={(id) => {
-                setMarketId(id);
-                setSlot(null);
-              }}
-            />
-            <SelectField
-              label="Taken by"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            >
-              {SOURCES.map((s) => (
-                <option key={s} value={s}>
-                  {words(s)}
-                </option>
-              ))}
-            </SelectField>
+          <Section title="1. Where and how">
+            <Fields>
+              <MarketSelect
+                markets={markets}
+                value={marketId}
+                onChange={(id) => {
+                  setMarketId(id);
+                  setSlot(null);
+                }}
+              />
+              <SelectField
+                label="Order taken by"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+              >
+                {SOURCES.map((s) => (
+                  <option key={s} value={s}>
+                    {words(s)}
+                  </option>
+                ))}
+              </SelectField>
+            </Fields>
           </Section>
-          <Section title="Items">
+          <Section title="2. Items" description="Choose each product, its size and options.">
             <LineEditor
               brandId={brandId}
               lines={lines}
@@ -181,14 +188,34 @@ export function NewOrderScreen() {
               }}
             />
           </Section>
-          <Section title="Customer">
+          <Section
+            title="3. Customer"
+            description="The person placing the order. They get the order emails."
+          >
             {field('contactName', 'Customer name')}
-            {field('contactEmail', 'Customer email')}
-            {field('contactPhone', 'Customer phone')}
-            {field('recipientName', 'Recipient name')}
-            {field('recipientPhone', 'Recipient phone')}
+            <Fields>
+              {field('contactPhone', 'Customer phone', { type: 'tel', inputMode: 'tel' })}
+              {field('contactEmail', 'Customer email', { type: 'email', inputMode: 'email' })}
+            </Fields>
           </Section>
-          <Section title="Delivery">
+          <Section
+            title="4. Recipient and delivery"
+            description="Who receives the order, where, and when."
+            action={
+              <Button
+                size="sm"
+                onClick={() =>
+                  setV({ ...v, recipientName: v.contactName, recipientPhone: v.contactPhone })
+                }
+              >
+                Same as customer
+              </Button>
+            }
+          >
+            <Fields>
+              {field('recipientName', 'Recipient name')}
+              {field('recipientPhone', 'Recipient phone', { type: 'tel', inputMode: 'tel' })}
+            </Fields>
             <SelectField
               label="Delivery area"
               value={areaId}
@@ -204,10 +231,14 @@ export function NewOrderScreen() {
                 </option>
               ))}
             </SelectField>
-            {field('line1', 'Address')}
-            {field('line2', 'Address line 2')}
-            {field('city', 'City')}
-            {field('addressNotes', 'Directions')}
+            {field('line1', 'Address', { help: 'Building or villa, street.' })}
+            <Fields>
+              {field('line2', 'Apartment, floor (optional)')}
+              {field('city', 'City (optional)')}
+            </Fields>
+            {field('addressNotes', 'Directions for the rider (optional)', {
+              help: 'Landmarks, gate code, where to park.',
+            })}
             <div className="mt-4">
               {marketId && (
                 <SlotPicker
@@ -221,9 +252,10 @@ export function NewOrderScreen() {
               )}
             </div>
           </Section>
-          <Section title="Notes">
+          <Section title="5. Card message and notes (optional)">
             <TextAreaField
-              label="Gift message"
+              label="Card message"
+              help="Printed on the gift card exactly as written."
               value={v.giftMessage}
               onChange={(e) => setV({ ...v, giftMessage: e.target.value })}
             />
@@ -237,17 +269,23 @@ export function NewOrderScreen() {
               Do not tell the recipient who sent it
             </label>
             <TextAreaField
-              label="Instructions"
+              label="Instructions for the branch"
+              help="For example: call the recipient before delivery."
               value={v.instructions}
               onChange={(e) => setV({ ...v, instructions: e.target.value })}
             />
             {field('couponCode', 'Coupon code')}
           </Section>
           {canOverride && (
-            <Section title="Price changes">
-              {field('fee', `Delivery fee (${currency})`)}
-              {field('discount', `Extra discount (${currency})`)}
-              {field('reason', 'Reason')}
+            <Section
+              title="Price changes (optional)"
+              description="Only when a manager agreed a different price. Leave empty to use the normal price."
+            >
+              <Fields>
+                {field('fee', `Delivery fee (${currency})`, { inputMode: 'decimal' })}
+                {field('discount', `Extra discount (${currency})`, { inputMode: 'decimal' })}
+              </Fields>
+              {field('reason', 'Reason for the change')}
             </Section>
           )}
           {error && (
@@ -255,6 +293,11 @@ export function NewOrderScreen() {
               {error}
             </Alert>
           )}
+          <p className="mb-3 text-[13px] text-muted">
+            The price is worked out when you create the order. The order then waits for payment: on
+            the next page, press Record a payment when the customer pays. A fully paid order is
+            confirmed.
+          </p>
           <Button variant="primary" type="submit" busy={create.isPending}>
             Create order
           </Button>

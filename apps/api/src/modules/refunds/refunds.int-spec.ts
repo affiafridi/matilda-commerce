@@ -177,7 +177,13 @@ describe('refunds (database)', () => {
     await owner.query('TRUNCATE brand, branch, delivery_area CASCADE');
     await seed(db, 'reference');
     const ae = (await db.country.findFirstOrThrow({ where: { iso2: 'AE' } })).id;
-    const other = (await db.country.findFirstOrThrow({ where: { iso2: { not: 'AE' } } })).id;
+    const other = (
+      await db.country.upsert({
+        where: { iso2: 'SA' },
+        update: {},
+        create: { iso2: 'SA', iso3: 'SAU', name: 'Saudi Arabia' },
+      })
+    ).id;
     const c = await owner.connect();
     try {
       await c.query('BEGIN');
@@ -435,6 +441,14 @@ describe('refunds (database)', () => {
       expect(
         await code(refunds.process(approver(), ids.brand, second, { reference: 'TRF-C' })),
       ).toBe('ORDER_STATE_CONFLICT');
+      // Each completed refund is one row of the money record, money out (step 9.3).
+      const entries = await scoped((tx) =>
+        tx.financeEntry.findMany({ where: { orderId: id }, orderBy: { amountMinor: 'asc' } }),
+      );
+      expect(entries.map((e) => [e.kind, e.amountMinor, e.refundId])).toEqual([
+        ['REFUND', -600, second],
+        ['REFUND', -400, first],
+      ]);
     });
 
     it('processes a refund once when asked twice at the same time', async () => {
@@ -446,6 +460,7 @@ describe('refunds (database)', () => {
       ]);
       expect(results.sort()).toEqual(['OK', 'ORDER_STATE_CONFLICT']);
       expect((await paymentOf(id)).refundedMinor).toBe(250);
+      expect(await scoped((tx) => tx.financeEntry.count({ where: { refundId: refund } }))).toBe(1);
     });
 
     it('will not process a refund that is not approved', async () => {

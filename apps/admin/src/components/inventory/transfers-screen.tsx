@@ -76,6 +76,7 @@ export function TransfersScreen() {
     <>
       <PageHeader
         title="Transfers"
+        lede="Move stock from one branch to another: request it here, press Mark as shipped when it leaves, and Confirm receipt when it arrives. Open a transfer to do the next step."
         actions={
           canTransfer &&
           brandId && (
@@ -422,7 +423,7 @@ function RequestDrawer({ open, onClose }: { open: boolean; onClose: () => void }
           <option value="">Choose a variation</option>
           {variations.data?.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.sku}
+              {v.label}
             </option>
           ))}
         </SelectField>

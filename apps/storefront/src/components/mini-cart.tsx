@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { callCart, onCart, onOpenCart, theCart, toast } from '@/lib/cart';
@@ -66,10 +67,7 @@ export function MiniCart({
         {cart?.lines.length ? (
           cart.lines.map((line) => (
             <li className="dline" key={line.id}>
-              <figure>
-                {/* eslint-disable-next-line @next/next/no-img-element -- sized by the API */}
-                {line.image && <img alt="" src={line.image} />}
-              </figure>
+              <figure>{line.image && <Photo alt="" src={line.image} />}</figure>
               <div>
                 {line.name || words.gone}
                 <small>{lineDetail({ ...line, extras: [] }, words.stems).join(' · ')}</small>

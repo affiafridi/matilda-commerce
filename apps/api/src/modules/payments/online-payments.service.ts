@@ -10,6 +10,7 @@ import type { Tx } from '../admin/brand-access';
 import { type CartIdentity, CartService } from '../carts/carts.service';
 import { ReservationsService } from '../inventory/reservations.service';
 import { DocumentsService } from '../documents/documents.service';
+import { LedgerService } from '../finance/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProductionService } from '../production/production.service';
 import type { ResolvedTenant } from '../tenancy/tenant-resolver.service';
@@ -52,6 +53,7 @@ export class OnlinePaymentsService {
     private readonly production: ProductionService,
     private readonly notifications: NotificationsService,
     private readonly documents: DocumentsService,
+    private readonly ledger: LedgerService,
   ) {}
 
   private scoped<T>(brandId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -347,6 +349,7 @@ export class OnlinePaymentsService {
           },
         });
         await this.documents.issueInvoice(tx, brandId, orderId);
+        await this.ledger.recordReceipt(tx, brandId, attempt.id);
         await this.documents.issueReceipt(tx, brandId, orderId, attempt.id);
         await this.notifications.publish(tx, {
           brandId,
@@ -414,6 +417,8 @@ export class OnlinePaymentsService {
         where: { id: attempt.payment.orderId },
         data: { paymentStatus: 'PAID', paymentProvider: attempt.payment.provider },
       });
+      // The money did arrive, so it is in the money record even while staff decide.
+      await this.ledger.recordReceipt(tx, brandId, attemptId);
     });
   }
 

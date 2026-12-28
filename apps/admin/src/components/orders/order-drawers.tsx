@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Drawer, SelectField } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage } from '@/lib/auth';
-import { toMinor } from '@/lib/catalog';
+import { fromMinor, toMinor } from '@/lib/catalog';
 import { type OrderDetail, money } from '@/lib/commerce';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 import { ReasonDrawer, TextAreaField, useStaffNames } from './shared';
@@ -298,6 +298,91 @@ export function AssignRiderDrawer({
           </option>
         ))}
       </SelectField>
+    </Drawer>
+  );
+}
+
+/**
+ * Finishing a cash on delivery trip: the rider says how much cash they took at the door, filled in
+ * with the amount due. A different amount needs a reason. The cash stays with the rider until it is
+ * counted at the branch, which records the payment.
+ */
+export function DeliveredWithCashDrawer({
+  open,
+  orderId,
+  assignmentId,
+  dueMinor,
+  currency,
+  onClose,
+}: {
+  open: boolean;
+  orderId: string;
+  assignmentId: string;
+  dueMinor: number;
+  currency: string;
+  onClose: () => void;
+}) {
+  const { brandId, api } = useBrandApi('orders');
+  const refresh = useRefresh(brandId);
+  const [amount, setAmount] = useState(() => fromMinor(dueMinor, currency));
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const amountMinor = toMinor(amount, currency);
+  const differs = amountMinor !== null && amountMinor !== dueMinor;
+  const save = useMutation({
+    mutationFn: () => {
+      if (amountMinor === null)
+        throw new Error('Enter the cash collected, for example 120 or 120.50.');
+      if (amountMinor > dueMinor) throw new Error('That is more than the order owes.');
+      if (differs && reason.trim().length < 3) throw new Error('Say why the amount is different.');
+      return api.patch(`${orderId}/delivery/${assignmentId}`, {
+        status: 'DELIVERED',
+        proofNote: 'Handed to the recipient',
+        cash: { amountMinor, ...(differs ? { reason: reason.trim() } : {}) },
+      });
+    },
+    onSuccess: async () => {
+      await refresh();
+      onClose();
+    },
+    onError: (e) => setError(failure(e)),
+  });
+  return (
+    <Drawer
+      open={open}
+      title="Delivered, cash collected"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
+            Mark as delivered
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-4 text-[13px] text-muted">
+        {money(dueMinor, currency)} was due on delivery. The cash stays with the rider until it is
+        counted at the branch; the payment is recorded then.
+      </p>
+      {error && (
+        <Alert tone="danger" className="mb-4">
+          {error}
+        </Alert>
+      )}
+      <TextField
+        label={`Cash collected (${currency})`}
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+      {differs && (
+        <TextAreaField
+          label="Why is it different?"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
     </Drawer>
   );
 }

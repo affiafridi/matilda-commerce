@@ -39,7 +39,10 @@ export default function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Customers" />
+      <PageHeader
+        title="Customers"
+        lede="People with an account on the website. Open one to see their orders and staff notes. Guests who order without an account appear on their orders only."
+      />
       <Toolbar>
         <SearchBox
           label="Search customers"

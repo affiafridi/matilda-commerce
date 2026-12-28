@@ -45,7 +45,10 @@ export function FeedsScreen() {
   const { brandId, ready } = useBrandApi('feeds');
   return (
     <>
-      <PageHeader title="Product feed and robots" />
+      <PageHeader
+        title="Product feed and robots"
+        lede="The product list shared with Google Shopping, and the rules that tell search engines which pages to read."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Feeds" />
       ) : (

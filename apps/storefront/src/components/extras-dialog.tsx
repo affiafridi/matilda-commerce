@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import { useEffect, useRef, useState } from 'react';
 import type { CartAdd } from '@/lib/cart';
 import { money } from '@/lib/money';
@@ -95,8 +96,7 @@ export function ExtrasDialog({
         <div className={`xitem${quantity ? ' on' : ''}`}>
           <div className="xart">
             {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- sized by the API
-              <img src={photo} alt={item.image?.alt ?? ''} loading="lazy" />
+              <Photo src={photo} alt={item.image?.alt ?? ''} loading="lazy" />
             ) : item.group.key.includes('balloon') ? (
               <i className="ball" style={{ background: swatch(item.key ?? '') }} />
             ) : (

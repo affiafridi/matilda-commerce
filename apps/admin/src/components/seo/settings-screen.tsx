@@ -38,6 +38,7 @@ export function SeoSettingsScreen() {
   const { brandId, ready, api } = useBrandApi('seo');
   const [marketId, setMarketId] = useState<string | null>(null);
   const [language, setLanguage] = useState('en');
+  const [saved, setSaved] = useState(false);
   const settings = useQuery({
     queryKey: ['seo', brandId, 'settings', marketId],
     enabled: !!brandId,
@@ -51,18 +52,30 @@ export function SeoSettingsScreen() {
   const current = settings.data?.find((s) => s.language === language);
   return (
     <>
-      <PageHeader title="Search settings" />
+      <PageHeader
+        title="Search settings"
+        lede="How the website's pages appear in Google and when shared: page titles, the fallback description, and the business details search engines show."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Search settings" />
       ) : (
         <>
           <Toolbar>
-            <MarketField value={marketId} onChange={setMarketId} />
+            <MarketField
+              value={marketId}
+              onChange={(v) => {
+                setSaved(false);
+                setMarketId(v);
+              }}
+            />
             <SelectField
               compact
               label="Language"
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={(e) => {
+                setSaved(false);
+                setLanguage(e.target.value);
+              }}
             >
               {LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -72,6 +85,11 @@ export function SeoSettingsScreen() {
             </SelectField>
           </Toolbar>
           {settings.isError && <Alert tone="danger">{problemText(settings.error)}</Alert>}
+          {saved && (
+            <Alert tone="ok" className="mb-4">
+              Search settings saved.
+            </Alert>
+          )}
           {settings.data && (
             <SettingsForm
               key={`${brandId}:${marketId}:${language}:${current?.updatedAt}`}
@@ -79,6 +97,7 @@ export function SeoSettingsScreen() {
               marketId={marketId}
               language={language}
               current={current}
+              onSaved={() => setSaved(true)}
             />
           )}
         </>
@@ -92,11 +111,14 @@ function SettingsForm({
   marketId,
   language,
   current,
+  onSaved,
 }: {
   brandId: string;
   marketId: string | null;
   language: string;
   current: Setting | undefined;
+  /** The screen shows the confirmation: this form is rebuilt after every save. */
+  onSaved: () => void;
 }) {
   const { api } = useBrandApi('seo');
   const queryClient = useQueryClient();
@@ -136,6 +158,7 @@ function SettingsForm({
     },
     onSuccess: async () => {
       setError(null);
+      onSaved();
       await queryClient.invalidateQueries({ queryKey: ['seo', brandId] });
     },
     onError: (e) => setError(problemText(e)),
@@ -148,7 +171,10 @@ function SettingsForm({
           {error}
         </Alert>
       )}
-      <Section title="Title patterns">
+      <Section
+        title="Title patterns"
+        description="The title shown in the browser tab and in Google results. Words in curly brackets are filled in for each page, for example {name}. Leave a field empty to use the pattern shown in grey."
+      >
         <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
           {SEO_PAGE_TYPES.map((type) => (
             <TextField
@@ -169,7 +195,10 @@ function SettingsForm({
           />
         </div>
       </Section>
-      <Section title="About the business">
+      <Section
+        title="About the business"
+        description="Search engines may show these details next to your results. Leave empty what you do not want published."
+      >
         <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
           <TextField
             label="Business name"

@@ -30,6 +30,7 @@ export function BlogCategoriesScreen() {
     <>
       <PageHeader
         title="Blog categories"
+        lede="Groups for blog posts, shown as filters on the blog. Lower Order numbers show first."
         actions={
           canEdit &&
           brandId && (

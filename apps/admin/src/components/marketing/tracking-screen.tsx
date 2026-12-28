@@ -24,6 +24,7 @@ interface Config {
 export function TrackingScreen() {
   const { brandId, ready, api } = useBrandApi('tracking');
   const [marketId, setMarketId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ['tracking', brandId, marketId],
     enabled: !!brandId,
@@ -35,22 +36,37 @@ export function TrackingScreen() {
   });
   return (
     <>
-      <PageHeader title="Tracking" />
+      <PageHeader
+        title="Tracking"
+        lede="Connect Google Analytics, Google Tag Manager and the Meta Pixel to the website. They run only for visitors who accept cookies in the consent banner."
+      />
       {!brandId ? (
         <NeedsBrand ready={ready} what="Tracking settings" />
       ) : (
         <>
           <Toolbar>
-            <MarketField value={marketId} onChange={setMarketId} />
+            <MarketField
+              value={marketId}
+              onChange={(v) => {
+                setSaved(null);
+                setMarketId(v);
+              }}
+            />
           </Toolbar>
           <div>
             {list.isError && <Alert tone="danger">{problemText(list.error)}</Alert>}
+            {saved && (
+              <Alert tone="ok" className="mb-4">
+                {saved}
+              </Alert>
+            )}
             {list.data && (
               <Settings
                 key={`${brandId}:${marketId}:${list.dataUpdatedAt}`}
                 brandId={brandId}
                 marketId={marketId}
                 versions={list.data}
+                setSaved={setSaved}
               />
             )}
           </div>
@@ -64,10 +80,13 @@ function Settings({
   brandId,
   marketId,
   versions,
+  setSaved,
 }: {
   brandId: string;
   marketId: string | null;
   versions: Config[];
+  /** Kept by the screen: this form is rebuilt after every save. */
+  setSaved: (text: string | null) => void;
 }) {
   const { api } = useBrandApi('tracking');
   const queryClient = useQueryClient();
@@ -84,31 +103,37 @@ function Settings({
   const [error, setError] = useState<string | null>(null);
 
   const change = useMutation({
-    mutationFn: (work: () => Promise<unknown>) => work(),
-    onSuccess: async () => {
+    mutationFn: ({ work }: { work: () => Promise<unknown>; done: string }) => work(),
+    onSuccess: async (_r, { done }) => {
       setError(null);
+      setSaved(done);
       await queryClient.invalidateQueries({ queryKey: ['tracking', brandId] });
     },
-    onError: (e) => setError(problemText(e)),
+    onError: (e) => {
+      setSaved(null);
+      setError(problemText(e));
+    },
   });
   // Left empty, a stored key is kept; ticking "remove" deletes it.
   const secret = (text: string, drop: boolean) => (drop ? null : text.trim() || undefined);
   const save = () =>
-    change.mutate(() =>
-      api.post('', {
-        marketId,
-        enabled,
-        ids: {
-          ...(ga4.trim() && { GA4: ga4.trim() }),
-          ...(gtm.trim() && { GTM: gtm.trim() }),
-          ...(pixel.trim() && { META_PIXEL: pixel.trim() }),
-        },
-        secrets: {
-          gaApiSecret: secret(gaSecret, dropGa),
-          metaAccessToken: secret(metaToken, dropMeta),
-        },
-      }),
-    );
+    change.mutate({
+      done: 'Tracking settings saved.',
+      work: () =>
+        api.post('', {
+          marketId,
+          enabled,
+          ids: {
+            ...(ga4.trim() && { GA4: ga4.trim() }),
+            ...(gtm.trim() && { GTM: gtm.trim() }),
+            ...(pixel.trim() && { META_PIXEL: pixel.trim() }),
+          },
+          secrets: {
+            gaApiSecret: secret(gaSecret, dropGa),
+            metaAccessToken: secret(metaToken, dropMeta),
+          },
+        }),
+    });
 
   const key = (
     label: string,
@@ -145,8 +170,11 @@ function Settings({
           {error}
         </Alert>
       )}
-      <Section title="Identifiers">
-        <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
+      <Section
+        title="Tracking codes"
+        description="Paste the ID from each service you use. Leave a field empty to not use that service."
+      >
+        <div className="grid items-start gap-4 sm:grid-cols-3 [&>*]:!mt-0">
           <TextField
             label="Google Analytics measurement ID"
             placeholder="G-XXXXXXX"
@@ -163,11 +191,19 @@ function Settings({
           />
           <TextField
             label="Meta Pixel ID"
+            placeholder="123456789012345"
             inputMode="numeric"
             disabled={!canManage}
             value={pixel}
             onChange={(e) => setPixel(e.target.value)}
           />
+        </div>
+      </Section>
+      <Section
+        title="Server keys (optional)"
+        description="Only needed to also send confirmed purchases from the server, so they are counted when a browser blocks the tracking code. Sent only for visitors who accepted cookies. Keys are encrypted and never shown again."
+      >
+        <div className="grid items-start gap-4 sm:grid-cols-2 [&>*]:!mt-0">
           {key(
             'Analytics API secret',
             gaSecret,
@@ -185,28 +221,36 @@ function Settings({
             setDropMeta,
           )}
         </div>
+      </Section>
+      <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Checkbox
-          label="Use these settings"
+          label="Tracking is switched on"
+          help="Untick to stop all tracking on the website without losing the codes."
           checked={enabled}
           disabled={!canManage}
           onChange={(e) => setEnabled(e.target.checked)}
         />
         {canManage && (
-          <Button variant="primary" className="mt-4" busy={change.isPending} onClick={save}>
+          <Button variant="primary" busy={change.isPending} onClick={save}>
             Save tracking settings
           </Button>
         )}
-      </Section>
+      </div>
+      <h2 className="mb-2 text-sm font-semibold text-ink">Saved versions</h2>
+      <p className="mb-3 max-w-prose text-xs text-muted">
+        Every save is kept. Only one version is used at a time; switch back to an earlier one if a
+        change went wrong.
+      </p>
       <DataTable
-        caption="Versions"
+        caption="Saved versions"
         rows={versions}
         rowKey={(v) => v.id}
-        empty="Nothing saved for this place yet."
+        empty="Nothing saved yet."
         columns={[
           { id: 'version', header: 'Version', cell: (v) => v.version },
           {
             id: 'ids',
-            header: 'Identifiers',
+            header: 'Codes',
             cell: (v) => Object.values(v.ids).join(', ') || 'None',
           },
           { id: 'at', header: 'Saved', cell: (v) => formatDateTime(v.createdAt) },
@@ -223,7 +267,14 @@ function Settings({
             cell: (v) =>
               canManage && (
                 <Button
-                  onClick={() => change.mutate(() => api.patch(v.id, { enabled: !v.enabled }))}
+                  onClick={() =>
+                    change.mutate({
+                      done: v.enabled
+                        ? `Version ${v.version} switched off.`
+                        : `Version ${v.version} is now in use.`,
+                      work: () => api.patch(v.id, { enabled: !v.enabled }),
+                    })
+                  }
                 >
                   {v.enabled ? 'Switch off' : 'Use'} version {v.version}
                 </Button>

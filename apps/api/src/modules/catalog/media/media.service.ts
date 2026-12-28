@@ -11,7 +11,7 @@ import {
   assertTranslationSet,
   mapCatalogError,
 } from '../catalog-common';
-import { type VariantKind, processImage } from './image';
+import { type VariantKind, avifKeyOf, encodeAvifSizes, processImage } from './image';
 import { MEDIA_STORAGE, type MediaStorage } from './storage';
 
 export const mediaListQuery = z.object({
@@ -111,6 +111,8 @@ export class MediaService {
         for (const v of variantKeys) {
           await this.storage.put(v.key, v.data);
           written.push(v.key);
+          await this.storage.put(avifKeyOf(v.key), v.avif);
+          written.push(avifKeyOf(v.key));
         }
         await tx.mediaAsset.create({
           data: {
@@ -253,7 +255,10 @@ export class MediaService {
         throw new ApiException(409, 'MEDIA_IN_USE', 'This picture is used by the catalog');
       }
       await this.access.record(tx, actor, brandId, 'media.delete', 'media', assetId, asset);
-      return [rows.storageKey, ...rows.variants.map((v) => v.storageKey)];
+      return [
+        rows.storageKey,
+        ...rows.variants.flatMap((v) => [v.storageKey, avifKeyOf(v.storageKey)]),
+      ];
     });
     await Promise.all(keys.map((k) => this.storage.delete(k).catch(() => undefined)));
   }
@@ -342,8 +347,16 @@ export class MediaService {
     });
   }
 
-  /** Bytes of a public variant, or null. Only processed variants are ever served, never originals. */
-  async readVariant(brandId: string, assetId: string, kind: VariantKind) {
+  /**
+   * Bytes of a public size, or null. Only processed sizes are ever served, never originals. When
+   * the AVIF copy is asked for but not made yet, the WebP one comes back (marked as a fallback).
+   */
+  async readVariant(
+    brandId: string,
+    assetId: string,
+    kind: VariantKind,
+    format: 'webp' | 'avif' = 'webp',
+  ) {
     const found = await this.access.runPublic(brandId, async (tx) =>
       tx.mediaVariant.findFirst({
         where: { brandId, mediaAssetId: assetId, kind, mediaAsset: { status: 'READY' } },
@@ -351,8 +364,66 @@ export class MediaService {
       }),
     );
     if (!found) return null;
+    if (format === 'avif') {
+      const avif = await this.storage.get(avifKeyOf(found.storageKey));
+      if (avif) return { data: avif, contentType: 'image/avif', fallback: false };
+    }
     const data = await this.storage.get(found.storageKey);
-    return data ? { data, contentType: found.contentType } : null;
+    return data ? { data, contentType: found.contentType, fallback: format === 'avif' } : null;
+  }
+
+  /**
+   * Makes the AVIF copies missing from pictures stored before AVIF existed, from their kept
+   * originals. Safe to run again: pictures that have them are skipped. Platform maintenance only:
+   * `read` runs one short platform-scoped query; the converting happens outside any transaction.
+   */
+  async addMissingAvif(
+    read: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>,
+    options: { brandId?: string; say?: (line: string) => void } = {},
+  ) {
+    const say = options.say ?? (() => undefined);
+    const assets = await read((tx) =>
+      tx.mediaAsset.findMany({
+        where: { status: 'READY', ...(options.brandId && { brandId: options.brandId }) },
+        select: {
+          id: true,
+          storageKey: true,
+          variants: { select: { kind: true, storageKey: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+    let made = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const asset of assets) {
+      const missing = [];
+      for (const v of asset.variants) {
+        if (!(await this.storage.get(avifKeyOf(v.storageKey)))) missing.push(v);
+      }
+      if (missing.length === 0) {
+        skipped++;
+        continue;
+      }
+      const original = await this.storage.get(asset.storageKey);
+      if (!original) {
+        failed++;
+        say(`No original kept for picture ${asset.id}`);
+        continue;
+      }
+      try {
+        const avif = await encodeAvifSizes(original);
+        for (const v of missing) {
+          const data = avif.get(v.kind as VariantKind);
+          if (data) await this.storage.put(avifKeyOf(v.storageKey), data);
+        }
+        made++;
+      } catch {
+        failed++;
+        say(`Could not convert picture ${asset.id}`);
+      }
+    }
+    return { total: assets.length, made, skipped, failed };
   }
 
   private async mustGetProduct(tx: Tx, brandId: string, id: string) {

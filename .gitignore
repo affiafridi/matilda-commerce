@@ -22,6 +22,8 @@ pnpm-debug.log*
 
 # local media storage (development uploads)
 apps/api/.media/
+# nightly audit seals written in development
+apps/api/.audit-seals/
 
 # prisma generated client
 apps/api/src/generated/
@@ -38,6 +40,8 @@ Thumbs.db
 playwright-report/
 apps/admin/.next-e2e/
 apps/admin/e2e/.tmp/
+apps/storefront/.next-e2e/
+apps/storefront/e2e/.tmp/
 test-results/
 
 # next

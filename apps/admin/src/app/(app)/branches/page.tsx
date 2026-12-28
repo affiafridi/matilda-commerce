@@ -288,6 +288,8 @@ function BranchDrawer({
         </div>
         <TextField
           label="Timezone"
+          placeholder="Asia/Dubai"
+          help="Used for the branch's opening hours and delivery cutoffs."
           disabled={!canManage}
           error={errors.timezone?.message}
           {...register('timezone')}

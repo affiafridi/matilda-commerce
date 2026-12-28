@@ -46,6 +46,7 @@ export function BannersScreen() {
     <>
       <PageHeader
         title="Banners"
+        lede="Pictures and short messages on the website: the big homepage picture, homepage strips, the top of category pages and the announcement bar. Only published banners within their dates show."
         actions={
           canEdit &&
           brandId && (

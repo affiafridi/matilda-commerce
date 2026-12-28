@@ -48,6 +48,8 @@ settings.manage_payments
 users.manage roles.manage
 ```
 
+[Phase 9] Step 9.1 added `finance.cash` (count riders' cash handovers, close a branch day) and `finance.reconcile` (sensitive: approve cash differences, corrections, reopen a day), and made `orders.export` sensitive; `reports.view` now means operations and sales reports, `finance.view` money reports. Templates: Finance Manager gets both new keys, Branch Manager `finance.cash`. Existing built-in roles keep their edits, so on a database that already has roles only Super Admin receives the new keys automatically; add them to other roles in Settings, Roles.
+
 [Phase 6] Step 6.1 added `orders.assign`, `orders.override_price` (sensitive), `orders.export`, `production.assign`, `documents.view`, `documents.issue`, `notifications.view` and `customers.notes`.
 
 [Phase 4] `branches.calendar` (opening hours and closures) was added in step 4.1, and `delivery.manage` is sensitive (step-up). [Proposed] Additional families to define in Phase 2: inventory.*, delivery.*, production.*, customers.*, reviews.*, promotions.*, cms.*, media.*, notifications.*, reports.*, audit.view, integrations.manage, branches.manage, markets.manage, brands.manage.

@@ -129,3 +129,70 @@ test('reports a popup-worthy failure for refused changes, not for reads or field
   await assert.rejects(http.get('/admin/things'));
   assert.deepEqual(seen, ['POST', 'GET']);
 });
+
+test('reports upload progress through XMLHttpRequest and reads the answer', async () => {
+  const sent: string[] = [];
+  class FakeXhr {
+    static last: FakeXhr | null = null;
+    upload: { onprogress?: (e: unknown) => void; onload?: () => void } = {};
+    onload?: () => void;
+    onerror?: () => void;
+    onabort?: () => void;
+    status = 0;
+    response: Blob | null = null;
+    responseType = '';
+    withCredentials = false;
+    headers: Record<string, string> = {};
+    method = '';
+    url = '';
+    open(method: string, url: string) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    getAllResponseHeaders() {
+      return 'content-type: application/json\r\nx-request-id: r1\r\n';
+    }
+    send() {
+      FakeXhr.last = this;
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 25, total: 100 });
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 });
+      this.upload.onload?.();
+      this.status = 201;
+      this.response = new Blob([JSON.stringify({ id: 'p1' })], { type: 'application/json' });
+      this.onload?.();
+    }
+  }
+  const global = globalThis as { XMLHttpRequest?: unknown };
+  const before = global.XMLHttpRequest;
+  global.XMLHttpRequest = FakeXhr;
+  try {
+    const { fetchWithUploadProgress } = await import('./http-core.ts');
+    const res = await fetchWithUploadProgress(
+      '/api/v1/admin/brands/b/catalog/media',
+      { method: 'POST', headers: { 'X-CSRF-Token': 't1' }, body: 'x' },
+      (fraction) => sent.push(fraction.toFixed(2)),
+    );
+    assert.equal(res.status, 201);
+    assert.deepEqual(await res.json(), { id: 'p1' });
+    assert.equal(res.headers.get('x-request-id'), 'r1');
+    assert.equal(FakeXhr.last?.method, 'POST');
+    assert.equal(FakeXhr.last?.headers['X-CSRF-Token'], 't1');
+    assert.deepEqual(sent, ['0.25', '1.00', '1.00']);
+  } finally {
+    global.XMLHttpRequest = before;
+  }
+});
+
+test('keeps using the given fetch when one is passed, even with a progress callback', async () => {
+  const s = fakeServer([
+    { status: 200, body: { csrfToken: 't1' } },
+    { status: 201, body: { id: 'p1' } },
+  ]);
+  const http = createHttp({ fetchImpl: s.fetchImpl });
+  const result = await http.post('/admin/upload', new FormData(), { onUploadProgress: () => {} });
+  assert.deepEqual(result, { id: 'p1' });
+  assert.equal(s.calls.length, 2);
+});

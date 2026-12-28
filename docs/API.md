@@ -153,7 +153,7 @@ Under the same base path, `/products`. Same authorization model; each action nee
 - Public catalog (step 3.10, no sign-in, brand and market from the request host): `GET /api/v1/catalog/categories` (tree), `/collections`, `/products?category&collection&tag&q&sort=featured|newest|price_asc|price_desc&page&limit` (limit at most 48, default 24; response `{language,total,page,limit,items}`) and `/products/:slug`. Common query: `language` (a language of the market; otherwise 400 `UNSUPPORTED_LANGUAGE`) and, only on brand-wide domains, `market` (market code). Errors: 404 `TENANT_NOT_FOUND` (unknown host), `MARKET_REQUIRED`, `MARKET_NOT_FOUND`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLLECTION_NOT_FOUND`, `TAG_NOT_FOUND`. Prices are `{currency, amount (minor units), regular, onSale, display, from?}`; `from` is true for a variable product's lowest price. Product detail adds `images`, `categories`, `tags`, `attributes`, `variations` (id, price, picture, chosen values), `options`, `addons`, `bundle` and `alternates` (slug in each language). A slug is the one lists show: that of the response language, or the English one of an item with no translation in it; this holds for `/products/:slug` and the `category`, `collection` and `tag` filters. Cache-Control is `public, max-age=30, stale-while-revalidate=60`, `Vary: Host, X-Forwarded-Host`.
 - Product filters (added 2026-12-07): `/products` also takes `attr=<attribute key>:<value key>,<value key>` (repeatable; any value of one attribute, every attribute named; at most 8 attributes of 30 values), `minPrice` and `maxPrice` (minor units, on the price paid now). For a product sold in sizes, the attribute and price conditions must hold for one and the same active size, and the card shows the price of the matching sizes. Only brand-wide attributes that are visible, or drive variations, can be filtered on; an unknown one matches nothing. `GET /catalog/filters?category&collection&tag&q` returns `{language, price: {currency,min,max}|null, attributes: [{key,label,kind,values:[{key,label,colorHex,count}]}]}` for what is on sale in that scope; chosen attributes and prices do not change it. Colour is a `COLOR` attribute and stem count an attribute that drives variations, both set up in admin; no key is built into the code.
 - Media (step 3.9, permission `media.manage` over the brand): `POST /media` (multipart form with `file` and optional `altText`, English) returns the asset with its variants (`THUMBNAIL` 320, `MEDIUM` 800, `LARGE` 1600 pixels wide); `GET /media?limit&offset&search&filter=all|noAlt|noProduct&sort=newest|oldest|name|largest` (returns `counts`, and `usedOn` products per item); the taxonomy and attribute lists include `productCount`; `GET /media/:id`; `PUT /media/:id/alt` (`translations: [{language, altText}]`, English required); `DELETE /media/:id` (204). `GET/PUT /products/:id/media` (`items: [{mediaAssetId, isPrimary?}]`, at most 30, order = display order) and `PUT /products/:id/variations/:variationId/media` (`mediaAssetId` or `null`). Errors: 400 `FILE_REQUIRED`; 413 `FILE_TOO_LARGE`; 409 `DUPLICATE_MEDIA`, `MEDIA_IN_USE`; 422 `UNSUPPORTED_IMAGE`, `ALT_REQUIRED`, `MEDIA_NOT_FOUND`, `MEDIA_NOT_READY`, `DUPLICATE_MEDIA_ITEM`, `PRIMARY_MEDIA_CONFLICT`, `ENGLISH_REQUIRED`.
-- Public pictures (step 3.9): `GET /api/v1/media/:brandId/:assetId/:kind` with `kind` = `thumbnail`, `medium` or `large`. No sign-in; only the resized WebP variants are served (never the original), with `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: cross-origin`. A changed picture is a new asset, so the long cache is safe.
+- Public pictures (step 3.9): `GET /api/v1/media/:brandId/:assetId/:kind` with `kind` = `thumbnail`, `medium` or `large` (WebP), or the same with `.avif` (`medium.avif`, AVIF, about a third smaller). No sign-in; only the resized sizes are served (never the original), with `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: cross-origin`. A changed picture is a new asset, so the long cache is safe. A picture stored before AVIF existed answers its `.avif` address with the WebP file, cached for one hour only, until `media:avif` has made its copy.
 - Bundles (step 3.8): `GET/PUT /products/:id/bundle` (`products.view` / `products.edit`; bundle products only). Body `items: [{productId, variationId?, quantity, sortOrder}]`. The bundle's price is its own fixed per-market price (`/prices`). Errors (422): `NOT_BUNDLE`, `COMPONENT_SELF`, `COMPONENT_NOT_FOUND`, `COMPONENT_INVALID`, `DUPLICATE_COMPONENT`, `VARIATION_REQUIRED`, `VARIATION_NOT_FOUND`, `VARIATION_NOT_ALLOWED`. Deleting a product or variation used as a component or add-on answers 409 (`PRODUCT_IN_USE`, `VARIATION_IN_USE`).
 - A product with no market is sold nowhere. Variations (3.5), prices (3.6), options (3.7), add-ons and bundles (3.8) and media (3.9) attach to products later; step 3.5 and 3.6 will add their requirements to publishing.
 
@@ -334,6 +334,109 @@ Provider keys are stored encrypted and never returned; leaving one out keeps the
 | `POST :id/schedule`, `:id/unschedule`, `:id/cancel` | `marketing.send` with step-up |
 
 `kind` is `BROADCAST` or `ABANDONED_CART`. Only active customers with a verified address and recorded marketing consent are reached; a broadcast is limited to 10,000. Public: `POST /api/v1/unsubscribe` `{ token }` (from the link in each message). Errors: `CAMPAIGN_INVALID`, `UNSUBSCRIBE_INVALID` (422), `CAMPAIGN_STATE`, `REMINDER_EXISTS` (409).
+
+## Money record API (Phase 9 step 9.3)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET ledger?from&to&branchId&method&kind&orderId&page&limit` | `finance.view` (rows limited to the actor's markets and branches) |
+| `GET ledger/mismatches` | `finance.view` over the whole brand |
+| `POST corrections` `{ branchId, day, method, amountMinor, orderId?, reason, idempotencyKey }` | `finance.reconcile` over the branch, with step-up |
+
+`from` and `to` are market-local business days (`YYYY-MM-DD`, inclusive). The list returns `data`, `totals` (sum and count per currency, method and kind for the whole filter), `page`, `limit` and `total`. Rows are written by the system when a payment succeeds (manual or online, including money that arrives after the hold expired) and when a refund completes, in the same transaction; they are never edited. A correction is a new signed row on a past day with a reason; the same idempotency key records once (`replayed: true`).
+
+## Cash on delivery API (Phase 9 step 9.4)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET cash/with-riders?branchId` | `finance.cash` or `finance.view` (branches the actor reaches; a `branchId` outside them gives an empty list) |
+| `GET cash/handovers?status&branchId&page&limit`, `GET cash/handovers/:id` | `finance.cash`, `finance.view` or `finance.reconcile` |
+| `POST cash/handovers` `{ branchId, riderStaffId, collectionIds, countedMinor, note?, idempotencyKey }` | `finance.cash` over the branch |
+| `POST cash/handovers/:id/decision` `{ decision: APPROVE or CANCEL, note }` | `finance.reconcile` over the branch, with step-up; not the person who counted |
+| `GET branches/:branchId/settings`, `PUT branches/:branchId/settings` `{ riderCashLimitMinor or null }` | read: any finance permission; change: `finance.reconcile` with step-up |
+
+Finishing a cash on delivery trip (`PATCH /orders/:orderId/delivery/:assignmentId` with `status: DELIVERED`) now needs `cash: { amountMinor, reason? }` while the order still owes money: at most what is owed, with a reason when it differs. A matching count is final at once (`COUNTED`) and records each order's cash payment, receipt and money record entry; a difference is `NEEDS_APPROVAL` until approved (payments recorded plus one `CASH_DIFFERENCE` entry) or cancelled (the cash goes back to the rider). Recording cash by hand on an order whose rider collected cash fails with `CASH_THROUGH_HANDOVER` (409), and so does any other manual payment while that cash is still with the rider. If an order was paid another way before its cash was counted (an online payment, say), the count records only what the order still owed; the rest becomes a `CASH_DIFFERENCE` entry naming the order, so the branch's cash and the record agree and the customer can be refunded. The rider never counts, approves or cancels a count of their own cash, and the person who counted never decides on it (`SAME_PERSON`, 403). The same idempotency key with a different amount fails with `IDEMPOTENCY_CONFLICT` (409). Amounts are at most 1,000,000,000 minor units. Other errors: `CASH_STATE_CONFLICT` (409).
+
+## Branch day close API (Phase 9 step 9.5)
+
+| Route under `/api/v1/admin/brands/:brandId/finance` | Permission |
+|---|---|
+| `GET day-close/preview?branchId&day` | `finance.cash`, `finance.view` or `finance.reconcile` over the branch |
+| `GET day-close?from&to&branchId&status&page&limit` | the same (branches the actor reaches) |
+| `POST day-close` `{ branchId, day, countedCashMinor, note? }` | `finance.cash` over the branch |
+| `POST day-close/:id/reopen` `{ reason }` | `finance.reconcile` over the branch, with step-up |
+
+The preview returns the day's totals per method from the money record (`inMinor`, `outMinor`, `netMinor`), the expected cash (net cash, never below zero), how many cash counts still wait for approval, the cash still with riders (for information) and any existing close. A day can be closed once it has ended in the market's time zone and no cash count of the branch waits for approval (`DAY_CLOSE_CONFLICT`, 409); a difference needs a note and is written as a `CASH_DIFFERENCE` entry on that day. Reopening adds an entry cancelling it; closing again (version + 1) writes a new one.
+
+## Money reports API (Phase 9 step 9.6)
+
+All routes are `GET /api/v1/admin/brands/:brandId/reports/<report>?from&to&marketId&branchId&groupBy&compare` and need `finance.view`. `from` and `to` are market-local days, both included, at most 366 days apart; `groupBy` is `day` (default), `week` (weeks start Monday) or `month`; `compare` is `none` (default), `previous` (the same number of days just before) or `last-year`. Every figure is per currency, never added across currencies. A person whose grant is limited to a market or a branch sees only that part of the brand (orders without a branch only with a grant not limited to a branch); a `marketId` or `branchId` outside their reach finds nothing.
+
+| Report | Reads | Returns |
+|---|---|---|
+| `sales-summary` | Confirmed orders on the day they were confirmed (frozen totals); refunds from the money record | `rows` per period and currency: orders, gross, discounts, delivery fees, tax, total, net sales (total less tax), refunds, cancelled orders and their total, average order; `totals`; `comparison` |
+| `money-received` | The money record by business day | `byMethod`, `byBranch`, `rows` per period: received, refunded, adjustments (cash differences and corrections), net, entries; `totals`; `comparison` |
+| `outstanding` | Orders placed in the period that still owe money; cash riders hold now | `summary` per currency and kind (`WAITING_FOR_PAYMENT`, `CASH_TO_COLLECT`, `PART_PAID`), `orders` (oldest first, up to 500, `ordersTotal`), `cashWithRiders` per branch and rider. An order whose cash a rider holds or whose count waits for approval is not counted again as cash to collect |
+| `refunds` | Refunds asked for in the period | `byStatus`, `topReasons` (10), `refunds` (newest first, up to 500, with who asked, approved and second-approved; `refundsTotal`) |
+| `tax` | Invoices and credit notes on the day they were issued | `rows` and `totals`: invoices, sales without tax, tax on invoices, credit notes, credited without tax, tax on credit notes, net tax; `markets` with their tax rate. A credit note's tax is its invoice's tax in proportion to its amount |
+| `cash-days` | Branch day closes, the money record and rider handovers | `branches` summary, `closedDays`, `daysNotClosed` (days with cash and no close), `handoverDifferences` |
+
+Staff are returned as ids, as in the other finance routes.
+
+## Operations reports API (Phase 9 step 9.7)
+
+Same route shape, filter and scope rules as the money reports, but they need `reports.view` (`finance.view` alone is not enough). The only money figure is the cash riders hold now.
+
+| Report | Reads | Returns |
+|---|---|---|
+| `deliveries` | Finished trips (delivered or failed) of orders due in the period | `totals`, `byBranch`, `byArea` (area id and code), `byRider`: trips, delivered, on time (finished by the end of the slot, or by the end of the day without a slot, market time), late, failed, average minutes out; `failureReasons` (10) |
+| `riders` | The same trips, and cash with riders now | `riders`: trips, delivered, on time, late, failed, average minutes out, `cashHeld` per currency |
+| `orders` | Orders placed in the period (not drafts) | `totals`, `byStatus`, `byBranch` (with counts per status), `rows` per period, `cancelReasons` (10), `busyTimes` (weekday 0 = Sunday and hour, market time), `slots` (each active slot's capacity over the period against places booked) |
+| `production` | Production tasks created in the period | `totals`, `byBranch`, `rows` per period: tasks, ready, cancelled, open, overdue (open past due), ready late, average minutes waiting before work started, average minutes preparing |
+
+## Sales analytics API and daily summary (Phase 9 step 9.8)
+
+Same route shape, filter and scope rules; these need `reports.view`. Orders count on the day they were confirmed and never when cancelled.
+
+| Report | Returns |
+|---|---|
+| `products` | `products`, `sizes` (per variation), `extras` (add-on lines), `gifts`, `categories`, `collections` (current catalog links): quantity, orders, sales per currency, up to 200 each, best selling first |
+| `customers` | `totals` (orders, new-customer orders, returning orders, customers, repeat customers with two or more orders), `rows` per period, `topCustomers` (20 per currency). `name` is filled only when the person also holds `customers.view` (`namesShown`); guests are never identified |
+| `channels` | `bySource` (website, WhatsApp, phone, walk-in...), `websiteOrigins` (where website shoppers came from), `promotions` (promotion or coupon, uses, discount given) |
+| `order-value` | `totals`, `bySource`, `byBranch`, `rows`: orders, items, total, net sales, average order, items per order |
+
+A customer's first order is one with no earlier confirmed order from the same account, or, for a guest, the same email without an account.
+
+**Daily summary (D9-08).** Older days are read from `daily_sales_summary`; yesterday and today are always read live, so a day that has just ended is right before the job has built it. A job rebuilds the last 3 ended days of every market every 15 minutes, plus any day with an order changed since its last run; the first run after the API starts goes back 35 days, so days missed while nothing ran are built again. Without `REDIS_URL` the API runs the job itself on a timer. Closing a branch day rebuilds that day. `POST reports/summary/rebuild` `{ from, to }` (at most 366 days; needs `finance.view` over the whole brand; audited) rebuilds a brand's days on request. Run it once over past days after the finance migration is applied.
+
+## All-brands reports (Phase 9, D9-04)
+
+`GET /api/v1/admin/reports/:report?from&to` runs one report over every brand. Only for people whose grants give the report's permission (`finance.view` or `reports.view`) over the whole of every brand; a brand, market or branch grant gets `403`. Each brand's report runs on its own, under its own row-level security, then:
+
+- `byBrand`: each brand's headline figures (`totals`, `summary`, `byStatus`, `branches` or `bySource`, by report);
+- `combined`: those figures added up, grouped by their text fields (currency, method, status), so currencies are never added together; averages, percentages and rates (`average…`, `…Percent`, `…Rate`, `…PerOrder`) are not added;
+- `brands`: id and name of every brand.
+
+Riders and Products have no figures that can be added (`combined` and `byBrand` are `null`). Market and branch filters do not apply; exports stay per brand.
+
+## Exports API (Phase 9 step 9.9)
+
+Under `admin/brands/:brandId/exports` (D9-07). Files are CSV in UTF-8 with a byte order mark (Excel shows Arabic correctly), CRLF line ends, money in the currency's normal units ("123.45"), and text a spreadsheet would run as a formula prefixed with `'`.
+
+| Method and path | Permission | What it does |
+|---|---|---|
+| `POST /` `{ kind, filter, includePersonalData }` | `finance.export` (sensitive, step-up) plus the report's own permission (`finance.view` for the money record) | Asks for a report or money record (`ledger`) export. Up to 3 waiting per person |
+| `POST /orders` `{ filter, includePersonalData }` | `orders.export` (sensitive, step-up) plus `orders.view` | The order list of the period |
+| `GET /` | the export permissions | Your own exports of the brand, newest first |
+| `GET /:exportId/file` | yours only | The file, within 24 hours; recorded as downloaded |
+
+- `filter` is the report filter (`from`, `to`, optional `marketId`, `branchId`, `groupBy`, and for the money record `method` and `kind`). The file covers only the markets and branches where the person may both read the data and export it: someone who views the whole brand but exports one branch gets that branch.
+- A file lists every row (up to the limit below), not only the first 500 a screen shows. Building may take up to 2 minutes.
+- `includePersonalData` needs `customers.view` and adds names, phones and addresses (order list) or top customer names (customers report).
+- The file is built by the `exports` job; without a job queue it is built during the request. It is built with the requester's permissions at that moment, so a permission taken away in between stops it (`FAILED`).
+- More than 100,000 rows fails with "choose a shorter period". A build cut off by a restart is marked failed after 30 minutes.
+- Files are removed after 24 hours by a sweep every 5 minutes (`EXPIRED`); the row stays as the record.
+- Asking (`export.request`) and downloading (`export.download`) are written to the audit log.
 
 ## Tenant resolution [Approved]
 

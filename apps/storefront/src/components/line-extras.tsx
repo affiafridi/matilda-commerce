@@ -1,3 +1,4 @@
+import { Photo } from '@/components/photo';
 import type { ReactNode } from 'react';
 import type { CartLine } from '@/lib/cart-view';
 
@@ -58,12 +59,7 @@ export function LineExtras({
       {line.extraPrices.map((extra) => (
         <li key={extra.label}>
           <i className="xi">
-            {extra.image ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a small thumbnail
-              <img src={extra.image} alt="" />
-            ) : (
-              (ICONS[extra.group] ?? GIFT)
-            )}
+            {extra.image ? <Photo src={extra.image} alt="" /> : (ICONS[extra.group] ?? GIFT)}
           </i>
           <span>
             {extra.label}

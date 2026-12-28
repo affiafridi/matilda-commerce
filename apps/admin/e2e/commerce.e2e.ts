@@ -74,26 +74,30 @@ test.describe('Super Admin', () => {
 
   test('saves cash on delivery as a new version and shows no secrets', async ({ page }) => {
     const label = `E2E cash ${state.runId}`;
+    // "Switch on" for a new method, "Save changes" when it replaces the live one.
+    const saveButton = { name: /^(Switch on|Save changes)$/ };
 
     await chooseFlower(page);
     await page.goto('/payment-settings');
-    await page.getByRole('button', { name: 'New version' }).click();
+    await page.getByRole('button', { name: 'Set up a payment method' }).click();
     const drawer = page.getByRole('dialog');
     await drawer.getByLabel('Method').selectOption('COD');
-    await drawer.getByRole('button', { name: 'Save version' }).click();
+    // The form starts from the live settings; an empty name is refused.
+    await drawer.getByLabel('Name shown to shoppers').fill('');
+    await drawer.getByRole('button', saveButton).click();
     await expect(drawer.getByRole('alert').first()).toContainText(/name/i);
 
     await drawer.getByLabel('Name shown to shoppers').fill(label);
-    await drawer.getByRole('button', { name: 'Save version' }).click();
+    await drawer.getByRole('button', saveButton).click();
     await stepUpIfAsked(page);
     await expect(drawer).toBeHidden();
 
-    const table = page.getByRole('table', { name: 'Payment configurations' });
-    await expect(table.getByText('Cash on delivery').first()).toBeVisible();
+    const table = page.getByRole('table', { name: 'Payment methods' });
+    await expect(table.getByText(label)).toBeVisible();
     await expect(table.getByText('Active').first()).toBeVisible();
 
     // The card form takes a working key in a password field that is never shown again.
-    await page.getByRole('button', { name: 'New version' }).click();
+    await page.getByRole('button', { name: 'Set up a payment method' }).click();
     const card = page.getByRole('dialog');
     await card.getByLabel('Method').selectOption('CCAVENUE');
     await expect(card.getByLabel('Working key')).toHaveAttribute('type', 'password');

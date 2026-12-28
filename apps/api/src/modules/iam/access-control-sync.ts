@@ -2,6 +2,9 @@ import type { PrismaClient } from '../../generated/prisma/client';
 import { PERMISSION_CATALOG } from './permissions/catalog';
 import { ROLE_TEMPLATES, SUPER_ADMIN_SYSTEM_KEY } from './permissions/role-templates';
 
+/** Many small writes in one transaction, run at deployment: the 5 second default is too short on a busy machine. */
+const SYNC_TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
+
 /**
  * Makes the database match the code: permission catalog and the 12 system roles. A system role gets
  * its default permissions only when it is first created, so edits made later in the admin are kept;
@@ -56,5 +59,5 @@ export async function syncAccessControl(client: PrismaClient): Promise<void> {
     const keys = PERMISSION_CATALOG.map((p) => p.key as string);
     await tx.rolePermission.deleteMany({ where: { permissionKey: { notIn: keys } } });
     await tx.permission.deleteMany({ where: { key: { notIn: keys } } });
-  });
+  }, SYNC_TRANSACTION);
 }

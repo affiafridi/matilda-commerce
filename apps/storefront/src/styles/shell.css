@@ -34,6 +34,10 @@ a {
   color: inherit;
   text-decoration: none;
 }
+/* A <picture> (AVIF with a WebP fallback) lays out exactly like the image inside it. */
+picture {
+  display: contents;
+}
 img {
   display: block;
   width: 100%;

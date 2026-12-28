@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { avifOf } from '@/lib/media-url';
 
 /** Photos of a card change one by one while the pointer rests on it. */
 export function CardPhotos() {
@@ -26,8 +27,21 @@ export function CardPhotos() {
         urls.slice(1).forEach((url) => {
           const img = document.createElement('img');
           img.alt = '';
+          img.className = 'more';
+          const avif = avifOf(url);
+          if (!avif) {
+            img.src = url;
+            link.append(img);
+            return;
+          }
+          // The same AVIF-or-WebP choice as the first photo (see Photo).
+          const picture = document.createElement('picture');
+          const source = document.createElement('source');
+          source.type = 'image/avif';
+          source.srcset = avif;
+          picture.append(source, img);
           img.src = url;
-          link.append(img);
+          link.append(picture);
         });
         show(ph, 0);
       }

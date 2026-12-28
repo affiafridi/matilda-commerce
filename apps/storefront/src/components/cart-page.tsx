@@ -1,5 +1,6 @@
 'use client';
 
+import { Photo } from '@/components/photo';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { callCart, onCart, theCart, toast } from '@/lib/cart';
@@ -119,10 +120,7 @@ export function CartPage({
                 return (
                   <li key={line.id}>
                     <Link href={to} tabIndex={-1} aria-hidden>
-                      <figure>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- sized by the API */}
-                        {line.image && <img alt="" src={line.image} />}
-                      </figure>
+                      <figure>{line.image && <Photo alt="" src={line.image} />}</figure>
                     </Link>
                     <div className="info">
                       <Link href={to}>{line.name || words.gone}</Link>

@@ -21,7 +21,9 @@ test.describe('Super Admin', () => {
   test('shows the order management screens in the menu', async ({ page }) => {
     await page.goto('/orders');
     const nav = page.getByRole('navigation').first();
-    for (const [, label] of SCREENS) {
+    // Refunds sits under Finance since Phase 9 (checked in finance-reports.e2e.ts).
+    for (const [path, label] of SCREENS) {
+      if (path === '/refunds') continue;
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
   });
@@ -44,10 +46,11 @@ test.describe('Super Admin', () => {
     await expect(page.getByLabel('Status')).toBeVisible();
 
     await page.goto('/messages');
-    await expect(page.getByRole('table', { name: 'Message wording' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Order updates' })).toBeVisible();
     await page
-      .getByRole('row', { name: /Order confirmed.*Email/i })
+      .getByRole('row', { name: /^Order confirmed/ })
       .getByRole('button', { name: 'Edit' })
+      .first()
       .click();
     const drawer = page.getByRole('dialog');
     await expect(drawer.getByLabel('Message')).not.toHaveValue('');
@@ -63,8 +66,8 @@ test.describe('Super Admin', () => {
       'Filter by status',
       'Filter by payment',
       'Filter by delivery status',
-      'Filter by channel',
-      'Filter by origin',
+      'Filter by taken via',
+      'Filter by came from',
     ]) {
       await expect(page.getByLabel(label).first()).toBeVisible();
     }

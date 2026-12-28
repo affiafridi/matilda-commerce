@@ -25,7 +25,12 @@ import { PERMISSION_METADATA, PUBLIC_METADATA } from '../iam/authorization/decor
 
 const ORIGIN = 'http://localhost:3001';
 const BRAND_PREFIXES = ['admin/brands/:brandId/inventory', 'admin/brands/:brandId/delivery'];
-const PUBLIC_PATHS = ['delivery/areas', 'delivery/availability', 'delivery/stock-status'];
+const PUBLIC_PATHS = [
+  'delivery/areas',
+  'delivery/availability',
+  'delivery/same-day',
+  'delivery/stock-status',
+];
 const METHODS: Record<number, 'get' | 'post' | 'put' | 'delete' | 'patch'> = {
   [RequestMethod.GET]: 'get',
   [RequestMethod.POST]: 'post',
@@ -206,7 +211,7 @@ describe('inventory and delivery hardening (route coverage and cross-brand matri
     expect(bad.map((r) => `${r.method.toUpperCase()} ${r.path} (${r.name})`)).toEqual([]);
   });
 
-  it('the only public routes are the three customer reads, none takes a brand id, none reveals stock counts', () => {
+  it('the only public routes are the four customer reads, none takes a brand id, none reveals stock counts', () => {
     const others = routes.filter((r) => r.path.startsWith('delivery/'));
     expect(others.map((r) => r.path).sort()).toEqual([...PUBLIC_PATHS].sort());
     const bad = others.filter((r) => !r.isPublic || r.path.includes(':brandId'));

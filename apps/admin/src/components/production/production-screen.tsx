@@ -7,7 +7,14 @@ import { ReasonDrawer, useStaffNames } from '@/components/orders/shared';
 import { DataTable, PageHeader, SelectField, StatusTag, Toolbar } from '@/components/ui/kit';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { errorMessage, useCan } from '@/lib/auth';
-import { PRODUCTION_STATUSES, type ProductionTask, textOf, words } from '@/lib/commerce';
+import {
+  PRODUCTION_STATUSES,
+  type ProductionTask,
+  dayText,
+  slotText,
+  textOf,
+  words,
+} from '@/lib/commerce';
 import { formatDateTime } from '@/lib/forms';
 import { NeedsBrand, useBrandApi, useBrandPlaces } from '@/lib/ops';
 
@@ -161,7 +168,7 @@ export function ProductionScreen() {
             loading={board.isPending}
             error={board.isError ? errorMessage(board.error, 'We could not load the tasks.') : null}
             onRetry={() => void board.refetch()}
-            empty="Nothing to prepare."
+            empty="Nothing to prepare. A product appears here only when it has a preparation time: open the product and set it under Selling rules."
             columns={[
               { id: 'due', header: 'Due', cell: (t) => formatDateTime(t.dueAt) },
               {
@@ -196,8 +203,9 @@ export function ProductionScreen() {
                       {t.order.number}
                     </Link>
                     <span className="block text-xs text-muted">
-                      {t.order.deliveryDate ?? '—'} {t.order.slotStart ?? ''}
-                      {t.order.slotEnd ? ` to ${t.order.slotEnd}` : ''}
+                      {t.order.deliveryDate
+                        ? `Deliver ${dayText(t.order.deliveryDate)}, ${slotText(t.order.slotStart, t.order.slotEnd)}`
+                        : '—'}
                     </span>
                     {t.order.giftMessage && (
                       <span className="block text-xs text-muted">Card: {t.order.giftMessage}</span>

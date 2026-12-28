@@ -80,11 +80,16 @@ export function ItemName({
 }) {
   const { nameOf } = useProducts(brandId);
   const variations = useVariations(brandId, item.variationId ? item.productId : null);
-  const sku = variations.data?.find((v) => v.id === item.variationId)?.sku;
+  const size = variations.data?.find((v) => v.id === item.variationId)?.label;
   return (
     <>
       {item.productId ? nameOf(item.productId) : 'Unknown product'}
-      {item.variationId && <span className="text-muted"> · {sku ?? 'variation'}</span>}
+      {item.variationId && (
+        <span className="text-muted">
+          {' '}
+          · {size ?? (variations.isPending ? '…' : 'size no longer exists')}
+        </span>
+      )}
     </>
   );
 }
@@ -113,6 +118,7 @@ export function StockScreen() {
     <>
       <PageHeader
         title="Stock"
+        lede="How many of each item every branch has. Reserved units are held for orders and checkouts in progress; Available is what can still be sold."
         actions={
           canAdjust &&
           brandId && (
@@ -545,7 +551,7 @@ function TrackDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
           <option value="">Choose a variation</option>
           {variations.data?.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.sku}
+              {v.label}
             </option>
           ))}
         </SelectField>

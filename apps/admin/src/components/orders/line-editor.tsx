@@ -11,6 +11,8 @@ export interface DraftLine {
   productId: string;
   variationId: string;
   quantity: string;
+  /** The product comes in sizes or other variations, so one must be chosen. */
+  variable?: boolean;
   /** Per customization group: the chosen value ids, or the typed text. */
   answers: Record<string, { valueIds: string[]; text: string }>;
 }
@@ -28,6 +30,7 @@ export function toCartLines(lines: DraftLine[]) {
   return lines.map((l, i) => {
     const at = `Item ${i + 1}`;
     if (!l.productId) throw new Error(`${at}: choose a product.`);
+    if (l.variable && !l.variationId) throw new Error(`${at}: choose the size or option.`);
     const quantity = toInt(l.quantity);
     if (!quantity || quantity < 1)
       throw new Error(`${at}: quantity is a whole number, at least 1.`);
@@ -107,7 +110,8 @@ function LineRow({
 }) {
   const { products } = useProducts(brandId);
   const product = products.find((p) => p.id === line.productId);
-  const variations = useVariations(brandId, product?.type === 'VARIABLE' ? product.id : null);
+  const variable = product?.type === 'VARIABLE';
+  const variations = useVariations(brandId, variable ? line.productId : null);
   const options = useQuery({
     queryKey: ['ops', brandId, 'options', line.productId],
     enabled: !!line.productId,
@@ -127,7 +131,13 @@ function LineRow({
         label="Product"
         value={line.productId}
         onChange={(e) =>
-          onChange({ ...line, productId: e.target.value, variationId: '', answers: {} })
+          onChange({
+            ...line,
+            productId: e.target.value,
+            variable: products.find((p) => p.id === e.target.value)?.type === 'VARIABLE',
+            variationId: '',
+            answers: {},
+          })
         }
       >
         <option value="">Choose a product</option>
@@ -137,26 +147,32 @@ function LineRow({
           </option>
         ))}
       </SelectField>
-      {product?.type === 'VARIABLE' && (
-        <SelectField
-          label="Variation"
-          value={line.variationId}
-          onChange={(e) => onChange({ ...line, variationId: e.target.value })}
-        >
-          <option value="">Choose a variation</option>
-          {variations.data?.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.sku}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      <TextField
-        label="Quantity"
-        inputMode="numeric"
-        value={line.quantity}
-        onChange={(e) => onChange({ ...line, quantity: e.target.value })}
-      />
+      <div className="mt-4 grid items-start gap-x-3 gap-y-4 sm:grid-cols-[minmax(0,1fr)_8rem] [&>*]:!mt-0">
+        {variable ? (
+          <SelectField
+            label="Size or option"
+            value={line.variationId}
+            onChange={(e) => onChange({ ...line, variationId: e.target.value })}
+          >
+            <option value="">Choose…</option>
+            {variations.data
+              ?.filter((v) => v.active !== false)
+              .map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+          </SelectField>
+        ) : (
+          <span />
+        )}
+        <TextField
+          label="Quantity"
+          inputMode="numeric"
+          value={line.quantity}
+          onChange={(e) => onChange({ ...line, quantity: e.target.value })}
+        />
+      </div>
       {options.data?.groups.map((g) => {
         const name = `${label(g.translations, g.key)}${g.required ? ' (required)' : ''}`;
         if (g.type === 'SELECT' || g.type === 'RADIO') {

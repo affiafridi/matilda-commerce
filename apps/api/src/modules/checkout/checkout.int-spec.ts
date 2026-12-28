@@ -807,6 +807,14 @@ describe('checkout start (database)', () => {
       }),
     );
     expect(history.map((h) => h.toStatus)).toEqual(['PENDING', 'PARTIALLY_PAID', 'PAID']);
+    // Each receipt is one row of the money record, once, by bank transfer (step 9.3).
+    const entries = await scoped((tx) =>
+      tx.financeEntry.findMany({ where: { orderId }, orderBy: { amountMinor: 'asc' } }),
+    );
+    expect(entries.map((e) => [e.kind, e.method, e.amountMinor])).toEqual([
+      ['RECEIPT', 'BANK_TRANSFER', 10000],
+      ['RECEIPT', 'BANK_TRANSFER', 11500],
+    ]);
     // Nothing is left to pay.
     expect(
       await code(payments.recordManual(finance(), brandId, orderId, receipt('m4', 1), NOW)),

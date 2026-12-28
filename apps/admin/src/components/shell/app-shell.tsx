@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BarChart3,
   Boxes,
   ChevronDown,
   FileText,
@@ -13,6 +14,7 @@ import {
   ShoppingBag,
   Store,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -42,6 +44,8 @@ const ICONS: Record<NavIcon, ComponentType<{ size?: number; 'aria-hidden'?: bool
   products: Package,
   inventory: Boxes,
   customers: Users,
+  finance: Wallet,
+  reports: BarChart3,
   marketing: Megaphone,
   content: FileText,
   seo: Search,

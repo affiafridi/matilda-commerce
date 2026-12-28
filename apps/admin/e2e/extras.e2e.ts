@@ -44,10 +44,7 @@ test.describe('Extras', () => {
     await page.getByLabel('English', { exact: true }).fill(set);
 
     // A new choice with its own photo and price.
-    await page.getByRole('button', { name: 'Add a choice' }).click();
-    const panel = page.getByRole('dialog', { name: /Add a choice/ });
-    await shot('02-choice-kind');
-    await panel.getByRole('button', { name: /Something new/ }).click();
+    await page.getByRole('button', { name: 'Add a new choice' }).click();
     const choice = page.getByRole('dialog', { name: 'Add a new choice' });
     await choice.getByLabel('Upload a photo').setInputFiles({
       name: 'gold.png',
@@ -59,18 +56,17 @@ test.describe('Extras', () => {
       .getByLabel(/^Price/)
       .first()
       .fill('160');
-    await choice.getByRole('button', { name: 'Most a customer can add: one more' }).click();
+    await choice.getByRole('button', { name: 'Most per order line: one more' }).click();
     await shot('03-choice-new');
     await choice.getByRole('button', { name: 'Add choice' }).click();
 
     // One of the shop's products as a choice.
-    await page.getByRole('button', { name: 'Add a choice' }).click();
-    await page.getByRole('button', { name: /One of your products/ }).click();
+    await page.getByRole('button', { name: 'Add one of your products' }).click();
     const pick = page.getByRole('dialog', { name: 'Add one of your products' });
     await pick.getByLabel('Find a product').fill(vase);
     await shot('04-choice-product-search');
     await pick.getByRole('button', { name: new RegExp(vase) }).click();
-    await expect(pick.getByLabel('Name customers see')).toHaveValue(vase);
+    await expect(pick.getByText(vase)).toBeVisible();
     await shot('05-choice-product');
     await pick.getByRole('button', { name: 'Add choice' }).click();
 
@@ -104,7 +100,7 @@ test.describe('Extras', () => {
     const tab = page.getByRole('dialog', { name: 'Extras' });
     await expect(tab.getByRole('switch', { name: `Show ${set} on this product` })).toBeChecked();
     await tab.getByRole('button', { name: 'Add extras just for this product' }).click();
-    await tab.getByLabel('Name', { exact: true }).fill('Add a vase');
+    await tab.getByLabel('Heading customers see').fill('Add a vase');
     await shot('10-product-extras');
   });
 });
