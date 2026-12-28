@@ -62,7 +62,7 @@ Premium, editorial, restrained; never generic AI/SaaS styling (no excess gradien
 | Technical | [TECH-STACK](docs/TECH-STACK.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [FOLDER-STRUCTURE](docs/FOLDER-STRUCTURE.md), [DATABASE](docs/DATABASE.md), [API](docs/API.md) |
 | Domain | [MULTI-STORE](docs/MULTI-STORE.md), [ROLES-AND-PERMISSIONS](docs/ROLES-AND-PERMISSIONS.md), [CUSTOMER-AUTH](docs/CUSTOMER-AUTH.md), [PRODUCT-ENGINE](docs/PRODUCT-ENGINE.md), [INVENTORY](docs/INVENTORY.md), [CART-AND-CHECKOUT](docs/CART-AND-CHECKOUT.md), [PAYMENTS](docs/PAYMENTS.md), [DELIVERY](docs/DELIVERY.md), [ORDER-MANAGEMENT](docs/ORDER-MANAGEMENT.md) |
 | Experience | [MULTILINGUAL](docs/MULTILINGUAL.md), [ADMIN-PANEL](docs/ADMIN-PANEL.md), [SEO](docs/SEO.md), [CMS-AND-MARKETING](docs/CMS-AND-MARKETING.md), [NOTIFICATIONS](docs/NOTIFICATIONS.md), [DESIGN-SYSTEM](docs/DESIGN-SYSTEM.md) |
-| Quality/Ops | [SECURITY](docs/SECURITY.md), [PERFORMANCE](docs/PERFORMANCE.md), [TESTING](docs/TESTING.md), [DEPLOYMENT](docs/DEPLOYMENT.md) |
+| Quality/Ops | [SECURITY](docs/SECURITY.md), [PERFORMANCE](docs/PERFORMANCE.md), [TESTING](docs/TESTING.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [RUNBOOK](docs/RUNBOOK.md) |
 | Project mgmt | [ROADMAP](docs/ROADMAP.md), [PROGRESS](docs/PROGRESS.md), [DECISIONS](docs/DECISIONS.md), [CHANGELOG](docs/CHANGELOG.md) |
 
 ## Conventions for docs

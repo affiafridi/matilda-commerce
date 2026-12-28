@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  - 'infrastructure/migrate'
 
 onlyBuiltDependencies:
   - '@nestjs/core'
@@ -16,3 +17,5 @@ overrides:
   cross-spawn: 7.1.2
   # SQL injection fix (GHSA-f763-mv98-7rv9); reached only through the Prisma CLI, which this project uses with PostgreSQL.
   mysql2: 3.27.0
+  # Build-time plugins (webpack, SWC) that the Sentry Node library lists but never loads when running.
+  '@sentry/node>@sentry/bundler-plugins': '-'

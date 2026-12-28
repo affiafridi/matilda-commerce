@@ -35,7 +35,7 @@ const view = (r: Redirect) => ({
 });
 
 /** A target on the site is spelled like every other address; its query and anchor are kept. */
-function normalizeTarget(to: string): string {
+export function normalizeTarget(to: string): string {
   if (!to.startsWith('/')) return to;
   const at = to.search(/[?#]/);
   return at < 0 ? normalizeSitePath(to) : `${normalizeSitePath(to)}${to.slice(at)}`;

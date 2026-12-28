@@ -60,12 +60,29 @@ export const envSchema = z
     QUOTE_SIGNING_SECRET: z.string().min(32).optional(),
     // Public base URL of the admin app, used in invite and reset links.
     ADMIN_BASE_URL: z.url().default('http://localhost:3001'),
-    // Media storage adapter (D3-09). Local disk for development; the Cloudflare R2 adapter is added
-    // with the deployment setup. The folder is private: files are served only through the API.
-    MEDIA_STORAGE: z.enum(['local']).default('local'),
+    // Media storage adapter (D3-09): local disk (development, or one server with a kept volume) or
+    // Cloudflare R2 (D10-01). Either way it is private: files are served only through the API.
+    MEDIA_STORAGE: z.enum(['local', 'r2']).default('local'),
+    // R2 (MEDIA_STORAGE=r2): a private bucket and an API token limited to it (object read and write).
+    R2_ACCOUNT_ID: z
+      .string()
+      .regex(/^[0-9a-f]{32}$/, 'The 32-character Cloudflare account ID')
+      .optional(),
+    R2_ACCESS_KEY_ID: z.string().min(16).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(32).optional(),
+    R2_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'An R2 bucket name')
+      .optional(),
+    // Only for a bucket in a jurisdiction (e.g. https://<account>.eu.r2.cloudflarestorage.com).
+    R2_ENDPOINT: z.url().optional(),
     MEDIA_LOCAL_DIR: z.string().min(1).default('.media'),
     // Nightly audit seals (D10-08): keep this folder with the backups, off the server.
     AUDIT_SEAL_DIR: z.string().min(1).default('.audit-seals'),
+    // Error tracking (Sentry): off unless set. The environment defaults to NODE_ENV.
+    SENTRY_DSN: z.url().optional(),
+    SENTRY_ENVIRONMENT: z.string().min(1).optional(),
+    SENTRY_RELEASE: z.string().min(1).optional(),
     MEDIA_MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(52_428_800).default(10_485_760),
   })
   .superRefine((env, ctx) => {
@@ -102,6 +119,18 @@ export const envSchema = z
           path: ['ADMIN_BASE_URL'],
           message: 'Must be the real admin address (it is used in invite and reset links)',
         });
+      }
+    }
+    if (env.MEDIA_STORAGE === 'r2') {
+      for (const key of [
+        'R2_ACCOUNT_ID',
+        'R2_ACCESS_KEY_ID',
+        'R2_SECRET_ACCESS_KEY',
+        'R2_BUCKET',
+      ] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Required when MEDIA_STORAGE=r2' });
+        }
       }
     }
     if (env.DEV_SKIP_MFA && env.NODE_ENV !== 'development') {

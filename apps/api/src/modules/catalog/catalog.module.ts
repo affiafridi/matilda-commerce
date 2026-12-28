@@ -9,6 +9,7 @@ import { AdminMediaController, PublicMediaController } from './media/media.contr
 import { PublicCatalogController } from './public/public-catalog.controller';
 import { PublicCatalogService } from './public/public-catalog.service';
 import { MediaService } from './media/media.service';
+import { R2MediaStorage } from './media/r2-storage';
 import { MEDIA_STORAGE, LocalMediaStorage } from './media/storage';
 import { APP_ENV, type Env } from '../../config/env';
 import { AdminAttributesController, AdminTaxonomyController } from './catalog.controllers';
@@ -50,7 +51,16 @@ import { VariationsService } from './variations.service';
     {
       provide: MEDIA_STORAGE,
       inject: [APP_ENV],
-      useFactory: (env: Env) => new LocalMediaStorage(env.MEDIA_LOCAL_DIR),
+      useFactory: (env: Env) =>
+        env.MEDIA_STORAGE === 'r2'
+          ? new R2MediaStorage({
+              accountId: env.R2_ACCOUNT_ID!,
+              accessKeyId: env.R2_ACCESS_KEY_ID!,
+              secretAccessKey: env.R2_SECRET_ACCESS_KEY!,
+              bucket: env.R2_BUCKET!,
+              ...(env.R2_ENDPOINT && { endpoint: env.R2_ENDPOINT }),
+            })
+          : new LocalMediaStorage(env.MEDIA_LOCAL_DIR),
     },
   ],
   exports: [PublicCatalogService, MEDIA_STORAGE],

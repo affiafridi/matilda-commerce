@@ -5,6 +5,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { configureApp, GLOBAL_PREFIX } from './app.setup';
 import { loadEnv } from './config/env';
+import { startErrorReports } from './observability/error-reports';
 
 async function bootstrap(): Promise<void> {
   try {
@@ -13,6 +14,7 @@ async function bootstrap(): Promise<void> {
     // .env is optional; variables may come from the real environment.
   }
   const env = loadEnv();
+  startErrorReports(env);
 
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));

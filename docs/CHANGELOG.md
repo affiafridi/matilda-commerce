@@ -14,6 +14,8 @@ Step 10.3: production images for the API, storefront and admin from one `Dockerf
 
 Step 10.10, first part: the audit log is sealed every night (D10-08), one chained SHA-256 fingerprint per UTC day with a copy of its entries in `AUDIT_SEAL_DIR` (`/data/audit-seals` in the API image); `pnpm --filter @matilda/api audit:verify` checks the database and the copies against the seals. The admin sends a Content-Security-Policy, Cross-Origin-Opener-Policy and, in production, Strict-Transport-Security. See [SECURITY](SECURITY.md#audit-approved).
 
+Launch pieces (2026-12-28): a loader for the approved redirect map; Cloudflare R2 picture storage with a copy command; Sentry error tracking in all three apps with personal data removed; an encrypted off-host backup image and a restore check (`infrastructure/backup`); [RUNBOOK](RUNBOOK.md); and a separate migrations image (`--target migrate`), so the API image no longer carries the Prisma CLI (1.1 GB to 752 MB).
+
 Step 10.12, first part: the old matildaflower.com sitemap (152 addresses) crawled into a proposed redirect map for the owner to approve. See [migration](migration/README.md).
 
 ## 2026-12-24 — Phase 9 review: access, cash and export fixes

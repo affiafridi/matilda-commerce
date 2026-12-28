@@ -1,9 +1,12 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { useEffect } from 'react';
 import { translator } from '@/i18n';
+import { reportError } from '@/lib/report-error';
 
-export default function Failed({ reset }: { reset: () => void }) {
+export default function Failed({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => reportError(error), [error]);
   const { lang } = useParams<{ lang: string }>();
   const t = translator(lang);
   return (
