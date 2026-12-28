@@ -2,6 +2,10 @@
 
 Records important project changes. Newest first.
 
+## 2026-12-28 — Git and GitHub workflow for Claude Code
+
+[CLAUDE.md](../CLAUDE.md) now holds the owner's Git and GitHub workflow for this project: feature branches, checks before a push, pull requests, and merging or deploying only with the owner's approval. A Claude Code hook (`.claude/hooks/guard-git.mjs`) blocks pushes to `main`, `master` and `production`, force pushes and visibility changes, and asks before a merge. Its tests run with `node --test .claude/hooks/guard-git.test.mjs`. No application code changed.
+
 ## 2026-12-26 — Phase 9 approved, Phase 10 started
 
 The owner approved Phase 9 and the Phase 10 plan (testing and Matilda Flower launch); see [DECISIONS](DECISIONS.md).

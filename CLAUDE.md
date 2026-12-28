@@ -53,6 +53,79 @@ Premium, editorial, restrained; never generic AI/SaaS styling (no excess gradien
 - Update docs when behavior changes; update `PROGRESS.md` after each task, `DECISIONS.md` for architectural decisions, `CHANGELOG.md`, and keep `ROADMAP.md` current.
 - Report incomplete work and known issues accurately. A UI existing is not "done".
 
+## Git and GitHub workflow (this project only)
+
+Owner's standing instruction (2026-12-28). It applies in every session in this repository, without being asked for again, and to no other project. The rules above stay in force: review gates, phase approvals and docs updates come first.
+
+### When it applies
+
+- **Development work** ("fix this", "implement", "update the design", "optimize", "complete this task"): do the whole flow below without separate requests for the branch, commits, push or pull request.
+- **Questions, ideas, reviews, investigations:** no branches, commits, issues or pull requests.
+- **"Local only":** no push and no pull request.
+- If GitHub access is missing, finish the safe local work and say what remains.
+
+### Before starting
+
+1. Check the branch, working tree, remote, open pull requests and related issues; fetch.
+2. Keep all uncommitted or unpushed work. Never overwrite, discard or commit work that is not part of the task. The owner also works on another computer, so a remote branch can hold newer commits.
+3. Continue the task's own branch if it has one and its pull request is still open. Otherwise branch from the latest `origin/main`. Never reuse a branch whose pull request is merged; check it first for commits that never reached `main` and report them.
+
+### Branches
+
+- `main` is the default branch and changes only through pull requests. There is no separate development branch.
+- Name: `type/short-name` with `feature`, `fix`, `refactor`, `performance`, `security`, `docs` or `chore`, for example `feature/ccavenue-payment`, `fix/checkout-validation`. Work on an approved phase step may use `phase-10-short-name`.
+- One branch and one pull request per task. Small follow-up edits go to the same ones.
+
+### Commits
+
+- Conventional Commits in the style already used here: `feat: cash on delivery from rider to branch (phase 9 step 9.4)`. A scope is optional: `fix(checkout): ...`.
+- Commit when a part is complete and checked. Read the full diff first and stage files by name, never everything blindly.
+- Never commit secrets, `.env` files, keys, database dumps or `data/`. This repository's visibility can be public: treat every push as published.
+- Keep the configured Git identity. Never invent authors or co-authors, change timestamps, or make empty or artificially split commits.
+
+### Checks before a push
+
+| Change | Run |
+|---|---|
+| Any code | `pnpm check` (format, lint, types, unit tests, builds) |
+| Database, API or permissions | also `pnpm test:int` (needs `pnpm docker:up`) |
+| `schema.prisma` or migrations | also `pnpm --filter @matilda/api exec prisma validate`, and read the migration SQL |
+| Dependencies | also `pnpm audit --audit-level high` |
+| Storefront or admin screens | also that app's `test:e2e`, when a browser is available |
+| `.claude/hooks` | `node --test .claude/hooks/guard-git.test.mjs` |
+
+Documentation-only changes need only a diff review. Fix what the change broke, and report older failures separately. Never say a check passed if it was not run, and never disable a test or CI check to get a pass. No destructive database command and no production migration without the owner's explicit approval.
+
+### Pull requests
+
+- The owner has authorized pushing feature branches and opening pull requests to `main` in this repository for requested work. Before pushing, check whether the push or pull request would start a deployment; if it would, ask first. On 2026-12-28 the only GitHub workflow was `Checks`, which deploys nothing. Google Cloud triggers are not visible from the repository.
+- Update the open pull request if there is one, otherwise create one. Use the repository's template if one is added.
+- Contents, only where they apply: summary, purpose, changes, testing done, database changes, security, deployment needs, related issues, breaking changes. Keep it short.
+- Then follow the `Checks` run and report failures.
+
+### Merging and production
+
+- Never merge without the owner's explicit approval of that pull request. When approved: confirm checks and reviews, use a merge commit (as pull requests 1 and 2 did), confirm it worked, update local `main` with a fast-forward, and delete the finished branch only if everything in it is in `main`.
+- Never deploy to production without explicit approval.
+- Never force push, bypass branch protection, delete unrelated branches or files, reset or discard existing work, or change repository visibility or GitHub security settings.
+- `.claude/hooks/guard-git.mjs` blocks pushes to `main`, `master` and `production`, force pushes and visibility changes, and asks before a merge. Do not work around it. It covers only commands Claude runs, so it does not replace branch protection on GitHub.
+
+### Contribution quality and achievements
+
+- Real work comes first. Never create issues, pull requests, commits, stars or activity to earn a GitHub achievement, and never lower quality or skip a review for one.
+- Mention an opportunity only when it is real: a low-risk change that may be merged without review (YOLO), an issue solved within minutes (Quickdraw), true pair work with another person (Pair Extraordinaire; AI help does not count), a GitHub Discussion the owner could answer (Galaxy Brain; draft on request, never post), a reusable tool worth open-sourcing (Starstruck; never company or client code without approval), a dependency worth sponsoring (Public Sponsor; never pay).
+- Tier numbers are community estimates. Give progress only when it changes, and separate counted figures from guesses.
+- Suggest documentation, changelog and setup improvements when the work shows they are needed.
+
+### Report after a finished task
+
+Short, leaving out lines that do not apply: Project, Task, Branch, Commits, Files changed, Tests, Build, Security checks, Pull request URL, CI status, Merge status, Deployment status, Achievement opportunity, Next action required.
+
+### Turning it off
+
+- For one task: the owner says "local only", "no pull request" or "skip the Git workflow".
+- For the guard on one computer: `"disableAllHooks": true` in `.claude/settings.local.json` (not committed). Only the owner does this.
+
 ## Documentation map
 
 | Area | File |
