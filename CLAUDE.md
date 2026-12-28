@@ -53,6 +53,106 @@ Premium, editorial, restrained; never generic AI/SaaS styling (no excess gradien
 - Update docs when behavior changes; update `PROGRESS.md` after each task, `DECISIONS.md` for architectural decisions, `CHANGELOG.md`, and keep `ROADMAP.md` current.
 - Report incomplete work and known issues accurately. A UI existing is not "done".
 
+## Git and GitHub workflow
+
+Set by the owner on 2026-12-28 for this project only. Claude follows it in every session without being reminded. Where it differs from Claude Code's general habits, it wins. The phase plans, review gates and the rules above still apply: a pull request is how work is handed in, not an approval.
+
+**When it applies.** Development work, such as a feature, fix, improvement, refactor or design change, an approved phase step, or "complete this task". Claude then handles the branch, commits, push and pull request without being asked separately.
+- Not for questions, explanations, ideas, reviews or investigations: no branches, commits, issues or pull requests for those.
+- "Local only", "don't push" or "no git" for a task means commit at most, with no push or pull request.
+- "Don't commit" means leave the changes uncommitted.
+
+**Repository facts** (check again when they may have changed):
+- `origin` is `https://github.com/affiafridi/matilda-commerce`, a **public** repository: everything committed is world-readable.
+- The default branch is `main`. It changes only through pull requests the owner merges on GitHub, as a merge commit; #1 and #2 were merged that way.
+- No pull request template and no CONTRIBUTING file exist.
+- What a push triggers: `.github/workflows/checks.yml` runs on every pull request and on pushes to `main`, and GitGuardian scans pull requests. **Nothing deploys yet.** When step 10.4 adds deployment, record here which branch deploys where, and ask before any push that would reach production.
+- GitHub CLI (`gh`) is not installed (2026-12-28). Until it is, open pull requests with the Claude app's "Create PR" action, or give the owner the compare link `https://github.com/affiafridi/matilda-commerce/compare/main...<branch>`.
+
+**Before starting.**
+- Check `git status` and the current branch, `git fetch origin --prune`, and the open pull requests.
+- Keep any uncommitted work and never stage changes that aren't part of the task. If unrelated changes are in the way, ask.
+
+**Branches.**
+- Never commit to, push to or force-push `main`, `master` or `production`.
+- One branch per task. Continuing the same task reuses its branch and its pull request.
+- New work starts from an up-to-date `origin/main` and is named by type: `feature/…`, `fix/…`, `refactor/…`, `perf/…`, `security/…`, `docs/…`, `test/…`, `chore/…`. Phase-sized work keeps the `phase-<n>-<name>` style.
+- Ongoing Phase 10 work stays on `phase-8-storefront` (a historical name) until its open commits are merged; after that, new tasks branch from `main`.
+- If a task needs work that isn't merged yet, branch from that branch and say so in the pull request.
+
+**Commits.**
+- Commit when a task, or an approved phase step, reaches a complete and checked point. One commit per such point: no empty commits, no commits split up to look busy.
+- During back-to-back phase work, commit each finished step without asking, and push once at the end of the turn.
+- Read the whole diff first. Stage files by name; use `git add -A` only when every change in the tree belongs to the task.
+- Never commit `.env*` other than `.env.example`, keys, tokens, passwords, database dumps (`data/` is ignored for this), backup or drill files, or the owner's own import files. Scan the staged diff for secrets before every commit.
+- Messages follow the repository's Conventional Commits style (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `perf:`, `chore:`, optional scope such as `fix(checkout):`), with plain-language subjects.
+- Use the configured Git identity (Affi Afridi, linked to `affiafridi` on GitHub) and never change it.
+- Keep the `Co-Authored-By: Claude …` line Claude Code adds: it is accurate, and GitHub shows it as the `claude` account. Add another co-author only for a real person who worked on the change, with the name and email the owner gives.
+- Never amend or rewrite pushed commits, change commit dates, or create activity for its own sake.
+
+**Checks before pushing.** Use the project's pnpm scripts.
+- Every time: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and the unit tests of the apps touched (`pnpm test`, or one package's tests).
+- When relevant:
+  - the production build (`pnpm build`) when Next.js pages or config change;
+  - `node infrastructure/docker/check.mjs` (with `DOCKER_CONTEXT=default`) when the Dockerfile or compose files change;
+  - `prisma validate` and a read-through of the migration when the schema changes;
+  - `pnpm audit --audit-level high` when dependencies change.
+- The database tests (`pnpm test:int`, 20+ minutes) and the Playwright suites run only when the change touches that area. Say why first, as the owner prefers; GitHub's checks run them on every pull request anyway.
+- Fix problems the change caused, and report problems that were already there separately. Never claim a check passed if it didn't run. Never skip or disable a test or CI step to get green.
+- Never run destructive database commands (`migrate reset`, drops, truncates) or migrations against anything other than the local development database without the owner's explicit approval.
+
+**Push and pull request.**
+- After the commits and checks, push the task branch (`git push -u origin <branch>`).
+- If the branch already has an open pull request, the push updates it; update its description if the scope grew.
+- Otherwise open one into `main`, one per task: never one for each small edit within the same task. Its body covers, briefly and only where relevant:
+  - summary and purpose
+  - changes
+  - testing done
+  - database changes
+  - security
+  - deployment needs
+  - related issues
+  - breaking changes
+- Then read its checks, report failures, and fix the ones the change caused.
+- The owner authorized these pushes and pull requests for this repository on 2026-12-28.
+
+**Merging.** Only with the owner's explicit approval in chat for that pull request.
+1. Check that required checks and reviews have passed.
+2. Merge with a merge commit, and confirm the merge.
+3. Update local `main` with `git switch main && git pull --ff-only`, keeping unrelated local work.
+4. Delete the task branch only if the owner agrees.
+
+Never bypass branch protection or change repository visibility, security or other GitHub settings.
+
+**Guard hook.** `.claude/settings.json` runs `.claude/hooks/guard-git-push.mjs` before each of Claude's shell commands. It blocks pushes to `main`, `master` or `production`, including when one of them is the current branch, and blocks force, mirror, `--all` and delete pushes of those branches. It doesn't affect the owner's own terminal or GitHub. To pause it, set `"disableAllHooks": true` in `.claude/settings.local.json` (not committed), or remove the entry from `.claude/settings.json`.
+
+**Completion report.** After a development task, end with a short report. Leave out lines that don't apply.
+- Project
+- Task
+- Branch
+- Commits
+- Files changed
+- Tests
+- Build
+- Security checks
+- Pull request
+- CI status
+- Merge status
+- Deployment status
+- Achievement note (only when there is a real one)
+- Next action
+
+**GitHub achievements, honestly.** Earn them only through real work, never at the cost of quality, security or the owner's reputation. Thresholds are community estimates; GitHub publishes no full rules.
+- *Pull Shark:* earned. On 2026-12-28 two pull requests had been merged. The next tiers are reported at 16, 128 and 1,024 merged pull requests; using pull requests for all work gets there naturally.
+- *Quickdraw* (closing within 5 minutes) and *YOLO* (merging without a review): mention a genuine chance; never create issues or pull requests, or merge, just for a badge. Merging stays the owner's call.
+- *Pair Extraordinaire:* only real co-authors count. Don't count the Claude line toward it.
+- *Galaxy Brain, Starstruck, Public Sponsor:*
+  - Suggest discussions to answer, reusable open-source ideas or projects worth sponsoring when genuinely relevant.
+  - Never post answers or pay for anything without the owner's approval.
+  - Never publish this project's code elsewhere without the owner's approval.
+  - Never use stars bought, traded or faked.
+- Mention progress only when something changed; don't explain the achievements after every task.
+
 ## Documentation map
 
 | Area | File |
