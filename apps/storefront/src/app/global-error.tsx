@@ -1,12 +1,15 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 import { translator } from '@/i18n';
+import { reportError } from '@/lib/report-error';
 import '@/styles/shell.css';
 import '@/styles/extra.css';
 
 /** Shown when the layout itself fails, for example while the shop's data cannot be reached. */
-export default function GlobalError({ reset }: { reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => reportError(error), [error]);
   const lang = usePathname()?.split('/')[1] === 'ar' ? 'ar' : 'en';
   const t = translator(lang);
   return (

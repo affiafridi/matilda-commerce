@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { type ConnectionOptions, Queue, Worker, type Processor } from 'bullmq';
 import { APP_ENV, type Env } from '../../config/env';
+import { reportError } from '../../observability/error-reports';
 
 /** Turns `redis://[user:pass@]host:port[/db]` into BullMQ connection options. */
 export function redisConnection(url: string): ConnectionOptions {
@@ -52,6 +53,7 @@ export class JobsService implements OnApplicationShutdown {
 
   worker<T = unknown, R = unknown>(name: string, processor: Processor<T, R>): Worker<T, R> {
     const w = new Worker<T, R>(name, processor, { connection: this.connection() });
+    w.on('failed', (_job, error) => reportError(error, { queue: name }));
     this.workers.push(w as Worker);
     return w;
   }

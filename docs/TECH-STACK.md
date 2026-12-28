@@ -55,7 +55,7 @@ Phase numbers are **[Proposed]**; see [ROADMAP.md](ROADMAP.md).
 | Tooling | TypeScript 5.9, ESLint 9 (flat config) + `typescript-eslint` + `eslint-config-next`, Prettier 3 |
 | Testing | Jest 30 + ts-jest + supertest (API); `node:test` (packages, frontends) |
 
-**Installed in Phase 4 step 4.1:** BullMQ (Redis connection through its own client). **Installed in Phase 7 step 7.3:** `sanitize-html` (server-side HTML sanitizer, D7-05). **Installed in Phase 7 step 7.11:** TipTap 3 (`@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`) in the admin. **Not yet installed (introduced when needed):** TanStack Query/Table, React Hook Form, Zustand, next-intl, shadcn/ui, Motion, Recharts, Socket.IO, Sentry, Playwright, Argon2 library. See [DECISIONS](DECISIONS.md) D-014 to D-020 for version rationale.
+**Installed in Phase 4 step 4.1:** BullMQ (Redis connection through its own client). **Installed in Phase 7 step 7.3:** `sanitize-html` (server-side HTML sanitizer, D7-05). **Installed in Phase 7 step 7.11:** TipTap 3 (`@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`) in the admin. **Installed in Phase 10:** Playwright and axe-core for the storefront browser tests (10.1); Sentry (`@sentry/node` in the API, `@sentry/nextjs` in the two web apps, off unless `SENTRY_DSN` is set; its bundler plugins are left out of the API's install); `aws4fetch` (MIT, no dependencies, recommended by Cloudflare) to sign requests to Cloudflare R2 instead of the much larger AWS SDK. **Not yet installed (introduced when needed):** TanStack Query/Table, React Hook Form, Zustand, next-intl, shadcn/ui, Motion, Recharts, Socket.IO. See [DECISIONS](DECISIONS.md) D-014 to D-020 for version rationale.
 
 ## Rules
 

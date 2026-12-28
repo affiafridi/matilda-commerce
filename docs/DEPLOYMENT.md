@@ -36,7 +36,7 @@ Browser tests are not part of the run yet: they use Microsoft Edge on Windows to
 
 One `Dockerfile` at the root builds three images (`--target api`, `storefront`, `admin`) on Node 24. Each runs as the unprivileged `node` user, has a health check, and stops at start-up with a list of what is missing when a setting is absent or still a placeholder: the API in staging and production needs the database, Redis, the encryption key ring, the proxy secret, the password pepper, the quote signing key and the real admin address; the storefront needs the API address and the proxy secret; the admin needs the API address.
 
-- **API image:** `node dist/main.js` serves the API and runs its background jobs. Migrations are their own step with the same image: `node node_modules/prisma/build/index.js migrate deploy` with `MIGRATION_DATABASE_URL` (owner role), then `node dist/cli/seed.js bootstrap` on a new database. Uploaded pictures are stored in `/data/media`, which must be a persistent volume until media moves to object storage. The nightly audit seals (D10-08) are written to `/data/audit-seals`, also a persistent volume, and must be copied off the server with the database backups; `node dist/cli/audit-seal.js verify <copy>` checks a copy.
+- **API image:** `node dist/main.js` serves the API and runs its background jobs; `node dist/cli/seed.js bootstrap` loads the reference data into a new database. **Migrations image** (`--target migrate`): only the Prisma CLI, the schema and the migrations; it runs `prisma migrate deploy` with `MIGRATION_DATABASE_URL` (owner role) as its own step before a release. Keeping the CLI out of the API image takes it from 1.1 GB to the size measured in [PROGRESS](PROGRESS.md). Uploaded pictures are stored in `/data/media` while `MEDIA_STORAGE=local`, a persistent volume; with `MEDIA_STORAGE=r2` they live in a private Cloudflare R2 bucket ([RUNBOOK](RUNBOOK.md#pictures-on-cloudflare-r2)). The nightly audit seals (D10-08) are written to `/data/audit-seals`, also a persistent volume, and must be copied off the server with the database backups; `node dist/cli/audit-seal.js verify <copy>` checks a copy.
 - **Storefront and admin images:** Next.js standalone servers. Their forwarding rules to the API are fixed when the image is built, from the `API_INTERNAL_URL` build argument (default `http://api:4000`), so every environment must reach the API under that internal name; the same address is also given at run time.
 - **Health addresses:** API `/api/v1/health` (running) and `/api/v1/health/ready` (database and Redis reachable); storefront and admin `/api/health` (running, without calling the API).
 
@@ -51,6 +51,8 @@ Per-brand domains map to the trusted domain→brand configuration ([MULTI-STORE]
 Run `pnpm --filter @matilda/api media:avif` once, so pictures uploaded before AVIF existed get their AVIF copies (it skips the ones that have them, so it is safe after a restore too).
 
 ## Backups and DR
+
+The off-host backup image and the restore check are in `infrastructure/backup`; how to run them, and the other jobs done by hand, are in the [RUNBOOK](RUNBOOK.md).
 
 Daily full + frequent WAL/PITR if supported; off-site encrypted copies; retention policy **[Open]**; RPO/RTO targets **[Open]**; restore drills ([TESTING](TESTING.md)); R2 object versioning.
 

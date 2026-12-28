@@ -1,0 +1,9 @@
+{
+  "name": "@matilda/migrate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Prisma CLI for the migrations image only (Dockerfile target migrate), pinned by the lockfile like everything else.",
+  "dependencies": {
+    "prisma": "7.10.1"
+  }
+}

@@ -3,6 +3,7 @@
 #   docker build --target api        -t matilda-api .
 #   docker build --target storefront -t matilda-storefront .
 #   docker build --target admin      -t matilda-admin .
+#   docker build --target migrate    -t matilda-migrate .
 # One image per app, built once and promoted from staging to production unchanged. No settings or
 # secrets are baked in, except the API's internal address in the two web apps (API_INTERNAL_URL,
 # build argument, default http://api:4000): Next.js fixes its forwarding rules at build time, so
@@ -26,18 +27,20 @@ RUN pnpm --filter @matilda/api build
 
 FROM build AS storefront-build
 ARG API_INTERNAL_URL=http://api:4000
-ENV NEXT_OUTPUT=standalone API_INTERNAL_URL=${API_INTERNAL_URL}
+# Browser error tracking is fixed at build time too; leave empty to build without it.
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ENV NEXT_OUTPUT=standalone API_INTERNAL_URL=${API_INTERNAL_URL} NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
 RUN pnpm --filter @matilda/storefront build
 
 FROM build AS admin-build
 ARG API_INTERNAL_URL=http://api:4000
-ENV NEXT_OUTPUT=standalone API_INTERNAL_URL=${API_INTERNAL_URL}
+# Browser error tracking is fixed at build time too; leave empty to build without it.
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ENV NEXT_OUTPUT=standalone API_INTERNAL_URL=${API_INTERNAL_URL} NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
 RUN pnpm --filter @matilda/admin build
 
-# ---- the API's production packages only (no build tools or test libraries) ----
-FROM ${NODE_IMAGE} AS api-deps
-ENV CI=true
-RUN corepack enable
+# ---- production packages: the API's, and the Prisma CLI for the migrations image ----
+FROM ${NODE_IMAGE} AS manifests
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
@@ -49,23 +52,51 @@ COPY packages/config/package.json packages/config/
 COPY packages/types/package.json packages/types/
 COPY packages/ui/package.json packages/ui/
 COPY packages/validation/package.json packages/validation/
+COPY infrastructure/migrate/package.json infrastructure/migrate/
+
+FROM manifests AS api-deps
+ENV CI=true
+RUN corepack enable
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter "@matilda/api..."
+# The Prisma client lists the CLI and TypeScript as optional extras, and pnpm links them because
+# the workspace has them; the running API never loads them (they live in the migrations image).
+RUN rm -rf node_modules/.pnpm/prisma@* node_modules/.pnpm/@prisma+dev@* \
+      node_modules/.pnpm/@prisma+studio-core@* node_modules/.pnpm/@electric-sql+* \
+      node_modules/.pnpm/effect@* node_modules/.pnpm/typescript@* \
+ && find node_modules/.pnpm -maxdepth 4 -type l \( -name prisma -o -name typescript \) -delete
 
-# ---- API: the web server and its background jobs; migrations run as their own step ----
-#   docker run ... matilda-api                                   (the API)
-#   docker run ... matilda-api node node_modules/prisma/build/index.js migrate deploy
+FROM manifests AS migrate-deps
+ENV CI=true
+RUN corepack enable
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --prod --filter @matilda/migrate
+
+# ---- migrations, as their own step before a release (owner role in MIGRATION_DATABASE_URL) ----
+#   docker build --target migrate -t matilda-migrate .
+FROM ${NODE_IMAGE} AS migrate
+ENV NODE_ENV=production
+WORKDIR /repo
+COPY --from=migrate-deps --chown=node:node /repo ./
+COPY --chown=node:node apps/api/prisma infrastructure/migrate/prisma
+COPY --chown=node:node apps/api/prisma.config.ts infrastructure/migrate/
+WORKDIR /repo/infrastructure/migrate
+USER node
+CMD ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+
+# ---- API: the web server and its background jobs ----
+#   docker run ... matilda-api                                    (the API)
+#   docker run ... matilda-api node dist/cli/seed.js bootstrap    (reference data, new database)
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000 MEDIA_LOCAL_DIR=/data/media AUDIT_SEAL_DIR=/data/audit-seals
 WORKDIR /repo
 COPY --from=api-deps --chown=node:node /repo ./
+COPY --from=api-build --chown=node:node /repo/packages/commerce/dist packages/commerce/dist
 COPY --from=api-build --chown=node:node /repo/packages/types/dist packages/types/dist
 COPY --from=api-build --chown=node:node /repo/packages/validation/dist packages/validation/dist
 COPY --from=api-build --chown=node:node /repo/apps/api/dist apps/api/dist
-COPY --from=api-build --chown=node:node /repo/apps/api/prisma apps/api/prisma
-COPY --from=api-build --chown=node:node /repo/apps/api/prisma.config.ts apps/api/
-# Uploaded pictures until media moves to object storage: mount a persistent volume here.
-# Nightly audit seals: a persistent volume too, copied off the server with the backups.
+# Uploaded pictures while MEDIA_STORAGE=local, and the nightly audit seals (copied off the server
+# with the backups): persistent volumes.
 RUN mkdir -p /data/media /data/audit-seals && chown node:node /data/media /data/audit-seals
 VOLUME ["/data/media", "/data/audit-seals"]
 WORKDIR /repo/apps/api

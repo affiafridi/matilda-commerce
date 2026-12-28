@@ -31,26 +31,28 @@ services:
       interval: 3s
       retries: 30
 
-  # Migrations and the reference data (countries, languages, brands) as their own step.
+  # Migrations as their own step, then the reference data (countries, languages, brands).
   migrate:
-    image: matilda-api:check
-    build: { context: ../.., target: api }
+    image: matilda-migrate:check
+    build: { context: ../.., target: migrate }
     depends_on: { postgres: { condition: service_healthy } }
     environment:
       MIGRATION_DATABASE_URL: postgresql://matilda_owner:${CHECK_OWNER_PASSWORD}@postgres:5432/matilda_dev
-    command:
-      [
-        'sh',
-        '-c',
-        'node node_modules/prisma/build/index.js migrate deploy && node dist/cli/seed.js bootstrap',
-      ]
+
+  seed:
+    image: matilda-api:check
+    build: { context: ../.., target: api }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://matilda_owner:${CHECK_OWNER_PASSWORD}@postgres:5432/matilda_dev
+    command: ['node', 'dist/cli/seed.js', 'bootstrap']
 
   api:
     image: matilda-api:check
-    # Built by the migrate service above; never fetched from a registry.
+    # Built by the seed service above; never fetched from a registry.
     pull_policy: never
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      seed: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     environment:
       <<: *secrets

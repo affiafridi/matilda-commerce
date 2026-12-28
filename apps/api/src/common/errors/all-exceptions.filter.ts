@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
 import type { ApiErrorBody, ApiFieldError } from '@matilda/types';
+import { reportError } from '../../observability/error-reports';
 import { ApiException } from './api-exception';
 
 const STATUS_CODES: Record<number, string> = {
@@ -37,6 +38,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (statusCode >= 500) {
       this.logger.error({ err: exception, requestId }, 'Unhandled server error');
+      reportError(exception, { requestId });
     }
 
     const body: ApiErrorBody = {
